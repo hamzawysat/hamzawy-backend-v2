@@ -3299,6 +3299,20 @@ async function run() {
       assert.equal(await WalletTransaction.countDocuments({ order: order._id, type: 'client_escrow_hold' }), 0);
     });
 
+    await test('browser customer order cards show a separate pre-acceptance chat for every offer', async () => {
+      const clientAccountUi = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-account.js'), 'utf8');
+      const clientActions = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-actions.js'), 'utf8');
+      const clientCore = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-core.js'), 'utf8');
+      const clientRoute = fs.readFileSync(path.join(__dirname, '../routes/client.js'), 'utf8');
+      assert.ok(clientAccountUi.includes('client-account-prechat-'));
+      assert.ok(clientAccountUi.includes('sendAccountOfferQuestion'));
+      assert.ok(clientAccountUi.includes('offerId=String(v._id||v.offerId||v.id||'));
+      assert.ok(clientActions.includes('API.chat(input,offerId)'));
+      assert.ok(clientCore.includes('async chat(sn,offerId)'));
+      assert.ok(clientRoute.includes('chatMessages: (data.chatMessages || [])'));
+      assert.ok(clientRoute.includes('offerId: String(offer._id || \'\')'));
+    });
+
     await test('order chat rejects revoked technician sessions after password changes', async () => {
       const Fanni = require('../models/Fanni');
       const Order = require('../models/Order');
