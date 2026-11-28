@@ -395,7 +395,7 @@ function render(){
           ${(state.tracked.offers||[]).length===0
             ?'<p class="mt-3 text-[12px] text-slate-500 bg-slate-50 border border-slate-100 rounded-xl p-4 text-center leading-6">لسه مفيش عروض على طلبك.<br><span class="text-[11px]">راجع الطلب لاحقًا لمتابعة العروض الجديدة.</span></p>'
             :(state.tracked.offers||[]).map(offer=>{
-              const offerId=String(offer._id||'');
+              const offerId=String(offer._id||offer.offerId||offer.id||'');
               const orderSN=String(state.tracked.sn||'');
               return `<div class="mt-3 rounded-[14px] border border-slate-200 p-4">
                 <div class="flex justify-between items-center gap-2">
