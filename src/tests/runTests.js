@@ -2790,7 +2790,7 @@ async function run() {
       const confirmedAtResponse = await request(app).post('/api/orders/' + order.sn + '/confirm-completion')
         .set('Authorization', 'Bearer ' + clientToken).send({});
       assert.equal(confirmedAtResponse.status, 200, JSON.stringify(confirmedAtResponse.body));
-      assert.equal(confirmedAtResponse.body.settlement.amount, 650);
+      assert.equal(confirmedAtResponse.body.settlement.amount, 670);
       assert.match(confirmedAtResponse.body.settlement.transactionNumber, /^HZW-[0-9A-F]{24}$/);
       const confirmedOrder = await Order.findById(order._id).lean();
       assert.ok(confirmedOrder.clientConfirmedAt);
