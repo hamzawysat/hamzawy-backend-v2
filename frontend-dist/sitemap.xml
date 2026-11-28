@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://www.hamzawy-sat.dynv6.net/</loc></url>
-  <url><loc>https://www.hamzawy-sat.dynv6.net/customers.html</loc></url>
-  <url><loc>https://www.hamzawy-sat.dynv6.net/technicians.html</loc></url>
-  <url><loc>https://www.hamzawy-sat.dynv6.net/client.html</loc></url>
-  <url><loc>https://www.hamzawy-sat.dynv6.net/fanni.html</loc></url>
-  <url><loc>https://www.hamzawy-sat.dynv6.net/support.html</loc></url>
-  <url><loc>https://www.hamzawy-sat.dynv6.net/download.html</loc></url>
-  <url><loc>https://www.hamzawy-sat.dynv6.net/links.html</loc></url>
+  <url>
+    <loc>https://www.hamzawy-sat.dynv6.net/</loc>
+  </url>
+  <url>
+    <loc>https://www.hamzawy-sat.dynv6.net/customers.html</loc>
+  </url>
+  <url>
+    <loc>https://www.hamzawy-sat.dynv6.net/technicians</loc>
+  </url>
+  <url>
+    <loc>https://www.hamzawy-sat.dynv6.net/download</loc>
+  </url>
+  <url>
+    <loc>https://www.hamzawy-sat.dynv6.net/links</loc>
+  </url>
 </urlset>
