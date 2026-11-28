@@ -58,7 +58,11 @@ function createOrderOfferRouter({
           const isAssignedToThisFanni =
             String(order.assignedFanni || '') === String(req.userId) &&
             String(order.acceptedOfferId || '') === String(offer._id);
-  
+
+          // After acceptance, expose this order only to the technician whose
+          // offer was selected. Keep all competing offers in client/admin history.
+          if ((order.assignedFanni || order.acceptedOfferId) && !isAssignedToThisFanni) continue;
+
           const isCompletedByThisFanni =
             order.status === 'تم الانتهاء' &&
             isAssignedToThisFanni;
