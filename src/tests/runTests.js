@@ -2667,6 +2667,17 @@ async function run() {
         .send({ offerId, paymentMethod: 'wallet' });
       assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
       assert.equal(accepted.body.order.status, 'تم اختيار فني');
+
+      const assignedTechnicianOffers = await request(app).get('/api/fanni/orders/my-offers')
+        .set('Authorization', 'Bearer ' + fanniToken);
+      assert.equal(assignedTechnicianOffers.status, 200, JSON.stringify(assignedTechnicianOffers.body));
+      assert.ok(assignedTechnicianOffers.body.offers.some(item => item.orderSn === order.sn && item.accepted),
+        'the selected technician must retain the accepted job');
+      const otherTechnicianOffers = await request(app).get('/api/fanni/orders/my-offers')
+        .set('Authorization', 'Bearer ' + secondFanniToken);
+      assert.equal(otherTechnicianOffers.status, 200, JSON.stringify(otherTechnicianOffers.body));
+      assert.equal(otherTechnicianOffers.body.offers.some(item => item.orderSn === order.sn), false,
+        'the non-selected technician must no longer see the job in technician offer lists');
       assert.equal(accepted.body.paymentSummary.paymentMethod, 'wallet');
       assert.equal(accepted.body.paymentSummary.baseWalletAmount, 500);
       assert.equal(accepted.body.paymentSummary.cashDueAmount, 0);
