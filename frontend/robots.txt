@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 
+# Private APIs and administration
 Disallow: /api/
 Disallow: /admin
 Disallow: /admin.html
@@ -10,5 +11,9 @@ Disallow: /editor.backup.html
 Disallow: /palette-preview.html
 Disallow: /admin-audio-review.js
 Disallow: /password.html
+
+# Authenticated customer and technician application areas
+Disallow: /client
+Disallow: /fanni
 
 Sitemap: https://www.hamzawy-sat.dynv6.net/sitemap.xml
