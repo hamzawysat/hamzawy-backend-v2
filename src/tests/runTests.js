@@ -3214,6 +3214,62 @@ async function run() {
       assert.equal(Number((await Fanni.findById(fanni._id).lean()).walletBalance), fanniBalanceBeforeStore, 'an unpaid subscription request must not debit the technician wallet');
     });
 
+    await test('cash-selected orders stay wallet-neutral for base price and every price increase', async () => {
+      const { ALL_SERVICES } = require('../config/professions');
+      const Fanni = require('../models/Fanni');
+      const Client = require('../models/Client');
+      const Order = require('../models/Order');
+      const WalletTransaction = require('../models/WalletTransaction');
+      const jwt = require('jsonwebtoken');
+      const service = ALL_SERVICES[0];
+      const fanni = await Fanni.findOne({ phone: '01012345680', role: 'fanni' });
+      assert.ok(fanni);
+      const fanniToken = jwt.sign({
+        id: String(fanni._id), role: 'fanni', tokenVersion: Number(fanni.tokenVersion || 0)
+      }, process.env.JWT_SECRET, { expiresIn: '30d' });
+      await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 321 } });
+      const created = await request(app).post('/api/orders').set('Authorization', 'Bearer ' + clientToken)
+        .send({ service, area: 'المعادي', address: 'شارع اختبار الدفع النقدي', description: 'اختبار الدفع النقدي بالكامل' });
+      assert.equal(created.status, 201, JSON.stringify(created.body));
+      const order = await Order.findOne({ sn: created.body.sn });
+      order.status = 'تم النشر';
+      order.expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+      await order.save();
+      const offer = await request(app).post('/api/fanni/orders/' + order.sn + '/offer')
+        .set('Authorization', 'Bearer ' + fanniToken)
+        .send({ price: 500, message: 'عرض نقدي للاختبار' });
+      assert.equal(offer.status, 201, JSON.stringify(offer.body));
+      const offerId = String((await Order.findById(order._id).lean()).offers[0]._id);
+      const accepted = await request(app).post('/api/orders/' + order.sn + '/accept')
+        .set('Authorization', 'Bearer ' + clientToken)
+        .send({ offerId, paymentMethod: 'cash' });
+      assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+      assert.equal(accepted.body.paymentSummary.paymentMethod, 'cash');
+      assert.equal(accepted.body.paymentSummary.baseWalletAmount, 0);
+      assert.equal(accepted.body.paymentSummary.cashDueAmount, 500);
+      assert.equal((await Client.findById(clientId).lean()).walletBalance, 321, 'cash acceptance must not debit or hold client wallet funds');
+      const acceptedOrder = await Order.findById(order._id).lean();
+      assert.equal(acceptedOrder.clientPaymentAmount, 0);
+      assert.equal(acceptedOrder.clientPaymentStatus, 'unpaid');
+      assert.equal(await WalletTransaction.countDocuments({ order: order._id, type: 'client_escrow_hold' }), 0);
+      const increase = await request(app).post('/api/orders/' + order.sn + '/price-change')
+        .set('Authorization', 'Bearer ' + fanniToken)
+        .send({ newPrice: 600, reason: 'تم اكتشاف مستلزمات إضافية مطلوبة' });
+      assert.equal(increase.status, 201, JSON.stringify(increase.body));
+      const decision = await request(app).post('/api/orders/' + order.sn + '/price-change/' + String(increase.body.request._id) + '/decision')
+        .set('Authorization', 'Bearer ' + clientToken).send({ approved: true });
+      assert.equal(decision.status, 200, JSON.stringify(decision.body));
+      assert.equal(decision.body.request.walletAmount, 0);
+      assert.equal(decision.body.request.cashAmount, 100);
+      assert.equal(decision.body.paymentSummary.cashDueAmount, 600);
+      assert.equal((await Client.findById(clientId).lean()).walletBalance, 321, 'cash price increases must never debit the client wallet');
+      const finalOrder = await Order.findById(order._id).lean();
+      assert.equal(finalOrder.paymentMethod, 'cash');
+      assert.equal(finalOrder.cashDueAmount, 600);
+      assert.equal(finalOrder.clientPaymentAmount, 0);
+      assert.equal(await WalletTransaction.countDocuments({ order: order._id, type: 'client_escrow_hold' }), 0);
+    });
+
     await test('order chat rejects revoked technician sessions after password changes', async () => {
       const Fanni = require('../models/Fanni');
       const Order = require('../models/Order');
