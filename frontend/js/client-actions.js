@@ -354,11 +354,20 @@ async function refreshTrackedChatSilently(){
  if(!VALIDATORS.sn(input)||!state.tracked||document.hidden||clientMessagesPollInFlight)return;
  clientMessagesPollInFlight=true;
  try{
-  const data=await API.chat(input);
   if(!state.tracked||String(state.tracked.sn||'').toUpperCase()!==input)return;
+  const accepted=['تم اختيار فني','بانتظار تأكيد العميل','تم الانتهاء'].includes(state.tracked.status);
+  let nextMessages=[];
+  let nextRequests=state.tracked.priceChangeRequests||[];
+  if(accepted){
+   const data=await API.chat(input);
+   nextMessages=Array.isArray(data.messages)?data.messages:[];
+   nextRequests=Array.isArray(data.priceChangeRequests)?data.priceChangeRequests:nextRequests;
+  }else{
+   const offerIds=(state.tracked.offers||[]).map(offer=>String(offer._id||offer.offerId||offer.id||'')).filter(Boolean);
+   const conversations=await Promise.all(offerIds.map(offerId=>API.chat(input,offerId)));
+   nextMessages=conversations.flatMap(data=>Array.isArray(data.messages)?data.messages:[]);
+  }
   const previousRequests=JSON.stringify((state.tracked.priceChangeRequests||[]).map(r=>({id:String(r._id||''),status:r.status||'',newPrice:r.newPrice??null,requestedAt:r.requestedAt||''})));
-  const nextRequests=Array.isArray(data.priceChangeRequests)?data.priceChangeRequests:state.tracked.priceChangeRequests||[];
-  const nextMessages=Array.isArray(data.messages)?data.messages:[];
   state.tracked.chatMessages=nextMessages;
   state.tracked.priceChangeRequests=nextRequests;
   updateClientChatDom(nextMessages);
