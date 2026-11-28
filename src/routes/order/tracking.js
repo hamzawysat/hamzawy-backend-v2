@@ -78,6 +78,9 @@ function createOrderTrackingRouter({
       });
       safe.acceptedOfferId = order.acceptedOfferId ? String(order.acceptedOfferId) : null;
       safe.acceptedOfferPrice = order.acceptedOfferPrice ?? null;
+      safe.paymentMethod = order.paymentMethod || '';
+      safe.baseWalletAmount = Number(order.baseWalletAmount || 0);
+      safe.cashDueAmount = Number(order.cashDueAmount || 0);
       safe.clientPaymentStatus = order.clientPaymentStatus || 'unpaid';
       safe.clientPaymentAmount = Number(order.clientPaymentAmount || 0);
       safe.completionDeclaredAt = order.completionDeclaredAt || null;
