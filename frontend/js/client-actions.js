@@ -305,20 +305,11 @@ async function applyClientPriceDecision(sn,id,approved,paymentMethod){
  if(state.accountToken&&state.account)await loadMyOrders(false);
  if(state.accountToken&&state.account&&typeof loadClientWallet==='function')await loadClientWallet();
  render();
- showToast(approved?(paymentMethod==='cash'?'تمت الموافقة. ستدفع الزيادة نقدًا بعد استلام الخدمة.':'تمت الموافقة وحجز الزيادة من محفظتك.'):'تم رفض طلب الزيادة.','success');
+ showToast(approved?'تمت الموافقة. حُجز المتاح من المحفظة، وأي عجز سيُدفع كاش بعد انتهاء الخدمة.':'تم رفض طلب الزيادة.','success');
 }
 async function decideClientPrice(sn,id,approved){
  try{
-  if(!approved){await applyClientPriceDecision(sn,id,false);return;}
-  try{
-   await applyClientPriceDecision(sn,id,true,'wallet');
-  }catch(error){
-   if(error.status!==409||!String(error.message||'').includes('رصيد محفظتك غير كافٍ لطلب الزيادة'))throw error;
-   const request=(state.tracked?.priceChangeRequests||[]).find(item=>String(item._id)===String(id));
-   const choice=await chooseClientPriceIncreasePayment(sn,request);
-   if(choice==='cash')await applyClientPriceDecision(sn,id,true,'cash');
-   else if(choice==='reject')await applyClientPriceDecision(sn,id,false);
-  }
+  await applyClientPriceDecision(sn,id,approved);
  }catch(error){showToast(error.message||'تعذر تسجيل القرار.');}
 }
 async function submitClientRating(sn){
@@ -402,11 +393,48 @@ async function confirmClientCompletion(sn){
     showToast(error.message||'تعذر تأكيد استلام الخدمة حاليًا.');
   }
 }
+function chooseClientOrderPayment(sn,offerId){
+ return new Promise(resolve=>{
+  const modalId='client-order-payment-choice';
+  document.getElementById(modalId)?.remove();
+  const offer=(state.tracked?.offers||[]).find(item=>String(item._id||'')===String(offerId));
+  const amount=Number(offer?.priceNum??offer?.price??0);
+  const overlay=document.createElement('div');
+  overlay.id=modalId;
+  overlay.className='fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/60 p-4';
+  overlay.innerHTML='<div role="dialog" aria-modal="true" aria-labelledby="client-order-payment-title" class="w-full max-w-sm rounded-2xl bg-white p-5 text-right shadow-2xl">'+
+   '<h3 id="client-order-payment-title" class="text-[15px] font-black text-slate-900">اختيار طريقة الدفع</h3>'+
+   '<p class="mt-2 text-[12px] leading-6 text-slate-600">بعد قبول العرض بسعر '+escHtml(amount.toLocaleString('ar-EG'))+' جنيه، اختر طريقة الدفع للطلب بالكامل. هذا الاختيار سيُطبق على أي زيادة لاحقة.</p>'+
+   '<div class="mt-4 grid gap-2">'+
+    '<button type="button" data-choice="wallet" class="w-full rounded-xl bg-blue-700 p-3 text-[12px] font-extrabold text-white">محفظة حمزاوي سات — حجز السعر الأساسي</button>'+
+    '<button type="button" data-choice="cash" class="w-full rounded-xl bg-emerald-600 p-3 text-[12px] font-extrabold text-white">كاش بعد انتهاء الخدمة — بدون خصم من المحفظة</button>'+
+    '<button type="button" data-choice="back" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-[12px] font-extrabold text-slate-700">رجوع</button>'+
+   '</div></div>';
+  const finish=choice=>{document.removeEventListener('keydown',onKey);overlay.remove();resolve(choice==='back'?'':choice);};
+  const onKey=event=>{if(event.key==='Escape')finish('back');};
+  overlay.addEventListener('click',event=>{const button=event.target.closest('[data-choice]');if(button)finish(button.dataset.choice);});
+  document.addEventListener('keydown',onKey);
+  document.body.appendChild(overlay);
+ });
+}
 async function acceptOffer(sn,offerId){
-  if(!confirm('تأكيد قبول هذا العرض؟'))return;
+  if(!confirm('تأكيد اختيار هذا الفني؟ ستختار طريقة الدفع في الخطوة التالية.'))return;
   if(state.acceptingOffer)return;
   state.acceptingOffer=offerId;render();
-  try{await API.acceptOffer(sn,offerId);showToast('تم قبول العرض بنجاح','success');state.trackInput=sn;await doTrack();focusClientPostAction();}catch(error){showToast(error.message||'تعذر قبول العرض حاليًا.');}finally{state.acceptingOffer='';render();focusClientPostAction();}
+  try{
+    const paymentMethod=await chooseClientOrderPayment(sn,offerId);
+    if(!paymentMethod)return;
+    try{
+      await API.acceptOffer(sn,offerId,paymentMethod);
+    }catch(error){
+      if(paymentMethod!=='wallet'||error.code!=='CLIENT_WALLET_INSUFFICIENT_FOR_BASE_PRICE'&&error.data?.code!=='CLIENT_WALLET_INSUFFICIENT_FOR_BASE_PRICE')throw error;
+      if(!confirm('رصيد محفظتك غير كافٍ لحجز السعر الأساسي. هل تريد اختيار الدفع كاش لهذا الطلب بالكامل؟'))throw error;
+      await API.acceptOffer(sn,offerId,'cash');
+    }
+    showToast(paymentMethod==='wallet'?'تم قبول العرض وحجز السعر الأساسي من محفظتك. أي زيادة ستُغطّى من المتاح بالمحفظة والباقي كاش.':'تم قبول العرض. السعر الأساسي وأي زيادة لاحقة كاش، ولن يتم الخصم من محفظتك.','success');
+    state.trackInput=sn;await doTrack();focusClientPostAction();
+  }catch(error){showToast(error.message||'تعذر قبول العرض حاليًا.');}
+  finally{state.acceptingOffer='';render();focusClientPostAction();}
 }
 async function sendComplaint(){
   if(state.complaintLoading)return;
