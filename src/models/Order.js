@@ -218,6 +218,11 @@ min: 0,
 default: null
 },
 
+// One payment choice is fixed when the customer accepts an offer.
+paymentMethod: { type: String, enum: ['', 'wallet', 'cash'], default: '', index: true },
+baseWalletAmount: { type: Number, min: 0, default: 0 },
+cashDueAmount: { type: Number, min: 0, default: 0 },
+
 clientPaymentTransactionNumber: { type: String, trim: true, uppercase: true, maxlength: 40, default: '' },
 commissionTransactionNumber: { type: String, trim: true, uppercase: true, maxlength: 40, default: '' },
 commissionAdjustmentTransactionNumbers: { type: [String], default: [] },
