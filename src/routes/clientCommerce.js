@@ -22,6 +22,10 @@ function createClientCommerceRouter({ clientAuth, Client, Order, CommerceItem, C
         await session.abortTransaction();
         return res.status(200).json({ message: 'تم سداد الطلب وتسوية مستحقات الفني بالفعل.', paymentStatus: 'settled', balance: Number(req.client.walletBalance || 0), transactionNumber: order.clientPaymentTransactionNumber || '', totalHeldAmount: Number(order.clientPaymentAmount || 0), remainingWalletAmount: 0 });
       }
+      if (['wallet', 'cash'].includes(order.paymentMethod)) {
+        await session.abortTransaction();
+        return res.status(409).json({ code: 'ORDER_PAYMENT_METHOD_LOCKED', message: order.paymentMethod === 'cash' ? 'هذا الطلب محدد للدفع كاش بالكامل؛ لا يمكن خصم أي مبلغ من المحفظة.' : 'تمت إدارة حجز المحفظة والجزء النقدي تلقائيًا عند قبول العرض والموافقة على الزيادات؛ لا يلزم دفع يدوي.' });
+      }
       const totalPrice = Number(order.acceptedOfferPrice);
       if (!Number.isFinite(totalPrice) || totalPrice <= 0) { await session.abortTransaction(); return res.status(409).json({ message: 'سعر الخدمة غير صالح؛ تواصل مع خدمة العملاء.' }); }
       const cashIncreaseAmount = Math.round(((order.priceChangeRequests || []).filter(item => item.status === 'مقبول' && item.paymentMethod === 'cash').reduce((sum, item) => sum + Number(item.cashAmount || 0), 0) + Number.EPSILON) * 100) / 100;

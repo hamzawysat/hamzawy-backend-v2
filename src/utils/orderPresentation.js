@@ -98,7 +98,7 @@ function publicOrder(order, options = {}) {
       if (key) seenTechnicians.add(key);
       uniqueOffers.push(offer);
     }
-    data.offers = uniqueOffers.map(sanitizeOffer);
+    data.offers = uniqueOffers.map(offer => ({ ...sanitizeOffer(offer), offerId: String(offer?._id || offer?.id || '') }));
   }
   return data;
 }

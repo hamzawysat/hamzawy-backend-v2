@@ -24,7 +24,7 @@ function createOrderOfferRouter({
         'offers.fanni': req.userId
       })
         .select(
-          'sn service area address clientName clientPhone description budget status offers assignedFanni acceptedOfferId acceptedOfferPrice commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
+          'sn service area address clientName clientPhone description budget status offers assignedFanni acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
         )
         .lean();
   
@@ -95,6 +95,11 @@ function createOrderOfferRouter({
               description: sanitizeText(order.description || ''),
               budget: order.budget || '',
               acceptedOfferPrice: order.acceptedOfferPrice,
+              paymentMethod: order.paymentMethod || '',
+              baseWalletAmount: Number(order.baseWalletAmount || 0),
+              walletHeldAmount: Number(order.clientPaymentAmount || 0),
+              cashDueAmount: Number(order.cashDueAmount || 0),
+              clientPaymentStatus: order.clientPaymentStatus || 'unpaid',
               commissionAmount: order.commissionAmount,
               commissionCharged: Boolean(order.commissionCharged),
               ratingAverage: Math.round(Number(clientRating.average || 0) * 100) / 100,

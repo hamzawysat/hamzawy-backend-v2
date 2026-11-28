@@ -275,7 +275,7 @@ async function sendClientChat(sn){const el=document.getElementById('clientChatTe
 async function sendClientOfferQuestion(sn,offerId,question){if(state.tracked?.status==='تم الانتهاء')return showToast('المهمة مكتملة؛ لا يمكن إرسال رسائل جديدة.');try{await API.sendChat(sn,question,offerId);state.trackInput=sn;await refreshTrackedSilently();showToast('تم إرسال استفسارك للفني.','success');}catch(e){showToast(e.message||'تعذر إرسال الاستفسار.');}}
 function renderClientChatMessages(messages,mode){return (Array.isArray(messages)?messages:[]).map(function(m){const isClient=m.senderRole==='client';const color=mode==='accepted'?(isClient?'bg-blue-50':'bg-emerald-50'):(isClient?'bg-white':'bg-emerald-50');return '<div class="mt-2 rounded-lg p-2 '+color+'"><p class="text-[10px] font-bold">'+(isClient?'أنت':'الفني')+'</p><p class="text-[12px] '+(mode==='accepted'?'whitespace-pre-wrap break-words':'')+'">'+escHtml(m.text||'')+'</p></div>';}).join('');}
 let clientChatPollInFlight=false,clientLiveRenderPending=false;
-function updateClientChatDom(messages){if(!state.tracked)return;const sn=String(state.tracked.sn||state.trackInput||'').toUpperCase();const all=Array.isArray(messages)?messages:[];(state.tracked.offers||[]).forEach(function(offer){const offerId=String(offer._id||'');const box=document.getElementById('client-prechat-'+sn+'-'+offerId);if(box)box.innerHTML=renderClientChatMessages(all.filter(function(m){return String(m.targetOfferId||'')===offerId;}),'pre');});const accepted=document.getElementById('client-accepted-chat-'+sn);if(accepted)accepted.innerHTML=renderClientChatMessages(all,'accepted');}
+function updateClientChatDom(messages){if(!state.tracked)return;const sn=String(state.tracked.sn||state.trackInput||'').toUpperCase();const all=Array.isArray(messages)?messages:[];(state.tracked.offers||[]).forEach(function(offer){const offerId=String(offer._id||offer.offerId||offer.id||'');const box=document.getElementById('client-prechat-'+sn+'-'+offerId);if(box)box.innerHTML=renderClientChatMessages(all.filter(function(m){return String(m.targetOfferId||'')===offerId;}),'pre');});const accepted=document.getElementById('client-accepted-chat-'+sn);if(accepted)accepted.innerHTML=renderClientChatMessages(all,'accepted');}
 function chooseClientPriceIncreasePayment(sn,request){
  return new Promise(resolve=>{
   const modalId='client-price-increase-payment-choice';
@@ -305,16 +305,19 @@ async function applyClientPriceDecision(sn,id,approved,paymentMethod){
  if(state.accountToken&&state.account)await loadMyOrders(false);
  if(state.accountToken&&state.account&&typeof loadClientWallet==='function')await loadClientWallet();
  render();
- showToast(approved?(paymentMethod==='cash'?'تمت الموافقة. ستدفع الزيادة نقدًا بعد استلام الخدمة.':'تمت الموافقة وحجز الزيادة من محفظتك.'):'تم رفض طلب الزيادة.','success');
+ showToast(approved?(paymentMethod==='cash'?'تمت الموافقة. ستدفع الزيادة كاش بعد انتهاء الخدمة.':'تمت الموافقة. حُجز المتاح من المحفظة، وأي عجز سيُدفع كاش بعد انتهاء الخدمة.'):'تم رفض طلب الزيادة.','success');
 }
 async function decideClientPrice(sn,id,approved){
  try{
   if(!approved){await applyClientPriceDecision(sn,id,false);return;}
-  try{
-   await applyClientPriceDecision(sn,id,true,'wallet');
-  }catch(error){
-   if(error.status!==409||!String(error.message||'').includes('رصيد محفظتك غير كافٍ لطلب الزيادة'))throw error;
-   const request=(state.tracked?.priceChangeRequests||[]).find(item=>String(item._id)===String(id));
+  const cleanSN=String(sn||'').toUpperCase();
+  const order=(state.tracked&&String(state.tracked.sn||'').toUpperCase()===cleanSN?state.tracked:null)||(state.myOrders||[]).find(item=>String(item.sn||'').toUpperCase()===cleanSN);
+  if(order?.paymentMethod){await applyClientPriceDecision(sn,id,true);return;}
+  try{await applyClientPriceDecision(sn,id,true,'wallet');}
+  catch(error){
+   const code=error.code||error.data?.code;
+   if(code!=='CLIENT_WALLET_INSUFFICIENT_FOR_PRICE_INCREASE')throw error;
+   const request=(order?.priceChangeRequests||state.tracked?.priceChangeRequests||[]).find(item=>String(item._id)===String(id));
    const choice=await chooseClientPriceIncreasePayment(sn,request);
    if(choice==='cash')await applyClientPriceDecision(sn,id,true,'cash');
    else if(choice==='reject')await applyClientPriceDecision(sn,id,false);
@@ -363,11 +366,20 @@ async function refreshTrackedChatSilently(){
  if(!VALIDATORS.sn(input)||!state.tracked||document.hidden||clientMessagesPollInFlight)return;
  clientMessagesPollInFlight=true;
  try{
-  const data=await API.chat(input);
   if(!state.tracked||String(state.tracked.sn||'').toUpperCase()!==input)return;
+  const accepted=['تم اختيار فني','بانتظار تأكيد العميل','تم الانتهاء'].includes(state.tracked.status);
+  let nextMessages=[];
+  let nextRequests=state.tracked.priceChangeRequests||[];
+  if(accepted){
+   const data=await API.chat(input);
+   nextMessages=Array.isArray(data.messages)?data.messages:[];
+   nextRequests=Array.isArray(data.priceChangeRequests)?data.priceChangeRequests:nextRequests;
+  }else{
+   const offerIds=(state.tracked.offers||[]).map(offer=>String(offer._id||offer.offerId||offer.id||'')).filter(Boolean);
+   const conversations=await Promise.all(offerIds.map(offerId=>API.chat(input,offerId)));
+   nextMessages=conversations.flatMap(data=>Array.isArray(data.messages)?data.messages:[]);
+  }
   const previousRequests=JSON.stringify((state.tracked.priceChangeRequests||[]).map(r=>({id:String(r._id||''),status:r.status||'',newPrice:r.newPrice??null,requestedAt:r.requestedAt||''})));
-  const nextRequests=Array.isArray(data.priceChangeRequests)?data.priceChangeRequests:state.tracked.priceChangeRequests||[];
-  const nextMessages=Array.isArray(data.messages)?data.messages:[];
   state.tracked.chatMessages=nextMessages;
   state.tracked.priceChangeRequests=nextRequests;
   updateClientChatDom(nextMessages);
@@ -402,11 +414,48 @@ async function confirmClientCompletion(sn){
     showToast(error.message||'تعذر تأكيد استلام الخدمة حاليًا.');
   }
 }
+function chooseClientOrderPayment(sn,offerId){
+ return new Promise(resolve=>{
+  const modalId='client-order-payment-choice';
+  document.getElementById(modalId)?.remove();
+  const offer=[...(state.tracked?.offers||[]),...(state.myOrders||[]).flatMap(order=>order.offers||[])].find(item=>String(item._id||item.offerId||item.id||'')===String(offerId));
+  const amount=Number(offer?.priceNum??offer?.price??0);
+  const overlay=document.createElement('div');
+  overlay.id=modalId;
+  overlay.className='fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/60 p-4';
+  overlay.innerHTML='<div role="dialog" aria-modal="true" aria-labelledby="client-order-payment-title" class="w-full max-w-sm rounded-2xl bg-white p-5 text-right shadow-2xl">'+
+   '<h3 id="client-order-payment-title" class="text-[15px] font-black text-slate-900">اختيار طريقة الدفع</h3>'+
+   '<p class="mt-2 text-[12px] leading-6 text-slate-600">بعد قبول العرض بسعر '+escHtml(amount.toLocaleString('ar-EG'))+' جنيه، اختر طريقة الدفع للطلب بالكامل. هذا الاختيار سيُطبق على أي زيادة لاحقة.</p>'+
+   '<div class="mt-4 grid gap-2">'+
+    '<button type="button" data-choice="wallet" class="w-full rounded-xl bg-blue-700 p-3 text-[12px] font-extrabold text-white">محفظة حمزاوي سات — حجز السعر الأساسي</button>'+
+    '<button type="button" data-choice="cash" class="w-full rounded-xl bg-emerald-600 p-3 text-[12px] font-extrabold text-white">كاش بعد انتهاء الخدمة — بدون خصم من المحفظة</button>'+
+    '<button type="button" data-choice="back" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-[12px] font-extrabold text-slate-700">رجوع</button>'+
+   '</div></div>';
+  const finish=choice=>{document.removeEventListener('keydown',onKey);overlay.remove();resolve(choice==='back'?'':choice);};
+  const onKey=event=>{if(event.key==='Escape')finish('back');};
+  overlay.addEventListener('click',event=>{const button=event.target.closest('[data-choice]');if(button)finish(button.dataset.choice);});
+  document.addEventListener('keydown',onKey);
+  document.body.appendChild(overlay);
+ });
+}
 async function acceptOffer(sn,offerId){
-  if(!confirm('تأكيد قبول هذا العرض؟'))return;
+  if(!confirm('تأكيد اختيار هذا الفني؟ ستختار طريقة الدفع في الخطوة التالية.'))return;
   if(state.acceptingOffer)return;
   state.acceptingOffer=offerId;render();
-  try{await API.acceptOffer(sn,offerId);showToast('تم قبول العرض بنجاح','success');state.trackInput=sn;await doTrack();focusClientPostAction();}catch(error){showToast(error.message||'تعذر قبول العرض حاليًا.');}finally{state.acceptingOffer='';render();focusClientPostAction();}
+  try{
+    const paymentMethod=await chooseClientOrderPayment(sn,offerId);
+    if(!paymentMethod)return;
+    try{
+      await API.acceptOffer(sn,offerId,paymentMethod);
+    }catch(error){
+      if(paymentMethod!=='wallet'||error.code!=='CLIENT_WALLET_INSUFFICIENT_FOR_BASE_PRICE'&&error.data?.code!=='CLIENT_WALLET_INSUFFICIENT_FOR_BASE_PRICE')throw error;
+      if(!confirm('رصيد محفظتك غير كافٍ لحجز السعر الأساسي. هل تريد اختيار الدفع كاش لهذا الطلب بالكامل؟'))throw error;
+      await API.acceptOffer(sn,offerId,'cash');
+    }
+    showToast(paymentMethod==='wallet'?'تم قبول العرض وحجز السعر الأساسي من محفظتك. أي زيادة ستُغطّى من المتاح بالمحفظة والباقي كاش.':'تم قبول العرض. السعر الأساسي وأي زيادة لاحقة كاش، ولن يتم الخصم من محفظتك.','success');
+    state.trackInput=sn;await doTrack();focusClientPostAction();
+  }catch(error){showToast(error.message||'تعذر قبول العرض حاليًا.');}
+  finally{state.acceptingOffer='';render();focusClientPostAction();}
 }
 async function sendComplaint(){
   if(state.complaintLoading)return;

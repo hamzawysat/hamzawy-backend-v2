@@ -248,7 +248,7 @@ const API={
     const data=await this.request('/api/orders/'+encodeURIComponent(cleanSN),{method:'GET',headers});
     return data.order||data.data||data;
   },
-  async acceptOffer(sn,offerId){
+  async acceptOffer(sn,offerId,paymentMethod){
     const cleanSN=sanitizeInput(sn,20).toUpperCase();
     if(!VALIDATORS.sn(cleanSN))throw new Error('كود الطلب غير صحيح.');
     if(!offerId)throw new Error('تعذر تحديد العرض المطلوب.');
@@ -257,7 +257,7 @@ const API={
     return this.request('/api/orders/'+encodeURIComponent(cleanSN)+'/accept',{
       method:'POST',
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-      body:JSON.stringify({offerId,clientToken:token})
+      body:JSON.stringify({offerId,paymentMethod,clientToken:token})
     });
   },
   async confirmCompletion(sn){
@@ -282,7 +282,7 @@ const API={
       body:JSON.stringify({clientToken:token})
     });
   },
-  async chat(sn){const token=this.getClientToken(sn)||state.accountToken;if(!token)throw new Error('سجّل الدخول لمتابعة المحادثة.');return this.request('/api/orders/'+encodeURIComponent(sn)+'/chat',{method:'GET',headers:{Authorization:'Bearer '+token}});},
+  async chat(sn,offerId){const token=this.getClientToken(sn)||state.accountToken;if(!token)throw new Error('سجّل الدخول لمتابعة المحادثة.');const query=offerId?'?offerId='+encodeURIComponent(offerId):'';return this.request('/api/orders/'+encodeURIComponent(sn)+'/chat'+query,{method:'GET',headers:{Authorization:'Bearer '+token}});},
   async sendChat(sn,text,offerId){const token=this.getClientToken(sn)||state.accountToken;if(!token)throw new Error('سجّل الدخول لمتابعة المحادثة.');return this.request('/api/orders/'+encodeURIComponent(sn)+'/chat',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({text,...(offerId?{offerId}:{})})});},
   async decidePrice(sn,id,approved,paymentMethod){const token=this.getClientToken(sn)||state.accountToken;if(!token)throw new Error('سجّل الدخول لمتابعة الطلب.');return this.request('/api/orders/'+encodeURIComponent(sn)+'/price-change/'+encodeURIComponent(id)+'/decision',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({approved,...(paymentMethod?{paymentMethod}:{})})});},
   async rateOrder(sn,payload){

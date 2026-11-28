@@ -8,6 +8,8 @@ function createOrderLifecycleRouter({
   Order,
   WalletTransaction,
   Fanni,
+  Client,
+  normalizePhone,
   auth,
   validSN,
   verifyClientToken,
@@ -41,6 +43,11 @@ router.post('/:sn/accept', async (req, res, next) => {
 
     const sn = String(req.params.sn || '').toUpperCase();
     const offerId = String(req.body.offerId || '');
+    const paymentMethod = String(req.body?.paymentMethod || '').trim();
+
+    if (!['wallet', 'cash'].includes(paymentMethod)) {
+      return res.status(428).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'اختر طريقة الدفع أولًا: محفظة حمزاوي سات أو الدفع كاش بعد انتهاء الخدمة.' });
+    }
 
     if (!validSN(sn) || !mongoose.isValidObjectId(offerId)) {
       return res.status(400).json({
@@ -109,6 +116,39 @@ router.post('/:sn/accept', async (req, res, next) => {
       return res.status(400).json({
         message: 'سعر العرض غير صالح، اطلب من الفني إرسال عرض صحيح'
       });
+    }
+
+    let baseWalletAmount = 0;
+    const cashDueAmount = paymentMethod === 'cash' ? price : 0;
+    let baseHoldTransaction = null;
+    if (paymentMethod === 'wallet') {
+      const clientQuery = order.clientAccount
+        ? { _id: order.clientAccount }
+        : { phone: normalizePhone(order.clientPhone || '') };
+      const client = await Client.findOne({ ...clientQuery, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true } }).session(session);
+      const walletBalance = Number(client?.walletBalance || 0);
+      if (!client || !Number.isFinite(walletBalance) || walletBalance < price) {
+        await session.abortTransaction();
+        return res.status(409).json({ code: 'CLIENT_WALLET_INSUFFICIENT_FOR_BASE_PRICE', message: 'رصيد محفظتك لا يكفي لحجز السعر الأساسي. اختر الدفع كاش أو اشحن محفظتك ثم أعد المحاولة.', required: price, balance: Number.isFinite(walletBalance) ? walletBalance : 0 });
+      }
+      const updatedClient = await Client.findOneAndUpdate(
+        { _id: client._id, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true }, walletBalance: { $gte: price } },
+        { $inc: { walletBalance: -price } },
+        { new: true, session, runValidators: true }
+      );
+      if (!updatedClient) {
+        await session.abortTransaction();
+        return res.status(409).json({ code: 'CLIENT_WALLET_INSUFFICIENT_FOR_BASE_PRICE', message: 'تغير رصيد محفظتك ولم يعد كافيًا لحجز السعر الأساسي. اختر الدفع كاش أو أعد المحاولة.', required: price, balance: Number(client.walletBalance || 0) });
+      }
+      baseWalletAmount = price;
+      baseHoldTransaction = new WalletTransaction({
+        client: client._id, order: order._id, orderSN: order.sn,
+        type: 'client_escrow_hold', amount: -price,
+        balanceBefore: walletBalance, balanceAfter: Number(updatedClient.walletBalance),
+        description: 'حجز السعر الأساسي للطلب ' + order.sn + ' لحين تأكيد العميل استلام الخدمة',
+        idempotencyKey: 'client-order-base-hold:' + String(order._id)
+      });
+      await baseHoldTransaction.save({ session });
     }
 
     const pricing = await currentPricing();
@@ -200,6 +240,12 @@ router.post('/:sn/accept', async (req, res, next) => {
           assignedFanniName: offer.fanniName,
           acceptedOfferId: offer._id,
           acceptedOfferPrice: price,
+          paymentMethod,
+          baseWalletAmount,
+          cashDueAmount,
+          clientPaymentAmount: baseWalletAmount,
+          clientPaymentStatus: paymentMethod === 'wallet' ? 'held' : 'unpaid',
+          clientPaymentAt: paymentMethod === 'wallet' ? new Date() : null,
           commissionRate,
           commissionAmount,
           commissionCharged: true,
@@ -240,6 +286,7 @@ router.post('/:sn/accept', async (req, res, next) => {
       throw new Error('ORDER_NOT_FOUND_AFTER_UPDATE');
     }
     updatedOrder.commissionTransactionNumber = transaction.transactionNumber;
+    if (baseHoldTransaction) updatedOrder.clientPaymentTransactionNumber = baseHoldTransaction.transactionNumber;
     await updatedOrder.save({ session });
 
     notificationFanniId = fanniId;
@@ -249,7 +296,8 @@ router.post('/:sn/accept', async (req, res, next) => {
     notificationCommissionRate = commissionRate;
 
     responsePayload = {
-      message: 'تم قبول العرض بنجاح',
+      message: paymentMethod === 'wallet' ? 'تم قبول العرض وحجز السعر الأساسي من محفظتك. أي زيادة لاحقة ستُغطّى من المتاح بالمحفظة والباقي كاش.' : 'تم قبول العرض. السعر الأساسي وأي زيادة لاحقة ستكون كاش بعد انتهاء الخدمة، ولن يتم الخصم من محفظتك.',
+      paymentSummary: { paymentMethod, baseWalletAmount, cashDueAmount, walletHeldAmount: baseWalletAmount },
       order: publicOrder(updatedOrder, {
         includeAddress: true,
         includeAssignedFanniPhone: true
@@ -278,6 +326,7 @@ router.post('/:sn/accept', async (req, res, next) => {
 
   if (responsePayload && responseStatus === 200 && responsePayload.order) {
     const acceptedOrder = responsePayload.order;
+    const paymentSummary = responsePayload.paymentSummary || {};
     await createNotification({
       recipientRole: 'fanni',
       recipientId: notificationFanniId,
@@ -289,14 +338,14 @@ router.post('/:sn/accept', async (req, res, next) => {
     });
     await createNotification({
       recipientRole: 'fanni', recipientId: notificationFanniId, type: 'offer_accepted',
-      title: 'تم قبول عرضك', message: 'العميل قبل عرضك على الطلب ' + acceptedOrder.sn + '.',
+      title: 'تم قبول عرضك', message: 'العميل قبل عرضك على الطلب ' + acceptedOrder.sn + '. ' + (paymentSummary.paymentMethod === 'wallet' ? 'السعر الأساسي ' + paymentSummary.baseWalletAmount + ' جنيه محجوز لك في محفظة العميل وسيُحوّل بعد تأكيد الاستلام. أي زيادة ستُغطّى من المتاح بالمحفظة والباقي كاش.' : 'السعر الأساسي ' + paymentSummary.cashDueAmount + ' جنيه كاش بعد انتهاء الخدمة، وأي زيادة لاحقة كاش أيضًا؛ لا يوجد مبلغ محجوز بالمحفظة.') ,
       link: '/fanni', dedupeKey: 'offer-accepted:' + String(notificationOrderId || acceptedOrder.sn)
     });
     const clientAccountId = notificationClientId;
     if (clientAccountId) {
       await createNotification({
         recipientRole: 'client', recipientId: clientAccountId, type: 'offer_accepted',
-        title: 'تم اختيار الفني', message: 'تم قبول العرض على طلبك ' + acceptedOrder.sn + '.',
+        title: 'تم اختيار الفني', message: 'تم قبول العرض على طلبك ' + acceptedOrder.sn + '. ' + (paymentSummary.paymentMethod === 'wallet' ? 'تم حجز ' + paymentSummary.baseWalletAmount + ' جنيه من محفظتك للسعر الأساسي، وأي زيادة ستُغطّى من رصيد المحفظة المتاح والباقي كاش.' : 'ستدفع ' + paymentSummary.cashDueAmount + ' جنيه كاش بعد انتهاء الخدمة، ولن تُستخدم محفظتك لهذا الطلب.'),
         link: '/?tab=orders', dedupeKey: 'client-offer-accepted:' + String(notificationOrderId || acceptedOrder.sn)
       });
     }
