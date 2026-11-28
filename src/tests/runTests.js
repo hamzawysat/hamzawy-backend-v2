@@ -2610,7 +2610,7 @@ async function run() {
       assert.equal(offer.body.orderSn, order.sn);
       assert.equal(offer.body.walletBalance, 1000, 'submitting an offer must not deduct commission');
       const secondFanni = await Fanni.create({
-        name: 'فني اختبار ثانٍ', phone: '01012345681', passwordHash: 'test-hash', role: 'fanni', status: 'معتمد',
+        name: 'فني اختبار ثانٍ', phone: '01019999991', passwordHash: 'test-hash', role: 'fanni', status: 'معتمد',
         specialties: [service], areas: ['المعادي'], walletBalance: 1000,
         acceptingOrders: true, technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
       });
