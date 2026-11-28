@@ -309,7 +309,19 @@ async function applyClientPriceDecision(sn,id,approved,paymentMethod){
 }
 async function decideClientPrice(sn,id,approved){
  try{
-  await applyClientPriceDecision(sn,id,approved);
+  if(!approved){await applyClientPriceDecision(sn,id,false);return;}
+  const cleanSN=String(sn||'').toUpperCase();
+  const order=(state.tracked&&String(state.tracked.sn||'').toUpperCase()===cleanSN?state.tracked:null)||(state.myOrders||[]).find(item=>String(item.sn||'').toUpperCase()===cleanSN);
+  if(order?.paymentMethod){await applyClientPriceDecision(sn,id,true);return;}
+  try{await applyClientPriceDecision(sn,id,true,'wallet');}
+  catch(error){
+   const code=error.code||error.data?.code;
+   if(code!=='CLIENT_WALLET_INSUFFICIENT_FOR_PRICE_INCREASE')throw error;
+   const request=(order?.priceChangeRequests||state.tracked?.priceChangeRequests||[]).find(item=>String(item._id)===String(id));
+   const choice=await chooseClientPriceIncreasePayment(sn,request);
+   if(choice==='cash')await applyClientPriceDecision(sn,id,true,'cash');
+   else if(choice==='reject')await applyClientPriceDecision(sn,id,false);
+  }
  }catch(error){showToast(error.message||'تعذر تسجيل القرار.');}
 }
 async function submitClientRating(sn){
