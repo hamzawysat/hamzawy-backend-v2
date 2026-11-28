@@ -177,8 +177,11 @@ function createOrderChatRouter({
       if (!request || request.status !== 'قيد الموافقة') { await session.abortTransaction(); return res.status(409).json({ message: 'طلب تعديل السعر غير متاح أو تم اتخاذ قرار بشأنه.' }); }
       if (typeof req.body?.approved !== 'boolean') { await session.abortTransaction(); return res.status(400).json({ message: 'حدد الموافقة أو الرفض بشكل صريح.' }); }
       const approved = req.body.approved;
-      const paymentMethod = String(req.body?.paymentMethod || 'wallet');
-      if (approved && !['wallet', 'cash'].includes(paymentMethod)) { await session.abortTransaction(); return res.status(400).json({ message: 'طريقة دفع الزيادة غير صحيحة.' }); }
+      // New orders inherit the immutable payment method chosen at offer acceptance.
+      // Legacy in-progress orders keep the previous per-increase choice for compatibility.
+      const isLegacyPayment = !['wallet', 'cash'].includes(order.paymentMethod);
+      const paymentMethod = isLegacyPayment ? String(req.body?.paymentMethod || 'wallet') : order.paymentMethod;
+      if (approved && !['wallet', 'cash'].includes(paymentMethod)) { await session.abortTransaction(); return res.status(400).json({ message: 'طريقة الدفع المسجلة للطلب غير صحيحة.' }); }
       if (approved) {
         if (!order.commissionCharged || !order.acceptedOfferPrice || !request.fanniId) { await session.abortTransaction(); return res.status(409).json({ message: 'تعذر اعتماد تعديل السعر قبل تثبيت العرض والعمولة.' }); }
         const rate = Number.isFinite(Number(order.commissionRate)) ? Number(order.commissionRate) : DEFAULT_COMMISSION_RATE;
@@ -216,51 +219,62 @@ function createOrderChatRouter({
       if (approved) {
         const increaseAmount = money(Number(request.newPrice) - Number(request.oldPrice));
         if (!Number.isFinite(increaseAmount) || increaseAmount <= 0) { await session.abortTransaction(); return res.status(409).json({ message: 'قيمة الزيادة غير صالحة؛ لم يتم اعتماد التعديل.' }); }
-        if (paymentMethod === 'wallet') {
-          const clientQuery = order.clientAccount
-            ? { _id: order.clientAccount }
-            : { phone: normalizePhone(order.clientPhone || '') };
-          const client = await Client.findOne({ ...clientQuery, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true } }).session(session);
-          const balanceBefore = Number(client?.walletBalance || 0);
-          if (!client || !Number.isFinite(balanceBefore) || balanceBefore < increaseAmount) {
-            await session.abortTransaction();
-            return res.status(409).json({ code: 'CLIENT_WALLET_INSUFFICIENT_FOR_PRICE_INCREASE', message: 'رصيد محفظتك غير كافٍ لطلب الزيادة.', required: increaseAmount, balance: Number.isFinite(balanceBefore) ? balanceBefore : 0 });
-          }
-          const updatedClient = await Client.findOneAndUpdate(
-            { _id: client._id, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true }, walletBalance: { $gte: increaseAmount } },
-            { $inc: { walletBalance: -increaseAmount } },
-            { new: true, session, runValidators: true }
-          );
-          if (!updatedClient) {
-            const latestClient = await Client.findById(client._id).select('walletBalance').session(session);
-            await session.abortTransaction();
-            return res.status(409).json({ code: 'CLIENT_WALLET_INSUFFICIENT_FOR_PRICE_INCREASE', message: 'رصيد محفظتك غير كافٍ لطلب الزيادة.', required: increaseAmount, balance: Number(latestClient?.walletBalance || 0) });
-          }
-          const holdTransaction = new WalletTransaction({
-            client: client._id,
-            order: order._id,
-            orderSN: order.sn,
-            type: 'client_escrow_hold',
-            amount: -increaseAmount,
-            balanceBefore,
-            balanceAfter: Number(updatedClient.walletBalance),
-            description: 'حجز قيمة الزيادة للطلب ' + order.sn + ' لحين تأكيد العميل استلام الخدمة',
-            idempotencyKey: 'client-price-increase-hold:' + String(order._id) + ':' + String(request._id)
-          });
-          await holdTransaction.save({ session });
-          request.paymentMethod = 'wallet';
-          request.walletAmount = increaseAmount;
-          request.cashAmount = 0;
-          request.walletTransactionNumber = holdTransaction.transactionNumber;
-          order.clientPaymentAmount = money(Number(order.clientPaymentAmount || 0) + increaseAmount);
-          order.clientPaymentStatus = 'held';
-          if (!order.clientPaymentAt) order.clientPaymentAt = new Date();
-          clientWalletBalance = Number(updatedClient.walletBalance);
-        } else {
+        if (paymentMethod === 'cash') {
+          // Cash orders are wallet-neutral for the base price and every later increase.
           request.paymentMethod = 'cash';
           request.cashAmount = increaseAmount;
           request.walletAmount = 0;
           request.walletTransactionNumber = '';
+          order.cashDueAmount = money(Number(order.cashDueAmount || 0) + increaseAmount);
+        } else {
+          const clientQuery = order.clientAccount
+            ? { _id: order.clientAccount }
+            : { phone: normalizePhone(order.clientPhone || '') };
+          const client = await Client.findOne({ ...clientQuery, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true } }).session(session);
+          if (!client) { await session.abortTransaction(); return res.status(409).json({ message: 'تعذر الوصول إلى محفظة العميل؛ لم يتم اعتماد الزيادة.' }); }
+          const balanceBefore = Number(client.walletBalance || 0);
+          if (!Number.isFinite(balanceBefore) || balanceBefore < 0) { await session.abortTransaction(); return res.status(409).json({ message: 'رصيد محفظة العميل غير صالح؛ لم يتم اعتماد الزيادة.' }); }
+          if (isLegacyPayment && balanceBefore < increaseAmount) {
+            await session.abortTransaction();
+            return res.status(409).json({ code: 'CLIENT_WALLET_INSUFFICIENT_FOR_PRICE_INCREASE', message: 'رصيد محفظتك غير كافٍ لطلب الزيادة.', required: increaseAmount, balance: balanceBefore });
+          }
+          const walletAmount = isLegacyPayment ? increaseAmount : money(Math.min(increaseAmount, balanceBefore));
+          const cashAmount = money(increaseAmount - walletAmount);
+          let updatedClient = client;
+          if (walletAmount > 0) {
+            updatedClient = await Client.findOneAndUpdate(
+              { _id: client._id, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true }, walletBalance: { $gte: walletAmount } },
+              { $inc: { walletBalance: -walletAmount } },
+              { new: true, session, runValidators: true }
+            );
+            if (!updatedClient) {
+              await session.abortTransaction();
+              return res.status(409).json({ code: 'CLIENT_WALLET_BALANCE_CHANGED', message: 'تغير رصيد محفظتك أثناء العملية؛ لم يتم اعتماد الزيادة. أعد المحاولة.' });
+            }
+            const holdTransaction = new WalletTransaction({
+              client: client._id,
+              order: order._id,
+              orderSN: order.sn,
+              type: 'client_escrow_hold',
+              amount: -walletAmount,
+              balanceBefore,
+              balanceAfter: Number(updatedClient.walletBalance),
+              description: 'حجز الجزء المتاح من زيادة سعر الطلب ' + order.sn + ' لحين تأكيد العميل استلام الخدمة',
+              idempotencyKey: 'client-price-increase-hold:' + String(order._id) + ':' + String(request._id)
+            });
+            await holdTransaction.save({ session });
+            request.walletTransactionNumber = holdTransaction.transactionNumber;
+            order.clientPaymentAmount = money(Number(order.clientPaymentAmount || 0) + walletAmount);
+            order.clientPaymentStatus = 'held';
+            if (!order.clientPaymentAt) order.clientPaymentAt = new Date();
+          } else {
+            request.walletTransactionNumber = '';
+          }
+          request.paymentMethod = 'wallet';
+          request.walletAmount = walletAmount;
+          request.cashAmount = cashAmount;
+          order.cashDueAmount = money(Number(order.cashDueAmount || 0) + cashAmount);
+          clientWalletBalance = Number(updatedClient.walletBalance);
         }
       }
       request.status = approved ? 'مقبول' : 'مرفوض';
@@ -271,7 +285,7 @@ function createOrderChatRouter({
         senderId: String(order.clientAccount || order._id),
         targetOfferId: String(order.acceptedOfferId || ''),
         text: approved
-          ? 'وافقت على زيادة العرض إلى ' + Number(request.newPrice) + ' جنيه. ' + (paymentMethod === 'cash' ? 'سأدفع مبلغ الزيادة نقدًا للفني بعد استلام الخدمة.' : 'تم حجز مبلغ الزيادة من محفظتي لحين تأكيد استلام الخدمة.')
+          ? 'وافقت على زيادة العرض إلى ' + Number(request.newPrice) + ' جنيه. ' + (Number(request.walletAmount || 0) > 0 ? 'تم حجز ' + Number(request.walletAmount || 0) + ' جنيه من المحفظة.' : '') + (Number(request.cashAmount || 0) > 0 ? ' والمتبقي ' + Number(request.cashAmount || 0) + ' جنيه كاش للفني بعد انتهاء الخدمة.' : '')
           : 'رفضت زيادة العرض؛ السعر السابق ' + Number(request.oldPrice) + ' جنيه ما زال ساريًا.',
         createdAt: new Date()
       });
@@ -283,14 +297,15 @@ function createOrderChatRouter({
         type: approved ? 'price_change_approved' : 'price_change_rejected',
         title: approved ? 'وافق العميل على زيادة السعر' : 'رفض العميل زيادة السعر',
         message: approved
-          ? (paymentMethod === 'cash'
-              ? 'وافق العميل على زيادة سعر الطلب ' + order.sn + '. مبلغ الزيادة ' + Number(request.cashAmount || 0) + ' جنيه ستستلمه نقدًا من العميل بعد استلام الخدمة، والسعر الأساسي للخدمة سيظل من خلال محفظة العميل ويُحوّل إلى محفظتك بعد تأكيد الاستلام.'
-              : 'وافق العميل على زيادة سعر الطلب ' + order.sn + ' وتم حجز مبلغ الزيادة ' + Number(request.walletAmount || 0) + ' جنيه من محفظته، وسيُضاف إلى مستحقاتك بعد تأكيد استلام الخدمة.')
+          ? 'وافق العميل على زيادة سعر الطلب ' + order.sn + '. السعر الأساسي المحجوز بالمحفظة: ' + Number(order.baseWalletAmount || (paymentMethod === 'cash' ? 0 : Number(request.oldPrice || 0))) + ' جنيه. الزيادة المحجوزة من المحفظة: ' + Number(request.walletAmount || 0) + ' جنيه. الزيادة المطلوب تحصيلها كاش: ' + Number(request.cashAmount || 0) + ' جنيه. إجمالي الكاش المستحق من العميل: ' + Number(order.cashDueAmount || 0) + ' جنيه. المبلغ المحجوز سيُحوّل إلى محفظتك بعد تأكيد الاستلام.'
           : 'رفض العميل تعديل سعر الطلب ' + order.sn + '. يظل السعر السابق ساريًا.',
         link: '/fanni',
         dedupeKey: 'price-change-decision:' + String(order._id) + ':' + String(request._id)
       });
-      return res.json({ message: approved ? (paymentMethod === 'cash' ? 'تمت الموافقة على السعر الجديد. ستدفع الزيادة نقدًا للفني بعد استلام الخدمة.' : 'تمت الموافقة على السعر الجديد. تم حجز مبلغ الزيادة من محفظتك.') : 'تم رفض تعديل السعر؛ يظل السعر السابق ساريًا.', acceptedOfferPrice: order.acceptedOfferPrice, request, paymentMethod: approved ? paymentMethod : '', clientWalletBalance });
+      if (approved && order.clientAccount) {
+        await createNotification({ recipientRole: 'client', recipientId: order.clientAccount, type: 'price_change_approved', title: 'تم اعتماد زيادة السعر', message: 'تم تحديث سعر الطلب ' + order.sn + '. المبلغ المحجوز من المحفظة حتى الآن: ' + Number(order.clientPaymentAmount || 0) + ' جنيه. المبلغ المطلوب كاش بعد انتهاء الخدمة: ' + Number(order.cashDueAmount || 0) + ' جنيه.', link: '/?tab=orders', dedupeKey: 'client-price-change-decision:' + String(order._id) + ':' + String(request._id) });
+      }
+      return res.json({ message: approved ? ('تمت الموافقة على السعر الجديد. ' + (Number(request.walletAmount || 0) > 0 ? 'تم حجز ' + Number(request.walletAmount || 0) + ' جنيه من المحفظة. ' : '') + (Number(request.cashAmount || 0) > 0 ? 'المتبقي كاش للفني بعد انتهاء الخدمة: ' + Number(request.cashAmount || 0) + ' جنيه.' : 'لا يوجد مبلغ إضافي مطلوب كاش.')) : 'تم رفض تعديل السعر؛ يظل السعر السابق ساريًا.', acceptedOfferPrice: order.acceptedOfferPrice, request, paymentMethod: approved ? paymentMethod : '', paymentSummary: { paymentMethod: order.paymentMethod || paymentMethod, walletHeldAmount: Number(order.clientPaymentAmount || 0), cashDueAmount: Number(order.cashDueAmount || 0), baseWalletAmount: Number(order.baseWalletAmount || 0) }, clientWalletBalance });
     } catch (err) {
       if (session && session.inTransaction()) { try { await session.abortTransaction(); } catch (_) {} }
       if (err && err.code === 11000) return res.status(409).json({ message: 'تمت معالجة تسوية العمولة بالفعل.' });
