@@ -326,6 +326,7 @@ router.post('/:sn/accept', async (req, res, next) => {
 
   if (responsePayload && responseStatus === 200 && responsePayload.order) {
     const acceptedOrder = responsePayload.order;
+    const paymentSummary = responsePayload.paymentSummary || {};
     await createNotification({
       recipientRole: 'fanni',
       recipientId: notificationFanniId,
@@ -337,14 +338,14 @@ router.post('/:sn/accept', async (req, res, next) => {
     });
     await createNotification({
       recipientRole: 'fanni', recipientId: notificationFanniId, type: 'offer_accepted',
-      title: 'تم قبول عرضك', message: 'العميل قبل عرضك على الطلب ' + acceptedOrder.sn + '. ' + (acceptedOrder.paymentSummary?.paymentMethod === 'wallet' ? 'السعر الأساسي ' + acceptedOrder.paymentSummary.baseWalletAmount + ' جنيه محجوز لك في محفظة العميل وسيُحوّل بعد تأكيد الاستلام. أي زيادة ستُغطّى من المتاح بالمحفظة والباقي كاش.' : 'السعر الأساسي ' + acceptedOrder.paymentSummary.cashDueAmount + ' جنيه كاش بعد انتهاء الخدمة، وأي زيادة لاحقة كاش أيضًا؛ لا يوجد مبلغ محجوز بالمحفظة.') ,
+      title: 'تم قبول عرضك', message: 'العميل قبل عرضك على الطلب ' + acceptedOrder.sn + '. ' + (paymentSummary.paymentMethod === 'wallet' ? 'السعر الأساسي ' + paymentSummary.baseWalletAmount + ' جنيه محجوز لك في محفظة العميل وسيُحوّل بعد تأكيد الاستلام. أي زيادة ستُغطّى من المتاح بالمحفظة والباقي كاش.' : 'السعر الأساسي ' + paymentSummary.cashDueAmount + ' جنيه كاش بعد انتهاء الخدمة، وأي زيادة لاحقة كاش أيضًا؛ لا يوجد مبلغ محجوز بالمحفظة.') ,
       link: '/fanni', dedupeKey: 'offer-accepted:' + String(notificationOrderId || acceptedOrder.sn)
     });
     const clientAccountId = notificationClientId;
     if (clientAccountId) {
       await createNotification({
         recipientRole: 'client', recipientId: clientAccountId, type: 'offer_accepted',
-        title: 'تم اختيار الفني', message: 'تم قبول العرض على طلبك ' + acceptedOrder.sn + '. ' + (acceptedOrder.paymentSummary?.paymentMethod === 'wallet' ? 'تم حجز ' + acceptedOrder.paymentSummary.baseWalletAmount + ' جنيه من محفظتك للسعر الأساسي، وأي زيادة ستُغطّى من رصيد المحفظة المتاح والباقي كاش.' : 'ستدفع ' + acceptedOrder.paymentSummary.cashDueAmount + ' جنيه كاش بعد انتهاء الخدمة، ولن تُستخدم محفظتك لهذا الطلب.'),
+        title: 'تم اختيار الفني', message: 'تم قبول العرض على طلبك ' + acceptedOrder.sn + '. ' + (paymentSummary.paymentMethod === 'wallet' ? 'تم حجز ' + paymentSummary.baseWalletAmount + ' جنيه من محفظتك للسعر الأساسي، وأي زيادة ستُغطّى من رصيد المحفظة المتاح والباقي كاش.' : 'ستدفع ' + acceptedOrder.paymentSummary.cashDueAmount + ' جنيه كاش بعد انتهاء الخدمة، ولن تُستخدم محفظتك لهذا الطلب.'),
         link: '/?tab=orders', dedupeKey: 'client-offer-accepted:' + String(notificationOrderId || acceptedOrder.sn)
       });
     }
