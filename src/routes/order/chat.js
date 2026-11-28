@@ -297,7 +297,9 @@ function createOrderChatRouter({
         type: approved ? 'price_change_approved' : 'price_change_rejected',
         title: approved ? 'وافق العميل على زيادة السعر' : 'رفض العميل زيادة السعر',
         message: approved
-          ? 'وافق العميل على زيادة سعر الطلب ' + order.sn + '. السعر الأساسي المحجوز بالمحفظة: ' + Number(order.baseWalletAmount || (paymentMethod === 'cash' ? 0 : Number(request.oldPrice || 0))) + ' جنيه. الزيادة المحجوزة من المحفظة: ' + Number(request.walletAmount || 0) + ' جنيه. الزيادة المطلوب تحصيلها كاش: ' + Number(request.cashAmount || 0) + ' جنيه. إجمالي الكاش المستحق من العميل: ' + Number(order.cashDueAmount || 0) + ' جنيه. المبلغ المحجوز سيُحوّل إلى محفظتك بعد تأكيد الاستلام.'
+          ? (paymentMethod === 'cash'
+              ? 'وافق العميل على زيادة سعر الطلب ' + order.sn + '. الطلب كاش بالكامل: إجمالي ما ستحصّله من العميل بعد انتهاء الخدمة ' + Number(order.cashDueAmount || 0) + ' جنيه. لا توجد مبالغ محجوزة في المحفظة.'
+              : 'وافق العميل على زيادة سعر الطلب ' + order.sn + '. السعر الأساسي المحجوز بالمحفظة: ' + Number(order.baseWalletAmount || Number(request.oldPrice || 0)) + ' جنيه. الزيادة المحجوزة من المحفظة: ' + Number(request.walletAmount || 0) + ' جنيه. الزيادة المطلوب تحصيلها كاش: ' + Number(request.cashAmount || 0) + ' جنيه. إجمالي الكاش المستحق من العميل: ' + Number(order.cashDueAmount || 0) + ' جنيه. المبلغ المحجوز سيُحوّل إلى محفظتك بعد تأكيد الاستلام.')
           : 'رفض العميل تعديل سعر الطلب ' + order.sn + '. يظل السعر السابق ساريًا.',
         link: '/fanni',
         dedupeKey: 'price-change-decision:' + String(order._id) + ':' + String(request._id)
