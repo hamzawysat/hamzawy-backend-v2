@@ -2630,6 +2630,8 @@ async function run() {
       assert.equal(clientOrders.status, 200);
       const clientView = clientOrders.body.orders.find(item => item.sn === order.sn);
       assert.ok(clientView);
+      assert.equal(clientView.offers.length, 2, 'customer order history must retain every distinct technician offer');
+      assert.ok(clientView.offers.every(item => item.offerId && item._id), 'each offer must expose a stable id for its own conversation');
       assert.equal(clientView.offers[0].fanniPhone, undefined, 'client dashboards must not receive technician phone numbers before acceptance');
 
       const Client = require('../models/Client');
