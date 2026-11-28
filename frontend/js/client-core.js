@@ -248,7 +248,7 @@ const API={
     const data=await this.request('/api/orders/'+encodeURIComponent(cleanSN),{method:'GET',headers});
     return data.order||data.data||data;
   },
-  async acceptOffer(sn,offerId){
+  async acceptOffer(sn,offerId,paymentMethod){
     const cleanSN=sanitizeInput(sn,20).toUpperCase();
     if(!VALIDATORS.sn(cleanSN))throw new Error('كود الطلب غير صحيح.');
     if(!offerId)throw new Error('تعذر تحديد العرض المطلوب.');
@@ -257,7 +257,7 @@ const API={
     return this.request('/api/orders/'+encodeURIComponent(cleanSN)+'/accept',{
       method:'POST',
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-      body:JSON.stringify({offerId,clientToken:token})
+      body:JSON.stringify({offerId,paymentMethod,clientToken:token})
     });
   },
   async confirmCompletion(sn){
