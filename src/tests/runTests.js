@@ -2726,15 +2726,15 @@ async function run() {
         .send({ newPrice: 700, reason: 'زيادة إضافية بعد اكتشاف مستلزمات أخرى' });
       assert.equal(cashPriceChange.status, 201, JSON.stringify(cashPriceChange.body));
       const cashRequestId = String(cashPriceChange.body.request._id);
-      await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 0 } });
+      await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 20 } });
       const cashIncreaseDecision = await request(app).post('/api/orders/' + order.sn + '/price-change/' + cashRequestId + '/decision')
         .set('Authorization', 'Bearer ' + clientToken)
         .send({ approved: true });
       assert.equal(cashIncreaseDecision.status, 200, JSON.stringify(cashIncreaseDecision.body));
       assert.equal(cashIncreaseDecision.body.paymentMethod, 'wallet', 'the accepted order payment method remains wallet even when the increase has a cash shortfall');
-      assert.equal(Number(cashIncreaseDecision.body.request.walletAmount), 0);
-      assert.equal(Number(cashIncreaseDecision.body.request.cashAmount), 50, 'uncovered increase must be payable in cash after service');
-      assert.equal(Number(cashIncreaseDecision.body.paymentSummary.cashDueAmount), 50);
+      assert.equal(Number(cashIncreaseDecision.body.request.walletAmount), 20, 'the available wallet balance must be used first');
+      assert.equal(Number(cashIncreaseDecision.body.request.cashAmount), 30, 'only the uncovered increase must be payable in cash after service');
+      assert.equal(Number(cashIncreaseDecision.body.paymentSummary.cashDueAmount), 30);
       assert.equal((await Client.findById(clientId).lean()).walletBalance, 0, 'insufficient wallet increase must not create a negative balance');
       assert.equal((await Fanni.findById(fanni._id).lean()).walletBalance, 930, 'commission adjustment behavior remains unchanged');
       const duplicateDecision = await request(app).post('/api/orders/' + order.sn + '/price-change/' + approvedRequestId + '/decision')
@@ -2746,8 +2746,8 @@ async function run() {
       assert.equal(heldOrder.paymentMethod, 'wallet');
       assert.equal(heldOrder.baseWalletAmount, 500);
       assert.equal(heldOrder.clientPaymentStatus, 'held');
-      assert.equal(heldOrder.clientPaymentAmount, 650, 'base price and wallet-covered increase must both remain held until customer confirmation');
-      assert.equal(heldOrder.cashDueAmount, 50, 'the increase shortfall must be tracked as cash due');
+      assert.equal(heldOrder.clientPaymentAmount, 670, 'base price and all wallet-covered increase portions must remain held until customer confirmation');
+      assert.equal(heldOrder.cashDueAmount, 30, 'only the increase shortfall must be tracked as cash due');
       assert.equal((await Client.findById(clientId).lean()).walletBalance, 0);
       const holdLedger = baseHold;
       assert.ok(holdLedger);
@@ -2806,10 +2806,10 @@ async function run() {
         .set('Authorization', 'Bearer ' + clientToken).send({});
       assert.equal(repeatedConfirmation.status, 200);
       assert.equal(new Date(repeatedConfirmation.body.order.warrantyExpiresAt).getTime(), originalWarrantyExpiry, 'repeated confirmation must not extend the warranty');
-      assert.equal((await Fanni.findById(fanni._id).lean()).walletBalance, 1580, 'customer confirmation must release only wallet-held amounts exactly once; cash increases remain paid directly to the technician');
+      assert.equal((await Fanni.findById(fanni._id).lean()).walletBalance, 1600, 'customer confirmation must release only wallet-held amounts exactly once; cash shortfalls remain paid directly to the technician');
       const settlementLedger = await WalletTransaction.findOne({ order: order._id, type: 'technician_settlement' }).lean();
       assert.ok(settlementLedger);
-      assert.equal(settlementLedger.amount, 650);
+      assert.equal(settlementLedger.amount, 670);
       assert.match(settlementLedger.transactionNumber, /^HZW-[0-9A-F]{24}$/);
       assert.equal(confirmedOrder.technicianSettlementTransactionNumber, settlementLedger.transactionNumber);
       const fanniWalletHistory = await request(app).get('/api/fanni/wallet/history')
@@ -2825,7 +2825,7 @@ async function run() {
       const duplicateCompletionAfterConfirmation = await request(app).post('/api/orders/' + order.sn + '/complete')
         .set('Authorization', 'Bearer ' + fanniToken).send({});
       assert.equal(duplicateCompletionAfterConfirmation.status, 409, 'completed orders must not be completed twice');
-      assert.equal((await Fanni.findById(fanni._id).lean()).walletBalance, 1580);
+      assert.equal((await Fanni.findById(fanni._id).lean()).walletBalance, 1600);
 
       // Legacy commerce subscription APIs are intentionally retired; order payment above remains active.
       const legacyClientCatalog = await request(app).get('/api/client/commerce/catalog')
