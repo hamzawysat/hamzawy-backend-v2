@@ -305,7 +305,7 @@ async function applyClientPriceDecision(sn,id,approved,paymentMethod){
  if(state.accountToken&&state.account)await loadMyOrders(false);
  if(state.accountToken&&state.account&&typeof loadClientWallet==='function')await loadClientWallet();
  render();
- showToast(approved?'تمت الموافقة. حُجز المتاح من المحفظة، وأي عجز سيُدفع كاش بعد انتهاء الخدمة.':'تم رفض طلب الزيادة.','success');
+ showToast(approved?(paymentMethod==='cash'?'تمت الموافقة. ستدفع الزيادة كاش بعد انتهاء الخدمة.':'تمت الموافقة. حُجز المتاح من المحفظة، وأي عجز سيُدفع كاش بعد انتهاء الخدمة.'):'تم رفض طلب الزيادة.','success');
 }
 async function decideClientPrice(sn,id,approved){
  try{
