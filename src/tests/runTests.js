@@ -2667,6 +2667,17 @@ async function run() {
         .send({ offerId, paymentMethod: 'wallet' });
       assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
       assert.equal(accepted.body.order.status, 'تم اختيار فني');
+
+      const assignedTechnicianOffers = await request(app).get('/api/fanni/orders/my-offers')
+        .set('Authorization', 'Bearer ' + fanniToken);
+      assert.equal(assignedTechnicianOffers.status, 200, JSON.stringify(assignedTechnicianOffers.body));
+      assert.ok(assignedTechnicianOffers.body.offers.some(item => item.orderSn === order.sn && item.accepted),
+        'the selected technician must retain the accepted job');
+      const otherTechnicianOffers = await request(app).get('/api/fanni/orders/my-offers')
+        .set('Authorization', 'Bearer ' + secondFanniToken);
+      assert.equal(otherTechnicianOffers.status, 200, JSON.stringify(otherTechnicianOffers.body));
+      assert.equal(otherTechnicianOffers.body.offers.some(item => item.orderSn === order.sn), false,
+        'the non-selected technician must no longer see the job in technician offer lists');
       assert.equal(accepted.body.paymentSummary.paymentMethod, 'wallet');
       assert.equal(accepted.body.paymentSummary.baseWalletAmount, 500);
       assert.equal(accepted.body.paymentSummary.cashDueAmount, 0);
@@ -2821,6 +2832,17 @@ async function run() {
       const confirmedOrder = await Order.findById(order._id).lean();
       assert.ok(confirmedOrder.clientConfirmedAt);
       assert.equal(confirmedOrder.status, 'تم الانتهاء', 'the order becomes completed only after customer confirmation');
+
+      const assignedCompletedJobs = await request(app).get('/api/fanni/orders/my-offers')
+        .set('Authorization', 'Bearer ' + fanniToken);
+      assert.equal(assignedCompletedJobs.status, 200, JSON.stringify(assignedCompletedJobs.body));
+      assert.ok(assignedCompletedJobs.body.offers.some(item => item.orderSn === order.sn && item.completed),
+        'the selected technician must retain the completed job');
+      const otherCompletedJobs = await request(app).get('/api/fanni/orders/my-offers')
+        .set('Authorization', 'Bearer ' + secondFanniToken);
+      assert.equal(otherCompletedJobs.status, 200, JSON.stringify(otherCompletedJobs.body));
+      assert.equal(otherCompletedJobs.body.offers.some(item => item.orderSn === order.sn), false,
+        'a completed job must never appear in another technician completed operations');
       assert.equal(Number((await Fanni.findById(fanni._id).lean()).stats?.completedJobs || 0), completedJobsBeforeConfirmation + 1, 'completed job stats update only after customer confirmation');
       assert.equal(confirmedOrder.clientPaymentStatus, 'settled');
       assert.ok(confirmedOrder.technicianSettledAt);
