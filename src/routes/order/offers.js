@@ -24,7 +24,7 @@ function createOrderOfferRouter({
         'offers.fanni': req.userId
       })
         .select(
-          'sn service area address clientName clientPhone description budget status offers assignedFanni acceptedFanni acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
+          'sn service area address clientName clientPhone description budget status offers assignedFanni acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
         )
         .lean();
   
