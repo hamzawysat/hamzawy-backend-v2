@@ -2609,10 +2609,21 @@ async function run() {
       assert.equal(offer.status, 201);
       assert.equal(offer.body.orderSn, order.sn);
       assert.equal(offer.body.walletBalance, 1000, 'submitting an offer must not deduct commission');
+      const secondFanni = await Fanni.create({
+        name: 'فني اختبار ثانٍ', phone: '01012345681', passwordHash: 'test-hash', role: 'fanni', status: 'معتمد',
+        specialties: [service], areas: ['المعادي'], walletBalance: 1000,
+        acceptingOrders: true, technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
+      });
+      const secondFanniToken = jwt.sign({ id: String(secondFanni._id), role: 'fanni', tokenVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '30d' });
+      const secondOffer = await request(app).post('/api/fanni/orders/' + order.sn + '/offer')
+        .set('Authorization', 'Bearer ' + secondFanniToken)
+        .send({ price: 550, message: 'أستطيع تنفيذ الخدمة أيضًا.' });
+      assert.equal(secondOffer.status, 201, JSON.stringify(secondOffer.body));
       const savedOrder = await Order.findOne({ sn: order.sn });
       assert.equal(savedOrder.status, 'وصلتك عروض');
-      assert.equal(savedOrder.offers.length, 1);
+      assert.equal(savedOrder.offers.length, 2);
       const offerId = String(savedOrder.offers[0]._id);
+      const secondOfferId = String(savedOrder.offers[1]._id);
       assert.equal(offer.body.offers[0].fanniPhone, undefined, 'technician offer responses must omit the phone field');
       const clientOrders = await request(app).get('/api/client/orders')
         .set('Authorization', 'Bearer ' + clientToken);
@@ -2632,10 +2643,20 @@ async function run() {
         .set('Authorization', 'Bearer ' + clientToken)
         .send({ text: 'هل السعر شامل؟', offerId });
       assert.equal(preAcceptMessage.status, 201, JSON.stringify(preAcceptMessage.body));
+      const secondPreAcceptMessage = await request(app).post('/api/orders/' + order.sn + '/chat')
+        .set('Authorization', 'Bearer ' + clientToken)
+        .send({ text: 'متى تقدر تيجي؟', offerId: secondOfferId });
+      assert.equal(secondPreAcceptMessage.status, 201, JSON.stringify(secondPreAcceptMessage.body));
       const preAcceptChat = await request(app).get('/api/orders/' + order.sn + '/chat?offerId=' + offerId)
         .set('Authorization', 'Bearer ' + clientToken);
       assert.equal(preAcceptChat.status, 200);
+      assert.equal(preAcceptChat.body.messages.length, 1, 'first offer chat must not contain messages from the second technician');
       assert.ok(preAcceptChat.body.messages.some(message => message.text === 'هل السعر شامل؟'));
+      const secondPreAcceptChat = await request(app).get('/api/orders/' + order.sn + '/chat?offerId=' + secondOfferId)
+        .set('Authorization', 'Bearer ' + clientToken);
+      assert.equal(secondPreAcceptChat.status, 200);
+      assert.equal(secondPreAcceptChat.body.messages.length, 1, 'second offer chat must remain isolated from the first technician');
+      assert.ok(secondPreAcceptChat.body.messages.some(message => message.text === 'متى تقدر تيجي؟'));
       const missingOfferChat = await request(app).get('/api/orders/' + order.sn + '/chat')
         .set('Authorization', 'Bearer ' + clientToken);
       assert.equal(missingOfferChat.status, 400, 'pre-acceptance client chat must always be scoped to one offer');
