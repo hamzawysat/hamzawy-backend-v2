@@ -2649,6 +2649,9 @@ async function run() {
       assert.equal(accepted.body.paymentSummary.cashDueAmount, 0);
       assert.equal(accepted.body.order.commissionAmount, undefined, 'commission internals must not leak in the client response');
       assert.equal((await Client.findById(clientId).lean()).walletBalance, 500, 'wallet acceptance must reserve the base offer price immediately');
+      const blockedManualWalletPayment = await request(app).post('/api/client/orders/' + order.sn + '/pay').set('Authorization', 'Bearer ' + clientToken).send({});
+      assert.equal(blockedManualWalletPayment.status, 409, 'new wallet orders must not allow a second manual wallet payment');
+      assert.equal(blockedManualWalletPayment.body.code, 'ORDER_PAYMENT_METHOD_LOCKED');
       const baseHold = await WalletTransaction.findOne({ order: order._id, type: 'client_escrow_hold', idempotencyKey: 'client-order-base-hold:' + String(order._id) }).lean();
       assert.ok(baseHold, 'base wallet reservation must have an idempotent ledger entry');
       assert.equal(baseHold.amount, -500);
@@ -3248,6 +3251,9 @@ async function run() {
       assert.equal(accepted.body.paymentSummary.baseWalletAmount, 0);
       assert.equal(accepted.body.paymentSummary.cashDueAmount, 500);
       assert.equal((await Client.findById(clientId).lean()).walletBalance, 321, 'cash acceptance must not debit or hold client wallet funds');
+      const blockedManualCashPayment = await request(app).post('/api/client/orders/' + order.sn + '/pay').set('Authorization', 'Bearer ' + clientToken).send({});
+      assert.equal(blockedManualCashPayment.status, 409, 'cash orders must reject manual wallet payment');
+      assert.equal(blockedManualCashPayment.body.code, 'ORDER_PAYMENT_METHOD_LOCKED');
       const acceptedOrder = await Order.findById(order._id).lean();
       assert.equal(acceptedOrder.clientPaymentAmount, 0);
       assert.equal(acceptedOrder.clientPaymentStatus, 'unpaid');
