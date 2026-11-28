@@ -345,7 +345,7 @@ router.post('/:sn/accept', async (req, res, next) => {
     if (clientAccountId) {
       await createNotification({
         recipientRole: 'client', recipientId: clientAccountId, type: 'offer_accepted',
-        title: 'تم اختيار الفني', message: 'تم قبول العرض على طلبك ' + acceptedOrder.sn + '. ' + (paymentSummary.paymentMethod === 'wallet' ? 'تم حجز ' + paymentSummary.baseWalletAmount + ' جنيه من محفظتك للسعر الأساسي، وأي زيادة ستُغطّى من رصيد المحفظة المتاح والباقي كاش.' : 'ستدفع ' + acceptedOrder.paymentSummary.cashDueAmount + ' جنيه كاش بعد انتهاء الخدمة، ولن تُستخدم محفظتك لهذا الطلب.'),
+        title: 'تم اختيار الفني', message: 'تم قبول العرض على طلبك ' + acceptedOrder.sn + '. ' + (paymentSummary.paymentMethod === 'wallet' ? 'تم حجز ' + paymentSummary.baseWalletAmount + ' جنيه من محفظتك للسعر الأساسي، وأي زيادة ستُغطّى من رصيد المحفظة المتاح والباقي كاش.' : 'ستدفع ' + paymentSummary.cashDueAmount + ' جنيه كاش بعد انتهاء الخدمة، ولن تُستخدم محفظتك لهذا الطلب.'),
         link: '/?tab=orders', dedupeKey: 'client-offer-accepted:' + String(notificationOrderId || acceptedOrder.sn)
       });
     }
