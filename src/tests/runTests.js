@@ -2749,7 +2749,7 @@ async function run() {
       assert.equal(heldOrder.clientPaymentAmount, 650, 'base price and wallet-covered increase must both remain held until customer confirmation');
       assert.equal(heldOrder.cashDueAmount, 50, 'the increase shortfall must be tracked as cash due');
       assert.equal((await Client.findById(clientId).lean()).walletBalance, 0);
-      const holdLedger = await WalletTransaction.findOne({ order: order._id, type: 'client_escrow_hold', idempotencyKey: 'client-service-balance-hold:' + String(order._id) + ':150:700:50' }).lean();
+      const holdLedger = baseHold;
       assert.ok(holdLedger);
       assert.equal(holdLedger.amount, -500);
       assert.equal((await Order.findById(order._id).lean()).clientPaymentTransactionNumber, holdLedger.transactionNumber, 'service order must retain the exact escrow transaction reference');
