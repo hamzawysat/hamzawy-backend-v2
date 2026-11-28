@@ -18,6 +18,10 @@ function createClientCommerceRouter({ clientAuth, Client, Order, CommerceItem, C
       session.startTransaction();
       const order = await Order.findOne({ sn, clientAccount: req.clientId, status: 'تم اختيار فني', assignedFanni: { $ne: null } }).session(session);
       if (!order) { await session.abortTransaction(); return res.status(404).json({ message: 'الطلب غير موجود بحسابك أو لم يتم تعيين فني عليه بعد.' }); }
+      if (['wallet', 'cash'].includes(order.paymentMethod)) {
+        await session.abortTransaction();
+        return res.status(409).json({ code: 'ORDER_PAYMENT_METHOD_LOCKED', message: order.paymentMethod === 'cash' ? 'هذا الطلب محدد للدفع كاش بالكامل؛ لا يمكن خصم أي مبلغ من المحفظة.' : 'تمت إدارة حجز المحفظة والجزء النقدي تلقائيًا عند قبول العرض والموافقة على الزيادات؛ لا يلزم دفع يدوي.' });
+      }
       if (order.clientPaymentStatus === 'settled') {
         await session.abortTransaction();
         return res.status(200).json({ message: 'تم سداد الطلب وتسوية مستحقات الفني بالفعل.', paymentStatus: 'settled', balance: Number(req.client.walletBalance || 0), transactionNumber: order.clientPaymentTransactionNumber || '', totalHeldAmount: Number(order.clientPaymentAmount || 0), remainingWalletAmount: 0 });
