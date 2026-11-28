@@ -3304,6 +3304,9 @@ async function run() {
       const clientActions = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-actions.js'), 'utf8');
       const clientCore = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-core.js'), 'utf8');
       const clientRoute = fs.readFileSync(path.join(__dirname, '../routes/client.js'), 'utf8');
+      const clientCommerce = fs.readFileSync(path.join(__dirname, '../routes/clientCommerce.js'), 'utf8');
+      const lifecycle = fs.readFileSync(path.join(__dirname, '../routes/order/lifecycle.js'), 'utf8');
+      const priceChanges = fs.readFileSync(path.join(__dirname, '../routes/order/chat.js'), 'utf8');
       assert.ok(clientAccountUi.includes('client-account-prechat-'));
       assert.ok(clientAccountUi.includes('sendAccountOfferQuestion'));
       assert.ok(clientAccountUi.includes('offerId=String(v._id||v.offerId||v.id||'));
@@ -3311,6 +3314,9 @@ async function run() {
       assert.ok(clientCore.includes('async chat(sn,offerId)'));
       assert.ok(clientRoute.includes('chatMessages: (data.chatMessages || [])'));
       assert.ok(clientRoute.includes('offerId: String(offer._id || \'\')'));
+      assert.ok(clientCommerce.includes('ORDER_PAYMENT_METHOD_LOCKED'), 'new cash and wallet orders must not be manually charged again');
+      assert.ok(lifecycle.includes('client-order-base-hold:'), 'wallet acceptance must create an idempotent base-price hold');
+      assert.ok(priceChanges.includes('Math.min(increaseAmount, balanceBefore)'), 'wallet-backed increases must use available balance and track the cash shortfall');
     });
 
     await test('order chat rejects revoked technician sessions after password changes', async () => {
