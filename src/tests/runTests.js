@@ -3433,7 +3433,9 @@ async function run() {
       assert.notEqual(acceptEnd, -1);
       const acceptRoute = source.slice(acceptStart, acceptEnd);
       assert.doesNotMatch(acceptRoute, /responsePayload\s*=\s*\{[\s\S]{0,250}commission\s*:/);
-      assert.match(acceptRoute, /message: 'تم قبول العرض بنجاح'/);
+      assert.match(acceptRoute, /code: 'ORDER_PAYMENT_METHOD_REQUIRED'/);
+      assert.match(acceptRoute, /paymentMethod === 'wallet'/);
+      assert.match(acceptRoute, /paymentSummary: \{ paymentMethod, baseWalletAmount, cashDueAmount/);
       assert.match(acceptRoute, /notificationCommissionAmount = commissionAmount/);
       assert.match(acceptRoute, /notificationCommissionRate = commissionRate/);
       assert.doesNotMatch(acceptRoute, /responsePayload\.commission\?\./);
