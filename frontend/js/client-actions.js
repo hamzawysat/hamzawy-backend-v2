@@ -397,7 +397,7 @@ function chooseClientOrderPayment(sn,offerId){
  return new Promise(resolve=>{
   const modalId='client-order-payment-choice';
   document.getElementById(modalId)?.remove();
-  const offer=(state.tracked?.offers||[]).find(item=>String(item._id||'')===String(offerId));
+  const offer=[...(state.tracked?.offers||[]),...(state.myOrders||[]).flatMap(order=>order.offers||[])].find(item=>String(item._id||item.offerId||item.id||'')===String(offerId));
   const amount=Number(offer?.priceNum??offer?.price??0);
   const overlay=document.createElement('div');
   overlay.id=modalId;
