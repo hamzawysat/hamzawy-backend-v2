@@ -37,6 +37,7 @@ router.post('/:sn/accept', async (req, res, next) => {
   let notificationOrderId = null;
   let notificationCommissionAmount = 0;
   let notificationCommissionRate = 0;
+  let rejectedFanniIds = [];
 
   try {
     session = await mongoose.startSession();
@@ -166,6 +167,10 @@ router.post('/:sn/accept', async (req, res, next) => {
     }
 
     const fanniId = offer.fanni;
+    rejectedFanniIds = [...new Set((order.offers || [])
+      .filter(item => String(item.fanni || '') !== String(fanniId))
+      .map(item => String(item.fanni || ''))
+      .filter(Boolean))];
 
     const fanniBefore = await Fanni.findOne({
       _id: fanniId,
@@ -336,6 +341,19 @@ router.post('/:sn/accept', async (req, res, next) => {
       link: '/fanni',
       dedupeKey: 'commission-deducted:' + String(notificationOrderId || acceptedOrder.sn)
     });
+    // Notify every technician whose competing offer lost, without exposing
+    // the accepted job in their technician task/offer lists.
+    for (const rejectedFanniId of rejectedFanniIds) {
+      await createNotification({
+        recipientRole: 'fanni',
+        recipientId: rejectedFanniId,
+        type: 'offer_rejected',
+        title: 'لم يتم اختيار عرضك',
+        message: 'اختار العميل فنيًا آخر لتنفيذ الطلب ' + acceptedOrder.sn + '. لن تظهر الشغلانة ضمن مهماتك أو عروضك الجارية.',
+        link: '/fanni',
+        dedupeKey: 'offer-rejected:' + String(notificationOrderId || acceptedOrder.sn) + ':' + rejectedFanniId
+      });
+    }
     await createNotification({
       recipientRole: 'fanni', recipientId: notificationFanniId, type: 'offer_accepted',
       title: 'تم قبول عرضك', message: 'العميل قبل عرضك على الطلب ' + acceptedOrder.sn + '. ' + (paymentSummary.paymentMethod === 'wallet' ? 'السعر الأساسي ' + paymentSummary.baseWalletAmount + ' جنيه محجوز لك في محفظة العميل وسيُحوّل بعد تأكيد الاستلام. أي زيادة ستُغطّى من المتاح بالمحفظة والباقي كاش.' : 'السعر الأساسي ' + paymentSummary.cashDueAmount + ' جنيه كاش بعد انتهاء الخدمة، وأي زيادة لاحقة كاش أيضًا؛ لا يوجد مبلغ محجوز بالمحفظة.') ,
