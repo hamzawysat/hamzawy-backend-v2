@@ -72,9 +72,6 @@ function safeOrder(order, clientRating = null, ratingsByFanni = new Map(), compl
     assignedFanniPhone: data.status === 'تم اختيار فني' && acceptedOffer ? (acceptedOffer.fanniPhone || '') : '',
     acceptedOfferId: data.acceptedOfferId || null,
     acceptedOfferPrice: data.acceptedOfferPrice ?? null,
-    paymentMethod: data.paymentMethod || '',
-    baseWalletAmount: Number(data.baseWalletAmount || 0),
-    cashDueAmount: Number(data.cashDueAmount || 0),
     clientPaymentStatus: data.clientPaymentStatus || 'unpaid',
     clientPaymentAmount: Number(data.clientPaymentAmount || 0),
     priceChangeRequests: (data.priceChangeRequests || []).map(item => ({ _id: String(item._id), oldPrice: item.oldPrice, newPrice: item.newPrice, reason: item.reason, status: item.status, requestedAt: item.requestedAt, decidedAt: item.decidedAt, paymentMethod: item.paymentMethod || '', walletAmount: Number(item.walletAmount || 0), cashAmount: Number(item.cashAmount || 0) })),
@@ -104,6 +101,7 @@ function safeOrder(order, clientRating = null, ratingsByFanni = new Map(), compl
         const rating = ratingsByFanni.get(id);
         return {
           _id: offer._id,
+          offerId: String(offer._id || ''),
           fanniName: offer.fanniName || 'فني',
           fanniPhotoUrl: offer.fanniPhotoUrl || (id ? '/api/fanni/' + id + '/photo' : ''),
           fanniLevel: offer.fanniLevel || 'مبتدئ',
