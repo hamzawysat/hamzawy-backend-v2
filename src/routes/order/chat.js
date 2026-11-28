@@ -230,9 +230,9 @@ function createOrderChatRouter({
           const clientQuery = order.clientAccount
             ? { _id: order.clientAccount }
             : { phone: normalizePhone(order.clientPhone || '') };
-          const client = await Client.findOne({ ...clientQuery, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true } }).session(session);
+          const client = await Client.findOne({ ...clientQuery, status: 'نشط', archivedAt: null }).session(session);
           if (!client) { await session.abortTransaction(); return res.status(409).json({ message: 'تعذر الوصول إلى محفظة العميل؛ لم يتم اعتماد الزيادة.' }); }
-          const balanceBefore = Number(client.walletBalance || 0);
+          const balanceBefore = client.walletFrozen === true ? 0 : Number(client.walletBalance || 0);
           if (!Number.isFinite(balanceBefore) || balanceBefore < 0) { await session.abortTransaction(); return res.status(409).json({ message: 'رصيد محفظة العميل غير صالح؛ لم يتم اعتماد الزيادة.' }); }
           if (isLegacyPayment && balanceBefore < increaseAmount) {
             await session.abortTransaction();
