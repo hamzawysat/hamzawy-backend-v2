@@ -2,11 +2,13 @@
 'use strict';
 const API_ROOT='/api/support';
 const params=new URLSearchParams(location.search);
-let role=params.get('role')||'';
-if(!['client','fanni','admin'].includes(role)){
- if(localStorage.getItem('admin_token_v3'))role='admin';
- else if(localStorage.getItem('sonaa_client_account_token'))role='client';
+const requestedRole=params.get('role');
+let role=['client','fanni','admin'].includes(requestedRole)?requestedRole:'';
+if(!role){
+ // Customer-facing support is the safe default when a browser has more than one saved session.
+ if(localStorage.getItem('sonaa_client_account_token'))role='client';
  else if(localStorage.getItem('fanni_token_v4'))role='fanni';
+ else if(localStorage.getItem('admin_token_v3'))role='admin';
 }
 const tokenKeys={client:'sonaa_client_account_token',fanni:'fanni_token_v4',admin:'admin_token_v3'};
 const token=()=>{try{return localStorage.getItem(tokenKeys[role])||''}catch(_){return ''}};
