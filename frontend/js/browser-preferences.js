@@ -46,20 +46,36 @@ function localize(value){
  for(const [ar,en] of fragments) output=output.split(ar).join(en);
  return output;
 }
-function translateTree(root){
- if(language!=='en'||!root)return;
- const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
- const nodes=[]; while(walker.nextNode())nodes.push(walker.currentNode);
- for(const node of nodes){
-  const p=node.parentElement;
-  if(!p||p.closest('script,style,noscript,textarea,input,select,option,[contenteditable="true"],[data-no-translate]'))continue;
-  const before=node.nodeValue;
-  const after=localize(before);
-  if(after!==before)node.nodeValue=after;
- }
+const originalText=new WeakMap();
+const originalAttrs=new WeakMap();
+function translateTextNode(node){
+ if(!node||!node.parentElement)return;
+ const p=node.parentElement;
+ if(p.closest('script,style,noscript,textarea,input,select,option,[contenteditable="true"],[data-no-translate]'))return;
+ if(!originalText.has(node))originalText.set(node,node.nodeValue);
+ const source=originalText.get(node);
+ const next=language==='en'?localize(source):source;
+ if(node.nodeValue!==next)node.nodeValue=next;
+}
+function translateElementAttrs(root){
  root.querySelectorAll?.('input[placeholder],textarea[placeholder],[title],[aria-label]').forEach(el=>{
-  for(const attr of ['placeholder','title','aria-label'])if(el.hasAttribute(attr))el.setAttribute(attr,localize(el.getAttribute(attr)));
+  let saved=originalAttrs.get(el);
+  if(!saved){saved={};originalAttrs.set(el,saved);}
+  for(const attr of ['placeholder','title','aria-label']){
+   if(!el.hasAttribute(attr))continue;
+   if(!(attr in saved))saved[attr]=el.getAttribute(attr);
+   const source=saved[attr],next=language==='en'?localize(source):source;
+   if(el.getAttribute(attr)!==next)el.setAttribute(attr,next);
+  }
  });
+}
+function translateTree(root){
+ if(!root)return;
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+ const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+ nodes.forEach(translateTextNode);
+ if(root.nodeType===Node.ELEMENT_NODE)translateElementAttrs(root);
+ else translateElementAttrs(root);
 }
 function applyTheme(){
  document.documentElement.dataset.satviewMode=dark?'dark':'light';
@@ -91,7 +107,7 @@ function buildControl(){
  };
  trigger.addEventListener('click',()=>{menu.hidden=!menu.hidden;trigger.setAttribute('aria-expanded',String(!menu.hidden))});
  host.querySelector('[data-sv-theme]').addEventListener('click',()=>{dark=!dark;try{localStorage.setItem(KEY_THEME,dark?'dark':'light')}catch(_){}applyTheme();refresh()});
- const setLang=next=>{if(language===next)return;language=next;try{localStorage.setItem(KEY_LANG,next)}catch(_){}location.reload()};
+ const setLang=next=>{if(language===next)return;language=next;try{localStorage.setItem(KEY_LANG,next)}catch(_){}applyLanguage();refresh();};
  host.querySelector('[data-sv-ar]').addEventListener('click',()=>setLang('ar'));
  host.querySelector('[data-sv-en]').addEventListener('click',()=>setLang('en'));
  document.addEventListener('click',e=>{if(!host.contains(e.target)){menu.hidden=true;trigger.setAttribute('aria-expanded','false')}});
@@ -99,7 +115,7 @@ function buildControl(){
 }
 function start(){
  applyTheme();applyLanguage();buildControl();
- const observer=new MutationObserver(records=>{if(language!=='en')return;for(const record of records){if(record.type==='childList')record.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE){const p=n.parentElement;if(p&&!p.closest('script,style,input,textarea,select,[contenteditable="true"]'))n.nodeValue=localize(n.nodeValue)}else if(n.nodeType===Node.ELEMENT_NODE)translateTree(n)});else if(record.type==='characterData'){record.target.nodeValue=localize(record.target.nodeValue)}}});
+ const observer=new MutationObserver(records=>{for(const record of records){if(record.type==='childList')record.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translateTextNode(n);else if(n.nodeType===Node.ELEMENT_NODE)translateTree(n)});else if(record.type==='characterData')translateTextNode(record.target);}});
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
