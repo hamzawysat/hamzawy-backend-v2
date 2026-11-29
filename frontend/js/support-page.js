@@ -11,7 +11,7 @@ if(!['client','fanni','admin'].includes(role)){
 const tokenKeys={client:'sonaa_client_account_token',fanni:'fanni_token_v4',admin:'admin_token_v3'};
 const token=()=>{try{return localStorage.getItem(tokenKeys[role])||''}catch(_){return ''}};
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-const dateLabel=v=>{if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':d.toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'})};
+const dateLabel=v=>{if(!v)return '';const d=new Date(v);const locale=(()=>{try{return localStorage.getItem('satview-browser-language')==='en'?'en-GB':'ar-EG'}catch(_){return 'ar-EG'}})();return Number.isNaN(d.getTime())?'':d.toLocaleString(locale,{dateStyle:'short',timeStyle:'short'})};
 let cases=[],selected=null,busy=false,pollBusy=false;
 const $=id=>document.getElementById(id);
 async function request(path,options){
