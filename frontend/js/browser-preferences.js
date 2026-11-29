@@ -786,6 +786,19 @@ Object.assign(translations,{
   "لا توجد اشتراكات مسجلة على حسابك حاليًا.": "No subscriptions are currently registered to your account.",
   "تقدر تدفع قيمة ": "You can pay for ",
   " من محفظتك بعد تعيين الفني، وتشترك في الباقات وتجددها مباشرة من رصيدك.": " from your wallet after a technician is assigned, and subscribe to or renew plans directly from your balance."
+,
+  "نوع الحساب: عميل": "Account type: Customer",
+  "حالة الحساب: نشط": "Account status: Active",
+  "عميل": "Customer",
+  "نشط": "Active",
+  "بيانات": "data",
+  "المنتجS": "products",
+  "View المنتج": "View product",
+  "View المنتجS": "View products",
+  "إنشاء New request": "Create new request",
+  "Refresh الرصيد والسجل": "Refresh balance and history",
+  "Refresh بيانات Subscriptions": "Refresh subscription data",
+  "Phone number المحوّل منه": "Sender phone number"
 });
 const KEY_LANG='satview-browser-language';
 const KEY_THEME='satview-browser-theme';
