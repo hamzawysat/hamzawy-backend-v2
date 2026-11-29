@@ -1,22 +1,32 @@
-/* SATVIEW browser language and dark appearance controls */
-#satviewBrowserPreferences{position:fixed;top:max(8px,env(safe-area-inset-top));left:10px;z-index:9999;font-family:inherit;direction:inherit}
-#satviewBrowserPreferences .sv-pref-trigger{display:flex;align-items:center;gap:6px;min-height:36px;padding:7px 11px;border:1px solid #dbe3ef;border-radius:12px;background:#fff;color:#17366c;font-size:12px;font-weight:900;box-shadow:0 3px 14px #0b1b3a18}
-#satviewBrowserPreferences .sv-pref-menu{position:absolute;top:42px;left:0;width:190px;padding:9px;border:1px solid #dbe3ef;border-radius:14px;background:#fff;color:#172554;box-shadow:0 12px 34px #02061730}
+/* SATVIEW browser preferences: complete light/dark surfaces for customer and technician portals */
+#satviewBrowserPreferences{position:fixed;top:max(8px,env(safe-area-inset-top));left:10px;z-index:99999;font-family:inherit;direction:inherit}
+#satviewBrowserPreferences .sv-pref-trigger{display:flex;align-items:center;gap:6px;min-height:38px;padding:7px 11px;border:1px solid #dbe3ef;border-radius:12px;background:#fff;color:#17366c;font-size:12px;font-weight:900;box-shadow:0 3px 14px #0b1b3a18}
+#satviewBrowserPreferences .sv-pref-menu{position:absolute;top:44px;left:0;width:196px;padding:9px;border:1px solid #dbe3ef;border-radius:14px;background:#fff;color:#172554;box-shadow:0 12px 34px #02061730}
 #satviewBrowserPreferences .sv-pref-menu[hidden]{display:none}
 #satviewBrowserPreferences .sv-pref-heading{padding:7px 8px;color:#64748b;font-size:11px;font-weight:900}
 #satviewBrowserPreferences .sv-pref-option{display:block;width:100%;padding:10px 9px;border:0;border-radius:9px;background:transparent;color:inherit;text-align:start;font-size:12px;font-weight:800}
 #satviewBrowserPreferences .sv-pref-option:hover,#satviewBrowserPreferences .sv-pref-option[aria-pressed=true]{background:#eef2ff;color:#173f85}
 html[dir="ltr"] body{font-family:Arial,"Cairo",sans-serif}
-html[data-satview-mode="dark"],html[data-satview-mode="dark"] body{background:#10131b!important;color:#e8eef8!important}
-html[data-satview-mode="dark"] #app,html[data-satview-mode="dark"] main,html[data-satview-mode="dark"] section{color:#e8eef8}
-html[data-satview-mode="dark"] header.bg-white,html[data-satview-mode="dark"] nav.bg-white,html[data-satview-mode="dark"] nav[class*="bg-white"],html[data-satview-mode="dark"] .panel,html[data-satview-mode="dark"] .account-panel,html[data-satview-mode="dark"] .data-card,html[data-satview-mode="dark"] .client-home-profile,html[data-satview-mode="dark"] .client-home-profile-shell,html[data-satview-mode="dark"] [class*="bg-white"],html[data-satview-mode="dark"] [class*="bg-slate-50"],html[data-satview-mode="dark"] [class*="bg-blue-50"],html[data-satview-mode="dark"] [class*="bg-indigo-50"]{background-color:#202838!important;color:#e8eef8!important;border-color:#344155!important}
-html[data-satview-mode="dark"] [class*="text-slate-900"],html[data-satview-mode="dark"] [class*="text-slate-800"],html[data-satview-mode="dark"] [class*="text-slate-700"],html[data-satview-mode="dark"] [class*="text-gray-900"],html[data-satview-mode="dark"] [class*="text-gray-800"],html[data-satview-mode="dark"] .detail,html[data-satview-mode="dark"] .detail-bold,html[data-satview-mode="dark"] .card-title,html[data-satview-mode="dark"] .section-title{color:#e8eef8!important}
-html[data-satview-mode="dark"] [class*="text-slate-500"],html[data-satview-mode="dark"] [class*="text-gray-500"],html[data-satview-mode="dark"] .muted{color:#aebbd0!important}
-html[data-satview-mode="dark"] input,html[data-satview-mode="dark"] textarea,html[data-satview-mode="dark"] select{background:#151c29!important;color:#f1f5fb!important;border-color:#46546b!important}
-html[data-satview-mode="dark"] input::placeholder,html[data-satview-mode="dark"] textarea::placeholder{color:#94a3b8!important}
-html[data-satview-mode="dark"] .client-section-tabs,html[data-satview-mode="dark"] .fanni-dashboard-tabs{background:#171e2b!important;border-color:#344155!important}
-html[data-satview-mode="dark"] .client-section-tab,html[data-satview-mode="dark"] .fanni-section-tab{color:#cbd5e1!important}
-html[data-satview-mode="dark"] .client-section-tab.is-active,html[data-satview-mode="dark"] .fanni-section-tab.is-active{background:#263449!important;color:#d9b96c!important}
-html[data-satview-mode="dark"] #satviewBrowserPreferences .sv-pref-trigger,html[data-satview-mode="dark"] #satviewBrowserPreferences .sv-pref-menu{background:#202838!important;color:#e8eef8!important;border-color:#46546b!important}
-html[data-satview-mode="dark"] #satviewBrowserPreferences .sv-pref-option:hover,html[data-satview-mode="dark"] #satviewBrowserPreferences .sv-pref-option[aria-pressed=true]{background:#344155!important;color:#fff!important}
-html[data-satview-mode="dark"] .client-loading-overlay,html[data-satview-mode="dark"] .fanni-loading-overlay{background:#10131b!important}
+html[data-satview-mode="dark"],html[data-satview-mode="dark"] body{background:#10141d!important;color:#e8eef8!important;color-scheme:dark}
+html[data-satview-mode="dark"] #app{background:transparent!important;color:#e8eef8!important}
+html[data-satview-mode="dark"] #app :is(h1,h2,h3,h4,h5,h6,p,label,small,li,dt,dd){color:inherit}
+html[data-satview-mode="dark"] #app :is(.panel,.card,.data-card,.account-panel,.client-home-profile,.client-home-profile-shell,.client-section-panel,.fanni-section-panel,.modal,.modal-content,.drawer,.sheet,.dropdown-menu,.menu-panel,.quick-actions,.quick-action,.quick-action-card,.order-card,.job-card,.offer-card,.wallet-card,.subscription-card,.store-card,.chat-panel,.message-panel,[class*="-card"],[class*="-panel"],[class*="-modal"],[class*="-sheet"],[class*="-dropdown"],[class*="quick-action"],[class*="quick-grid"]){background-color:#202a39!important;color:#e8eef8!important;border-color:#3a485d!important;box-shadow:0 5px 18px #0005}
+html[data-satview-mode="dark"] #app :is([class*="bg-white"],[class*="bg-gray-50"],[class*="bg-gray-100"],[class*="bg-slate-50"],[class*="bg-slate-100"],[class*="bg-zinc-50"],[class*="bg-neutral-50"],[class*="bg-stone-50"],[class*="bg-blue-50"],[class*="bg-indigo-50"],[class*="bg-sky-50"]){background-color:#202a39!important;color:#e8eef8!important;border-color:#3a485d!important}
+html[data-satview-mode="dark"] #app :is([class*="text-gray-900"],[class*="text-gray-800"],[class*="text-gray-700"],[class*="text-slate-900"],[class*="text-slate-800"],[class*="text-slate-700"],[class*="text-zinc-900"],[class*="text-neutral-900"],[class*="text-blue-900"],[class*="text-indigo-900"],.detail,.detail-bold,.card-title,.section-title){color:#e8eef8!important}
+html[data-satview-mode="dark"] #app :is([class*="text-gray-600"],[class*="text-gray-500"],[class*="text-slate-600"],[class*="text-slate-500"],[class*="text-zinc-600"],[class*="text-neutral-600"],.muted,.hint,.helper-text){color:#aebbd0!important}
+html[data-satview-mode="dark"] #app :is(input,textarea,select){background:#151d2a!important;color:#f1f5fb!important;border-color:#46566e!important;box-shadow:none}
+html[data-satview-mode="dark"] #app :is(input,textarea,select)::placeholder{color:#94a3b8!important}
+html[data-satview-mode="dark"] #app :is(button,.button,.btn):not(.btn-primary):not(.button-primary):not([class*="bg-blue-"]):not([class*="bg-green-"]):not([class*="bg-red-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="danger"]):not([class*="success"]):not([class*="primary"]){background-color:#29364a!important;color:#e8eef8!important;border-color:#46566e!important;box-shadow:none}
+html[data-satview-mode="dark"] #app :is(table,thead,tbody,tr,th,td){border-color:#3a485d!important}
+html[data-satview-mode="dark"] #app :is(th){background:#1a2433!important;color:#e8eef8!important}
+html[data-satview-mode="dark"] #app :is(hr,.divider,[class*="border-gray-"],[class*="border-slate-"],[class*="border-blue-100"]){border-color:#3a485d!important}
+html[data-satview-mode="dark"] #app a:not([class*="bg-"]){color:#8db8ff}
+html[data-satview-mode="dark"] #app :is(.client-section-tabs,.fanni-dashboard-tabs){background:#171f2c!important;border-color:#3a485d!important}
+html[data-satview-mode="dark"] #app :is(.client-section-tab,.fanni-section-tab){color:#cbd5e1!important}
+html[data-satview-mode="dark"] #app :is(.client-section-tab.is-active,.fanni-section-tab.is-active){background:#29384d!important;color:#e4c77c!important}
+html[data-satview-mode="dark"] #app :is(.client-loading-overlay,.fanni-loading-overlay){background:#10141d!important;color:#e8eef8!important}
+html[data-satview-mode="dark"] #satviewBrowserPreferences .sv-pref-trigger,html[data-satview-mode="dark"] #satviewBrowserPreferences .sv-pref-menu{background:#202a39!important;color:#e8eef8!important;border-color:#46566e!important}
+html[data-satview-mode="dark"] #satviewBrowserPreferences .sv-pref-option:hover,html[data-satview-mode="dark"] #satviewBrowserPreferences .sv-pref-option[aria-pressed=true]{background:#34445b!important;color:#fff!important}
+html[data-satview-mode="dark"] #app ::selection{background:#35527a;color:#fff}
+html[data-satview-mode="dark"] #app :is(input[type="checkbox"],input[type="radio"]){accent-color:#d9b96c}
+html[data-satview-mode="dark"] #app ::-webkit-scrollbar-thumb{background:#46566e;border-radius:8px}
