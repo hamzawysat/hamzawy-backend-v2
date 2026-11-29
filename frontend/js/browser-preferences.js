@@ -618,6 +618,50 @@ const translations = {
   "حمّل تطبيق ساتڤيو عشان تقدر تقدم عرضك على الطلب ده.": "Download the SATVIEW app to submit an offer for this request.",
   "حمّل تطبيق ساتڤيو عشان تقدر تبعت طلب شحن المحفظة.": "Download the SATVIEW app to submit a wallet top-up request.",
   "تعذر حفظ الدعوة": "Could not save the invitation",
+  "جرب SATVIEW 📱": "Try SATVIEW 📱",
+  "ساتڤيو": "SATVIEW",
+  "طلباتي": "My requests",
+  "طلب": "Request",
+  "جنيه.": "EGP.",
+  "اعتذار": "Apology",
+  "محادثة مستقلة مع": "Separate chat with",
+  "كل عرض له محادثته الخاصة؛ استفسر من أي فني قبل قبول عرضه.": "Each offer has its own chat. Ask any technician questions before accepting an offer.",
+  "شعار SATVIEW": "SATVIEW logo",
+  "✓ تفاصيل الشكوى مكتملة": "✓ Complaint details complete",
+  "تم اختيار ": "Selected ",
+  "تحويل من": "Transfer from",
+  "بقيمة": "for the amount of",
+  "- كود:": "- Code:",
+  "عام": "General",
+  "غير مصنف": "Uncategorized",
+  "منتج": "Product",
+  "طلب المنتج": "Product request",
+  "دش وكاميرات وشاشات": "Satellite dishes, cameras & TVs",
+  "تركيب دش": "Satellite dish installation",
+  "صيانة دش": "Satellite dish maintenance",
+  "تركيب رسيفر": "Receiver installation",
+  "صيانة رسيفر": "Receiver maintenance",
+  "تركيب كاميرات مراقبة": "CCTV camera installation",
+  "صيانة كاميرات مراقبة": "CCTV camera maintenance",
+  "تركيب شاشة تلفزيون": "TV installation",
+  "صيانة شاشة تلفزيون": "TV maintenance",
+  "رسيفر": "Receiver",
+  "طبق دش": "Satellite dish",
+  "كاميرا مراقبة": "CCTV camera",
+  "كاميرات مراقبة": "CCTV cameras",
+  "شاشة تلفزيون": "TV screen",
+  "سلك دش": "Satellite cable",
+  "ريموت رسيفر": "Receiver remote control",
+  "LNB": "LNB",
+  "SATVIEW | لوحة العميل": "SATVIEW | Customer Dashboard",
+  "أنشئ حساب عميل جديد على منصة ساتڤيو واطلب الخدمات التي تحتاجها بسهولة.": "Create a new SATVIEW customer account and easily request the services you need.",
+  "تسجيل عميل جديد | SATVIEW": "New customer registration | SATVIEW",
+  "SATVIEW | لوحة الفني": "SATVIEW | Technician Dashboard",
+  "أنشئ حساب فني جديد على منصة ساتڤيو وابدأ في استقبال طلبات الخدمات.": "Create a new SATVIEW technician account and start receiving service requests.",
+  "تسجيل فني جديد | SATVIEW": "New technician registration | SATVIEW",
+  "الصورة الشخصية مطلوبة": "Profile photo is required",
+  "تم اختيار": "Selected",
+  "جارٍ التحديث...": "Updating...",
 };
 const KEY_LANG='satview-browser-language';
 const KEY_THEME='satview-browser-theme';
@@ -659,7 +703,7 @@ function translateTextNode(node){
 }
 function translateOneElement(el){
  if(!el||el.id==='satviewBrowserPreferences'||el.closest?.('#satviewBrowserPreferences,[data-no-translate]'))return;
- const attrs=['placeholder','title','aria-label','alt','value','data-tooltip'];
+ const attrs=['placeholder','title','aria-label','alt','value','data-tooltip','content'];
  let saved=originalAttrs.get(el);
  if(!saved){saved={};originalAttrs.set(el,saved);}
  for(const attr of attrs){
@@ -675,7 +719,7 @@ function translateOneElement(el){
 function translateElementAttrs(root){
  if(!root)return;
  if(root.nodeType===Node.ELEMENT_NODE)translateOneElement(root);
- root.querySelectorAll?.('input[placeholder],input[aria-label],input[title],input[type="button"],input[type="submit"],textarea[placeholder],button[title],button[aria-label],[title],[aria-label],[alt],[data-tooltip]').forEach(translateOneElement);
+ root.querySelectorAll?.('input[placeholder],input[aria-label],input[title],input[type="button"],input[type="submit"],textarea[placeholder],button[title],button[aria-label],[title],[aria-label],[alt],[data-tooltip],meta[content]').forEach(translateOneElement);
 }
 function translateTree(root){
  if(!root||root.id==='satviewBrowserPreferences'||root.closest?.('#satviewBrowserPreferences,[data-no-translate]'))return;
@@ -694,6 +738,7 @@ function applyLanguage(){
  document.documentElement.lang=language;
  document.documentElement.dir=language==='en'?'ltr':'rtl';
  document.body?.classList.toggle('satview-browser-en',language==='en');
+ translateTree(document.head);
  translateTree(document.body);
 }
 function buildControl(){
