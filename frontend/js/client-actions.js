@@ -3,13 +3,13 @@
 const CLIENT_TAB_HISTORY=[];
 if(window.history&&window.history.replaceState)window.history.replaceState({...window.history.state,sonaaClientTab:state.tab},'',window.location.href);
 function rememberClientTab(nextTab,fromBack=false){if(!fromBack&&state.tab!==nextTab){CLIENT_TAB_HISTORY.push(state.tab);if(CLIENT_TAB_HISTORY.length>50)CLIENT_TAB_HISTORY.shift();if(window.history&&window.history.pushState)window.history.pushState({sonaaClientTab:nextTab},'','#'+encodeURIComponent(nextTab));}}
-function setTab(tab,fromBack=false,subscriptionView='current'){if(!['home','new','orders','track','wallet','subscriptions','store','complaint','profile'].includes(tab))return;if(tab==='profile'){window.location.href='password.html?role=client&mode=account';return;}rememberClientTab(tab,fromBack);if(tab==='new')state.clientNewRequestChoice='';state.tab=tab;if(tab==='subscriptions')state.commerceView=subscriptionView==='available'?'available':'current';render();if((tab==='home'||tab==='orders')&&state.accountToken&&typeof loadMyOrders==='function')loadMyOrders(false);if(tab==='wallet'&&state.accountToken&&typeof loadClientWallet==='function')loadClientWallet();if(tab==='subscriptions'&&state.accountToken&&typeof loadClientCommerce==='function')loadClientCommerce();if(tab==='store'&&state.accountToken&&typeof loadStoreForRole==='function')loadStoreForRole('client');}
+function setTab(tab,fromBack=false,subscriptionView='current'){if(!['home','new','orders','track','wallet','subscriptions','store','complaint','profile'].includes(tab))return;rememberClientTab(tab,fromBack);if(tab==='new')state.clientNewRequestChoice='';state.tab=tab;if(tab==='subscriptions')state.commerceView=subscriptionView==='available'?'available':'current';render();if((tab==='home'||tab==='orders')&&state.accountToken&&typeof loadMyOrders==='function')loadMyOrders(false);if(tab==='wallet'&&state.accountToken&&typeof loadClientWallet==='function')loadClientWallet();if(tab==='subscriptions'&&state.accountToken&&typeof loadClientCommerce==='function')loadClientCommerce();if(tab==='store'&&state.accountToken&&typeof loadStoreForRole==='function')loadStoreForRole('client');}
 function chooseClientNewRequest(choice){if(choice==='store'){setTab('store');return;}if(choice==='technician'){state.clientNewRequestChoice='technician';render();}}
 function backToClientNewRequestChooser(){state.clientNewRequestChoice='';render();}
 function goBack(fromPopState=false,targetState=null){
  if(fromPopState){
   const target=String(targetState?.sonaaClientTab||'');
-  if(!['home','new','orders','track','wallet','subscriptions','store','complaint'].includes(target))return false;
+  if(!['home','new','orders','track','wallet','subscriptions','store','complaint','profile'].includes(target))return false;
   if(CLIENT_TAB_HISTORY[CLIENT_TAB_HISTORY.length-1]===target)CLIENT_TAB_HISTORY.pop();
   else if(state.tab!==target){CLIENT_TAB_HISTORY.push(state.tab);if(CLIENT_TAB_HISTORY.length>50)CLIENT_TAB_HISTORY.shift();}
   setTab(target,true);
@@ -501,3 +501,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   setInterval(refreshTrackedChatSilently,10000);
 });
 render();
+
+window.addEventListener('message',event=>{if(event.origin!==location.origin||event.data?.type!=='satview-client-profile-logout')return;if(typeof performClientLogout==='function')void performClientLogout();});
+window.addEventListener('message',event=>{if(event.origin!==location.origin||event.data?.type!=='satview-account-frame-height')return;const frame=document.getElementById('clientAccountFrame');const height=Number(event.data.height);if(frame&&Number.isFinite(height))frame.style.height=Math.max(700,Math.min(6000,height))+'px';});
