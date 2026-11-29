@@ -45,3 +45,6 @@ html[dir="ltr"] body.satview-browser-en .dashboard-top-shell header>div:nth-chil
 html[dir="ltr"] body.satview-browser-en .dashboard-top-shell header>div:nth-child(2)>div:last-child{min-width:0;flex:0 1 auto;gap:3px!important}
 html[dir="ltr"] body.satview-browser-en .dashboard-top-shell header>div:nth-child(2)>div:last-child>span:first-child{font-size:12px!important;line-height:1.15!important;white-space:normal!important;max-width:112px;text-align:end;overflow-wrap:anywhere;letter-spacing:-.25px}
 html[dir="ltr"] body.satview-browser-en .dashboard-top-shell{max-width:100%;overflow-x:clip}
+
+/* Explicit RTL islands must follow the selected English page direction. */
+html[dir="ltr"] body.satview-browser-en [dir="rtl"]{direction:ltr!important}
