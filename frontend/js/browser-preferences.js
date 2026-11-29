@@ -804,6 +804,17 @@ Object.assign(translations,{
   "تابع اشتراكاتك أو تصفح الباقات Available.": "Track your subscriptions or browse available plans.",
   "لا توجد اشتراكات مسجلة على Your account حاليًا.": "No subscriptions are currently registered to your account.",
   "تقدر تدفع قيمة Service من محفظتك بعد تعيين الفني، وتشترك في الباقات وتجددها مباشرة من رصيدك.": "You can pay for the service from your wallet after a technician is assigned, and subscribe to or renew plans directly from your balance."
+,
+  "حامل شاشه متحرك": "Adjustable TV mount",
+  "حامل شاشة متحرك": "Adjustable TV mount",
+  "حامل شاشه": "TV mount",
+  "حامل شاشة": "TV mount",
+  "حامل": "mount",
+  "متحرك": "adjustable",
+  "بوصه": "inches",
+  "بوصة": "inches",
+  "ذراع": "arm",
+  "مقاس": "size"
 });
 const KEY_LANG='satview-browser-language';
 const KEY_THEME='satview-browser-theme';
