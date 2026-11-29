@@ -51,13 +51,14 @@ const originalAttrs=new WeakMap();
 function translateTextNode(node){
  if(!node||!node.parentElement)return;
  const p=node.parentElement;
- if(p.closest('script,style,noscript,textarea,input,select,option,[contenteditable="true"],[data-no-translate]'))return;
+ if(p.closest('#satviewBrowserPreferences,script,style,noscript,textarea,input,select,option,[contenteditable="true"],[data-no-translate]'))return;
  if(!originalText.has(node))originalText.set(node,node.nodeValue);
  const source=originalText.get(node);
  const next=language==='en'?localize(source):source;
  if(node.nodeValue!==next)node.nodeValue=next;
 }
 function translateElementAttrs(root){
+ if(root.id==='satviewBrowserPreferences'||root.closest?.('#satviewBrowserPreferences'))return;
  root.querySelectorAll?.('input[placeholder],textarea[placeholder],[title],[aria-label]').forEach(el=>{
   let saved=originalAttrs.get(el);
   if(!saved){saved={};originalAttrs.set(el,saved);}
@@ -70,7 +71,7 @@ function translateElementAttrs(root){
  });
 }
 function translateTree(root){
- if(!root)return;
+ if(!root||root.id==='satviewBrowserPreferences'||root.closest?.('#satviewBrowserPreferences'))return;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
  nodes.forEach(translateTextNode);
