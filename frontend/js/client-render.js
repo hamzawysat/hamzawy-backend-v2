@@ -160,7 +160,7 @@ function render(){
           <button type="button" onclick="state.accountOrdersTab='previous';setTab('orders')" class="client-home-action"><span>📊</span><strong>التقارير</strong><i>‹</i></button>
           <button type="button" onclick="setTab('subscriptions',false,'available')" class="client-home-action"><span>🎟️</span><strong>الاشتراكات</strong><i>‹</i></button>
           <a href="password.html?role=client&mode=account" class="client-home-action"><span>⚙️</span><strong>الإعدادات</strong><i>‹</i></a>
-          <a href="/support" class="client-home-action"><span>🎧</span><strong>طلب دعم فني</strong><i>‹</i></a>
+          <a href="/support.html?role=client" class="client-home-action"><span>🎧</span><strong>طلب دعم فني</strong><i>‹</i></a>
         </div>
       </section>`;
     })():''}
