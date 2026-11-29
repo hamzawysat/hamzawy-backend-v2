@@ -521,6 +521,7 @@ app.get('/links.html', (req, res) => res.redirect(301, '/links'));
 
 app.get('/', (req, res) => sendHtml(res, 'index.html'));
 app.get('/client', (req, res) => sendHtml(res, 'client.html'));
+app.get(['/support', '/support/'], (req, res) => sendHtml(res, 'support.html'));
 app.get('/fanni', (req, res) => sendHtml(res, 'fanni.html'));
 app.get('/technicians', (req, res) => sendHtml(res, 'technicians.html'));
 app.get('/admin', (req, res) => sendHtml(res, 'admin.html'));

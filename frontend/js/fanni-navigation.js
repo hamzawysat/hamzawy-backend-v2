@@ -36,4 +36,4 @@ function goBack(fromPopState=false,targetState=null){
 
 function setMyOrdersView(view){if(!['active','completed'].includes(view))return;state.myOrdersView=view;render();}
 
-function openTechnicianSection(id){if(id==='support'){window.location.href='support.html?role=fanni';return;}setTab(id);}
+function openTechnicianSection(id){if(id==='support'){window.location.href='/support?role=fanni';return;}setTab(id);}
