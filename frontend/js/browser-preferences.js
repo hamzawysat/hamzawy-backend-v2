@@ -765,6 +765,8 @@ function localize(value){
   const pattern=(beginsArabic?'(^|[^\u0600-\u06FF])':'')+escaped+(endsArabic?'(?=$|[^\u0600-\u06FF])':'');
   try{output=output.replace(new RegExp(pattern,'g'),beginsArabic?'$1'+en:en);}catch(_){}
  }
+ // Never leave a partially translated sentence: if Arabic remains after phrase matching, keep the original until a complete translation exists.
+ if(/[\u0600-\u06FF]/.test(output))return String(value);
  return output;
 }
 const originalText=new WeakMap();
