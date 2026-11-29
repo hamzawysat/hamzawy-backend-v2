@@ -37,3 +37,14 @@ html[data-satview-mode="dark"] body :is(.modal-backdrop,.overlay-backdrop){backg
 html[data-satview-mode="dark"] body :is([class*="quick"],[class*="shortcut"],[class*="action-card"]){background-color:#202a39!important;color:#e8eef8!important;border-color:#3a485d!important}
 html[data-satview-mode="dark"] body :is([class*="text-gray-900"],[class*="text-gray-800"],[class*="text-gray-700"],[class*="text-slate-900"],[class*="text-slate-800"],[class*="text-slate-700"]){color:#e8eef8!important}
 html[data-satview-mode="dark"] body :is(input,textarea,select){background:#151d2a!important;color:#f1f5fb!important;border-color:#46566e!important}
+
+/* English browser layout refinements */
+html[dir="ltr"] body.satview-browser-en .dashboard-top-shell header>div:nth-child(2){min-width:0;gap:6px!important}
+html[dir="ltr"] body.satview-browser-en .dashboard-top-shell header>div:nth-child(2)>div:first-child{min-width:0;gap:5px!important}
+html[dir="ltr"] body.satview-browser-en .dashboard-top-shell header>div:nth-child(2)>div:first-child a{padding-inline:8px!important;font-size:9px!important;letter-spacing:-.15px}
+html[dir="ltr"] body.satview-browser-en .dashboard-top-shell header>div:nth-child(2)>div:last-child{min-width:0;flex:0 1 auto;gap:3px!important}
+html[dir="ltr"] body.satview-browser-en .dashboard-top-shell header>div:nth-child(2)>div:last-child>span:first-child{font-size:12px!important;line-height:1.15!important;white-space:normal!important;max-width:112px;text-align:end;overflow-wrap:anywhere;letter-spacing:-.25px}
+html[dir="ltr"] body.satview-browser-en .dashboard-top-shell{max-width:100%;overflow-x:clip}
+
+/* Explicit RTL islands must follow the selected English page direction. */
+html[dir="ltr"] body.satview-browser-en [dir="rtl"]{direction:ltr!important}
