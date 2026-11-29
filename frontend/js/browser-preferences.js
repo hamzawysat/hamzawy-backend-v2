@@ -744,6 +744,49 @@ const translations = {
   "فتح التطبيق": "Open app",
   "كل خدمة تبدأ بخطوة": "Every service starts with one step",
 };
+Object.assign(translations,{
+  "لا تشارك كلمة مرورك مع أي شخص. الدعم يتحقق من ملكية الحساب قبل إصدار رمز الاستعادة.": "Never share your password with anyone. Support verifies account ownership before issuing a recovery code.",
+  "الملف الشخصي": "Profile",
+  "بيانات الحساب": "Account details",
+  "الاسم: ": "Name: ",
+  "رقم الهاتف: ": "Phone number: ",
+  "نوع الحساب: ": "Account type: ",
+  "حالة الحساب: ": "Account status: ",
+  "نشط": "Active",
+  "تسجيل خروج": "Log out",
+  "سجل الخدمات والتقييمات": "Service history and ratings",
+  "تقدر تراجع عملياتك المكتملة وتقيّم أي عملية لم تقيّمها من قبل. تخطي التقييم يمنع ظهوره تلقائيًا، لكنه لا يمنعك من تقييم العملية يدويًا هنا.": "Review your completed services and rate any service you have not rated yet. Skipping a rating hides the prompt, but you can still rate the service manually here.",
+  "رقم العملية": "Transaction number",
+  "الإجراء": "Action",
+  "لم يتم التقييم": "Not rated",
+  "5 نجوم": "5 stars",
+  "تعليق اختياري": "Optional comment",
+  "حفظ التقييم": "Save rating",
+  "من متجر ساتڤيو": "From the SATVIEW Store",
+  "شاهد المنتج": "View product",
+  "المنتج": "product",
+  "جارية.": "active.",
+  "إنشاء ": "Create ",
+  "الرصيد والسجل": "balance and history",
+  "بيانات الاشتراكات": "subscription data",
+  "لا توجد اشتراكات مسجلة على ": "No subscriptions are registered to ",
+  "حاليًا.": " currently.",
+  "حسابك": "your account",
+  "المحوّل منه": "(sender)",
+  "رقم الهاتف المحوّل منه": "Sender phone number",
+  "رقم العملية المرجعي (اختياري)": "Transaction reference (optional)",
+  "حامل شاشه متحرك 14-42 بوصه": "Adjustable TV wall mount, 14–42 inches",
+  "حامل شاشه 14-42 بوصه": "TV wall mount, 14–42 inches",
+  "حامل شاشة متحرك 14-42 بوصة": "Adjustable TV wall mount, 14–42 inches",
+  "حامل شاشة 14-42 بوصة": "TV wall mount, 14–42 inches",
+  "لا توجد طلبات جارية.": "No active requests.",
+  "طلبات جارية (": "Active requests (",
+  "تحديث بيانات الاشتراكات": "Refresh subscription data",
+  "الاشتراكات المتاحة": "Available subscriptions",
+  "لا توجد اشتراكات مسجلة على حسابك حاليًا.": "No subscriptions are currently registered to your account.",
+  "تقدر تدفع قيمة ": "You can pay for ",
+  " من محفظتك بعد تعيين الفني، وتشترك في الباقات وتجددها مباشرة من رصيدك.": " from your wallet after a technician is assigned, and subscribe to or renew plans directly from your balance."
+});
 const KEY_LANG='satview-browser-language';
 const KEY_THEME='satview-browser-theme';
 const get=(key,fallback)=>{try{return localStorage.getItem(key)||fallback}catch(_){return fallback}};
@@ -845,7 +888,12 @@ function buildControl(){
  const setLang=next=>{if(language===next)return;language=next;try{localStorage.setItem(KEY_LANG,next)}catch(_){}applyLanguage();refresh();};
  host.querySelector('[data-sv-ar]').addEventListener('click',()=>setLang('ar'));
  host.querySelector('[data-sv-en]').addEventListener('click',()=>setLang('en'));
- document.addEventListener('click',e=>{if(!host.contains(e.target)){menu.hidden=true;trigger.setAttribute('aria-expanded','false')}});
+ const closeMenu=()=>{menu.hidden=true;trigger.setAttribute('aria-expanded','false');};
+ const closeOnOutside=e=>{if(!host.contains(e.target))closeMenu();};
+ // Capture pointer/click events so app-level stopPropagation handlers cannot keep the menu open.
+ document.addEventListener('pointerdown',closeOnOutside,true);
+ document.addEventListener('click',closeOnOutside,true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){closeMenu();trigger.focus();}});
  refresh();
 }
 function start(){
