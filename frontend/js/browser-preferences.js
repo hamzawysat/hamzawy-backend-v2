@@ -742,6 +742,7 @@ const translations = {
   "- تطبيق ساتڤيو": "- SATVIEW app",
   "تحديث التطبيق": "Update app",
   "فتح التطبيق": "Open app",
+  "كل خدمة تبدأ بخطوة": "Every service starts with one step",
 };
 const KEY_LANG='satview-browser-language';
 const KEY_THEME='satview-browser-theme';
