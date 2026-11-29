@@ -234,7 +234,8 @@ function localize(value){
  // Translate every dictionary phrase, not only long sentences. Keep word
  // boundaries so short labels do not corrupt longer Arabic words.
  for(const [ar,en] of ordered){
-  if(ar.length<3)continue;
+  // Exact single-word labels translate above; do not replace isolated words inside longer sentences.
+  if(ar.length<3||! /\s/.test(ar))continue;
   const escaped=ar.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const beginsArabic=/^[\u0600-\u06FF]/.test(ar);
   const endsArabic=/[\u0600-\u06FF]$/.test(ar);
