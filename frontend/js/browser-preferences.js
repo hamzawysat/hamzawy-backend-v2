@@ -814,7 +814,7 @@ Object.assign(translations,{
   "بوصه": "inches",
   "بوصة": "inches",
   "ذراع": "arm",
-  "مقاس": "size"
+  "مقاس": "size",
   "خدمة عملاء SATVIEW":"SATVIEW Customer Support",
   "خدمة العملاء":"Customer support",
   "محادثة خاصة محفوظة داخل المنصة":"Private conversation saved on the platform",
