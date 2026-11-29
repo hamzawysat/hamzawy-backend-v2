@@ -30,3 +30,10 @@ html[data-satview-mode="dark"] #satviewBrowserPreferences .sv-pref-option:hover,
 html[data-satview-mode="dark"] #app ::selection{background:#35527a;color:#fff}
 html[data-satview-mode="dark"] #app :is(input[type="checkbox"],input[type="radio"]){accent-color:#d9b96c}
 html[data-satview-mode="dark"] #app ::-webkit-scrollbar-thumb{background:#46566e;border-radius:8px}
+
+/* Surfaces rendered outside #app (dialogs, toasts and fixed overlays). */
+html[data-satview-mode="dark"] body :is([role="dialog"],[aria-modal="true"],.modal,.modal-content,.drawer,.sheet,.popover,.dropdown-menu,.menu-panel,.toast,.toast-card,#toast,.client-loading-overlay,.fanni-loading-overlay,#clientLoadingOverlay,#fanniLoadingOverlay){background-color:#202a39!important;color:#e8eef8!important;border-color:#3a485d!important}
+html[data-satview-mode="dark"] body :is(.modal-backdrop,.overlay-backdrop){background:rgba(2,6,23,.78)!important}
+html[data-satview-mode="dark"] body :is([class*="quick"],[class*="shortcut"],[class*="action-card"]){background-color:#202a39!important;color:#e8eef8!important;border-color:#3a485d!important}
+html[data-satview-mode="dark"] body :is([class*="text-gray-900"],[class*="text-gray-800"],[class*="text-gray-700"],[class*="text-slate-900"],[class*="text-slate-800"],[class*="text-slate-700"]){color:#e8eef8!important}
+html[data-satview-mode="dark"] body :is(input,textarea,select){background:#151d2a!important;color:#f1f5fb!important;border-color:#46566e!important}
