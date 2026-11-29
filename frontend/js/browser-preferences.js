@@ -809,7 +809,8 @@ function localize(value){
   try{output=output.replace(new RegExp(pattern,'g'),beginsArabic?'$1'+en:en);}catch(_){}
  }
  // Never leave a partially translated sentence: if Arabic remains after phrase matching, keep the original until a complete translation exists.
- if(/[\u0600-\u06FF]/.test(output))return String(value);
+ if(/[\u0621-\u063A\u0641-\u064A\u066E-\u06D3\u06FA-\u06FF]/.test(output))return String(value);
+ output=output.replace(/([٠-٩0-9٬,.]+)\\s*جنيه/g,'$1 EGP').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/٬/g,',').replace(/٫/g,'.');
  return output;
 }
 const originalText=new WeakMap();
