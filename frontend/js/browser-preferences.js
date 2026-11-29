@@ -907,6 +907,23 @@ Object.assign(translations,{
   "نسيت كلمة المرور؟":"Forgot password?",
   "طلب استعادة كلمة المرور":"Password recovery request",
   "لا تشارك كلمة مرورك مع أي شخص. الدعم يتحقق من ملكية الحساب قبل إصدار رمز الاستعادة.":"Never share your password. Support verifies account ownership before issuing a recovery code.",
+  "جاري تحميل المحادثات...":"Loading conversations...",
+  "جاري التحميل...":"Loading...",
+  "جاري التحميل":"Loading",
+  "تحديث القائمة":"Refresh list",
+  "كل الحالات":"All cases",
+  "تحتاج تدخل بشري":"Needs human assistance",
+  "الحالات":"Cases",
+  "اختار حالة لعرض المحادثة.":"Choose a case to view the conversation.",
+  "حذف الرسالة":"Delete message",
+  "مستخدم":"User",
+  "دعم":"Support",
+  "آخر تحديث:":"Last updated:",
+  "المحادثة مغلقة":"Conversation closed",
+  "طلب دعم فني":"Request support",
+  "العميل":"Customer",
+  "الفني":"Technician",
+  "رقم الهاتف أو كلمة المرور غير صحيحة":"The phone number or password is incorrect",
 });
 const KEY_LANG='satview-browser-language';
 const KEY_THEME='satview-browser-theme';
@@ -1023,5 +1040,7 @@ function start(){
  const observer=new MutationObserver(records=>{for(const record of records){if(record.type==='childList')record.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translateTextNode(n);else if(n.nodeType===Node.ELEMENT_NODE)translateTree(n)});else if(record.type==='characterData')translateTextNode(record.target);else if(record.type==='attributes')translateOneElement(record.target);}});
  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label','alt','value','data-tooltip']});
 }
+
+window.addEventListener('storage',event=>{if(event.key===KEY_LANG){language=event.newValue==='en'?'en':'ar';applyLanguage();}else if(event.key===KEY_THEME){dark=event.newValue==='dark';applyTheme();}});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
