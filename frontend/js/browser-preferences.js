@@ -765,7 +765,7 @@ Object.assign(translations,{
   "من متجر ساتڤيو": "From the SATVIEW Store",
   "شاهد المنتج": "View product",
   "المنتج": "product",
-  "جارية.": "active.",
+  "جارية.": "currently.",
   "إنشاء ": "Create ",
   "الرصيد والسجل": "balance and history",
   "بيانات الاشتراكات": "subscription data",
@@ -814,7 +814,7 @@ function localize(value){
  // boundaries so short labels do not corrupt longer Arabic words.
  for(const [ar,en] of ordered){
   // Exact single-word labels translate above; do not replace isolated words inside longer sentences.
-  if(ar.length<3||! /\s/.test(ar))continue;
+  if(ar.length<3)continue;
   const escaped=ar.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const beginsArabic=/^[\u0600-\u06FF]/.test(ar);
   const endsArabic=/[\u0600-\u06FF]$/.test(ar);
