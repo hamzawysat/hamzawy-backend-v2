@@ -41,9 +41,17 @@ const ordered=Object.entries(translations).sort((a,b)=>b[0].length-a[0].length);
 function localize(value){
  if(language!=='en'||!value)return value;
  if(Object.prototype.hasOwnProperty.call(translations,value))return translations[value];
- let output=value;
- const fragments=ordered.filter(([ar])=>ar.length>=16||/[:：]\\s$/.test(ar)||ar.startsWith('‹ ')||[' جنيه',' جنيهًا',' ج'].includes(ar));
- for(const [ar,en] of fragments) output=output.split(ar).join(en);
+ let output=String(value);
+ // Translate every dictionary phrase, not only long sentences. Keep word
+ // boundaries so short labels do not corrupt longer Arabic words.
+ for(const [ar,en] of ordered){
+  if(ar.length<3)continue;
+  const escaped=ar.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const beginsArabic=/^[\u0600-\u06FF]/.test(ar);
+  const endsArabic=/[\u0600-\u06FF]$/.test(ar);
+  const pattern=(beginsArabic?'(^|[^\u0600-\u06FF])':'')+escaped+(endsArabic?'(?=$|[^\u0600-\u06FF])':'');
+  try{output=output.replace(new RegExp(pattern,'g'),beginsArabic?'$1'+en:en);}catch(_){}
+ }
  return output;
 }
 const originalText=new WeakMap();
@@ -52,31 +60,41 @@ function translateTextNode(node){
  if(!node||!node.parentElement)return;
  const p=node.parentElement;
  if(p.closest('#satviewBrowserPreferences,script,style,noscript,textarea,input,select,option,[contenteditable="true"],[data-no-translate]'))return;
- if(!originalText.has(node))originalText.set(node,node.nodeValue);
- const source=originalText.get(node);
- const next=language==='en'?localize(source):source;
- if(node.nodeValue!==next)node.nodeValue=next;
+ let saved=originalText.get(node);
+ const current=node.nodeValue||'';
+ // App renderers reuse text nodes. When the app changes a translated node,
+ // refresh its source instead of restoring stale text from an earlier render.
+ if(!saved){saved={source:current,rendered:current};originalText.set(node,saved);}
+ else if(current!==saved.rendered){saved.source=current;}
+ const next=language==='en'?localize(saved.source):saved.source;
+ if(current!==next){node.nodeValue=next;saved.rendered=next;}else saved.rendered=current;
+}
+function translateOneElement(el){
+ if(!el||el.id==='satviewBrowserPreferences'||el.closest?.('#satviewBrowserPreferences,[data-no-translate]'))return;
+ const attrs=['placeholder','title','aria-label','alt','value','data-tooltip'];
+ let saved=originalAttrs.get(el);
+ if(!saved){saved={};originalAttrs.set(el,saved);}
+ for(const attr of attrs){
+  if(!el.hasAttribute?.(attr))continue;
+  const current=el.getAttribute(attr);
+  if(!(attr in saved))saved[attr]={source:current,rendered:current};
+  else if(current!==saved[attr].rendered)saved[attr].source=current;
+  const next=language==='en'?localize(saved[attr].source):saved[attr].source;
+  if(current!==next)el.setAttribute(attr,next);
+  saved[attr].rendered=next;
+ }
 }
 function translateElementAttrs(root){
- if(root.id==='satviewBrowserPreferences'||root.closest?.('#satviewBrowserPreferences'))return;
- root.querySelectorAll?.('input[placeholder],textarea[placeholder],[title],[aria-label]').forEach(el=>{
-  let saved=originalAttrs.get(el);
-  if(!saved){saved={};originalAttrs.set(el,saved);}
-  for(const attr of ['placeholder','title','aria-label']){
-   if(!el.hasAttribute(attr))continue;
-   if(!(attr in saved))saved[attr]=el.getAttribute(attr);
-   const source=saved[attr],next=language==='en'?localize(source):source;
-   if(el.getAttribute(attr)!==next)el.setAttribute(attr,next);
-  }
- });
+ if(!root)return;
+ if(root.nodeType===Node.ELEMENT_NODE)translateOneElement(root);
+ root.querySelectorAll?.('input[placeholder],input[aria-label],input[title],input[type="button"],input[type="submit"],textarea[placeholder],button[title],button[aria-label],[title],[aria-label],[alt],[data-tooltip]').forEach(translateOneElement);
 }
 function translateTree(root){
- if(!root||root.id==='satviewBrowserPreferences'||root.closest?.('#satviewBrowserPreferences'))return;
+ if(!root||root.id==='satviewBrowserPreferences'||root.closest?.('#satviewBrowserPreferences,[data-no-translate]'))return;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
  nodes.forEach(translateTextNode);
- if(root.nodeType===Node.ELEMENT_NODE)translateElementAttrs(root);
- else translateElementAttrs(root);
+ translateElementAttrs(root);
 }
 function applyTheme(){
  document.documentElement.dataset.satviewMode=dark?'dark':'light';
