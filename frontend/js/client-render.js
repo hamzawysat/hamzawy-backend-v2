@@ -49,6 +49,7 @@ function renderClientNewRequestChooser(){
   </section>`;
 }
 
+const CLIENT_ACCOUNT_FRAME=document.getElementById('clientAccountFrame');
 function render(){
   const isBrowserDashboard=!window.ReactNativeWebView&&!navigator.standalone&&!(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)&&!/;\s*wv\)/i.test(navigator.userAgent||'');
   if(forceClientRegistration&&!state.account){renderAccountGate();return;}
@@ -510,6 +511,9 @@ ${state.tracked.acceptedOfferId && String(state.tracked.acceptedOfferId)===offer
         </div>
       </div>
     </div>`:''}
+    ${state.tab==='profile'?'<section class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white"><div id="clientAccountFrameHost" class="w-full"></div></section>':''}
   </main>
   `;
+  const accountFrameHost=document.getElementById('clientAccountFrameHost');
+  if(CLIENT_ACCOUNT_FRAME){if(accountFrameHost){CLIENT_ACCOUNT_FRAME.style.display='block';accountFrameHost.appendChild(CLIENT_ACCOUNT_FRAME);}else{CLIENT_ACCOUNT_FRAME.style.display='none';document.body.appendChild(CLIENT_ACCOUNT_FRAME);}}
 }
