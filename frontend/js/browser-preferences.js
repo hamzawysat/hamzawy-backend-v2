@@ -799,6 +799,11 @@ Object.assign(translations,{
   "Refresh الرصيد والسجل": "Refresh balance and history",
   "Refresh بيانات Subscriptions": "Refresh subscription data",
   "Phone number المحوّل منه": "Sender phone number"
+,
+  "تابع اشتراكاتك أو تصفح الباقات المتاحة.": "Track your subscriptions or browse available plans.",
+  "تابع اشتراكاتك أو تصفح الباقات Available.": "Track your subscriptions or browse available plans.",
+  "لا توجد اشتراكات مسجلة على Your account حاليًا.": "No subscriptions are currently registered to your account.",
+  "تقدر تدفع قيمة Service من محفظتك بعد تعيين الفني، وتشترك في الباقات وتجددها مباشرة من رصيدك.": "You can pay for the service from your wallet after a technician is assigned, and subscribe to or renew plans directly from your balance."
 });
 const KEY_LANG='satview-browser-language';
 const KEY_THEME='satview-browser-theme';
