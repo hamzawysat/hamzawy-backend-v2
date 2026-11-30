@@ -127,3 +127,21 @@
   #app .dashboard-top-shell > header > div:nth-child(2) > div:last-child > span:first-child { font-size:12px !important; }
   #satviewBrowserPreferences .sv-pref-trigger { font-size:10px !important; padding-inline:6px !important; }
 }
+
+/* Make unread notification counters legible against their existing red badge. */
+#app #notificationBadge,
+#app .notification-badge,
+#app .notification-count,
+#app [data-notification-count] {
+  color:#fff !important;
+  -webkit-text-fill-color:#fff !important;
+  font-size:12px !important;
+  font-weight:900 !important;
+  line-height:1 !important;
+  min-width:19px !important;
+  min-height:19px !important;
+  padding:3px 5px !important;
+  border-radius:999px !important;
+  text-align:center !important;
+  box-sizing:border-box !important;
+}
