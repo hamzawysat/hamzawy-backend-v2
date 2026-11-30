@@ -1043,7 +1043,7 @@ function buildControl(){
 }
 function start(){
  applyTheme();applyLanguage();buildControl();
- const observer=new MutationObserver(records=>{for(const record of records){if(record.type==='childList')record.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translateTextNode(n);else if(n.nodeType===Node.ELEMENT_NODE)translateTree(n)});else if(record.type==='characterData')translateTextNode(record.target);else if(record.type==='attributes')translateOneElement(record.target);}});
+ const observer=new MutationObserver(records=>{for(const record of records){if(record.type==='childList')record.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translateTextNode(n);else if(n.nodeType===Node.ELEMENT_NODE)translateTree(n)});else if(record.type==='characterData')translateTextNode(record.target);else if(record.type==='attributes')translateOneElement(record.target);}mountControl();});
  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label','alt','value','data-tooltip']});mountControl();
 }
 
