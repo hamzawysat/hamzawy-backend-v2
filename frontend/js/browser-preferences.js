@@ -1009,12 +1009,12 @@ function applyLanguage(){
 function buildControl(){
  if(document.getElementById('satviewBrowserPreferences'))return;
  const host=document.createElement('div');host.id='satviewBrowserPreferences';
- host.innerHTML='<button type="button" class="sv-pref-trigger" aria-label="Language and appearance" aria-expanded="false"><span class="sv-pref-icon">⚙</span><span class="sv-pref-label"></span></button><div class="sv-pref-menu" hidden><div class="sv-pref-heading" data-sv-heading>إعدادات العرض</div><button type="button" class="sv-pref-option" data-sv-theme></button><div class="sv-pref-heading" data-sv-language>اللغة</div><button type="button" class="sv-pref-option" data-sv-ar>العربية</button><button type="button" class="sv-pref-option" data-sv-en>English</button></div>';
+ host.innerHTML='<button type="button" class="sv-pref-trigger" aria-label="Change language" aria-expanded="false"><span class="sv-pref-icon">文</span><span class="sv-pref-label"></span></button><div class="sv-pref-menu" hidden><div class="sv-pref-heading" data-sv-heading>إعدادات العرض</div><button type="button" class="sv-pref-option" data-sv-theme></button><div class="sv-pref-heading" data-sv-language>اللغة</div><button type="button" class="sv-pref-option" data-sv-ar>العربية</button><button type="button" class="sv-pref-option" data-sv-en>English</button></div>';
  document.body.appendChild(host);
  const trigger=host.querySelector('.sv-pref-trigger'),menu=host.querySelector('.sv-pref-menu');
  const refresh=()=>{
-  host.querySelector('.sv-pref-label').textContent=language==='en'?'Settings':'الإعدادات';
-  host.querySelector('[data-sv-heading]').textContent=language==='en'?'Display settings':'إعدادات العرض';
+  host.querySelector('.sv-pref-label').textContent=language==='en'?'Change language':'تغيير اللغة';
+  host.querySelector('[data-sv-heading]').textContent=language==='en'?'Language and appearance':'إعدادات اللغة والمظهر';
   host.querySelector('[data-sv-language]').textContent=language==='en'?'Language':'اللغة';
   host.querySelector('[data-sv-theme]').textContent=dark?(language==='en'?'☀️ Light mode · On':'☀️ الوضع الفاتح · تشغيل'):(language==='en'?'🌙 Dark mode · Off':'🌙 الوضع الداكن · إيقاف');
   host.querySelector('[data-sv-ar]').textContent=(language==='ar'?'✓ ':'')+'العربية';

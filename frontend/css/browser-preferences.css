@@ -1,7 +1,7 @@
 /* SATVIEW browser preferences: complete light/dark surfaces for customer and technician portals */
-#satviewBrowserPreferences{position:fixed;top:max(8px,env(safe-area-inset-top));left:10px;z-index:99999;font-family:inherit;direction:inherit}
+#satviewBrowserPreferences{position:fixed;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);inset-inline-start:10px;z-index:99999;font-family:inherit;direction:inherit;max-width:calc(100vw - 20px)}
 #satviewBrowserPreferences .sv-pref-trigger{display:flex;align-items:center;gap:6px;min-height:38px;padding:7px 11px;border:1px solid #dbe3ef;border-radius:12px;background:#fff;color:#17366c;font-size:12px;font-weight:900;box-shadow:0 3px 14px #0b1b3a18}
-#satviewBrowserPreferences .sv-pref-menu{position:absolute;top:44px;left:0;width:196px;padding:9px;border:1px solid #dbe3ef;border-radius:14px;background:#fff;color:#172554;box-shadow:0 12px 34px #02061730}
+#satviewBrowserPreferences .sv-pref-menu{position:absolute;bottom:44px;inset-inline-start:0;width:196px;max-width:calc(100vw - 20px);padding:9px;border:1px solid #dbe3ef;border-radius:14px;background:#fff;color:#172554;box-shadow:0 12px 34px #02061730}
 #satviewBrowserPreferences .sv-pref-menu[hidden]{display:none}
 #satviewBrowserPreferences .sv-pref-heading{padding:7px 8px;color:#64748b;font-size:11px;font-weight:900}
 #satviewBrowserPreferences .sv-pref-option{display:block;width:100%;padding:10px 9px;border:0;border-radius:9px;background:transparent;color:inherit;text-align:start;font-size:12px;font-weight:800}
