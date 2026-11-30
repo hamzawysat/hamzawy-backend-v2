@@ -48,3 +48,9 @@ html[dir="ltr"] body.satview-browser-en .dashboard-top-shell{max-width:100%;over
 
 /* Explicit RTL islands must follow the selected English page direction. */
 html[dir="ltr"] body.satview-browser-en [dir="rtl"]{direction:ltr!important}
+
+/* Keep language/theme settings in the dashboard's first header row, never over store ads or navigation. */
+.dashboard-top-shell header>div:first-child{position:relative}
+#satviewBrowserPreferences{position:absolute;top:50%;left:10px;right:auto;bottom:auto;transform:translateY(-50%);z-index:30;max-width:calc(100% - 20px)}
+#satviewBrowserPreferences .sv-pref-trigger{min-height:34px;padding:6px 9px;white-space:nowrap}
+#satviewBrowserPreferences .sv-pref-menu{top:42px;bottom:auto;left:0;right:auto}
