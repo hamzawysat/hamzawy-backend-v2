@@ -54,3 +54,22 @@ html[dir="ltr"] body.satview-browser-en [dir="rtl"]{direction:ltr!important}
 #satviewBrowserPreferences{position:absolute;top:50%;left:10px;right:auto;bottom:auto;transform:translateY(-50%);z-index:30;max-width:calc(100% - 20px)}
 #satviewBrowserPreferences .sv-pref-trigger{min-height:34px;padding:6px 9px;white-space:nowrap}
 #satviewBrowserPreferences .sv-pref-menu{top:42px;bottom:auto;left:0;right:auto}
+
+/* Dark theme audit: normalize surfaces, foregrounds and legacy blue controls across browser portals. */
+html[data-satview-mode="dark"] #app :is(.card,.panel,.box,.tile,.widget,.stat,.stat-card,.info-card,.profile-card,.profile-box,.list-item,.list-row,.item-row,.content-box,.section-box,.form-section,.details-box,.summary-box,.service-box,.product-card,.store-product,.subscription-item,.visit-card,.notification-card,.referral-card,.history-card,.transaction-card,.review-card,.faq-item,.accordion-item,.tab-content,[class*="card"],[class*="Card"],[class*="panel"],[class*="Panel"],[class*="tile"],[class*="box"],[class*="item"],[class*="row"],[class*="summary"],[class*="info"],[class*="details"]){
+ background-color:#202a39!important;color:#e8eef8!important;border-color:#3a485d!important
+}
+html[data-satview-mode="dark"] #app :is(.card,.panel,.box,.tile,.widget,.stat-card,.info-card,.profile-card,.list-item,.content-box,.form-section,.details-box,.summary-box,.service-box,.product-card,.subscription-item,.visit-card,.notification-card,.referral-card,.history-card,.transaction-card,.review-card,[class*="card"],[class*="panel"],[class*="box"],[class*="item"],[class*="row"]) *:not(button):not(svg):not(path):not(input):not(select):not(textarea){
+ color:inherit!important
+}
+html[data-satview-mode="dark"] #app :is(button,.btn,.button,[role="button"],input[type="button"],input[type="submit"],a.btn,a.button,[class*="btn-"],[class*="button-"],[class*="bg-blue"],[class*="bg-indigo"],[class*="bg-sky"],[class*="primary"]):not([class*="danger"]):not([class*="error"]):not([class*="success"]):not([class*="warning"]):not([class*="green"]):not([class*="red"]):not([class*="emerald"]):not([class*="amber"]){
+ background-color:#29364a!important;color:#e8eef8!important;border-color:#46566e!important;background-image:none!important
+}
+html[data-satview-mode="dark"] #app :is(button,.btn,.button,[role="button"],input[type="button"],input[type="submit"],a.btn,a.button,[class*="btn-"],[class*="button-"],[class*="bg-blue"],[class*="bg-indigo"],[class*="bg-sky"],[class*="primary"]):not([class*="danger"]):not([class*="error"]):not([class*="success"]):not([class*="warning"]):not([class*="green"]):not([class*="red"]):not([class*="emerald"]):not([class*="amber"]) *{
+ color:inherit!important
+}
+html[data-satview-mode="dark"] #app :is([style*="background: white"],[style*="background:white"],[style*="background-color: white"],[style*="background-color:white"],[style*="background: rgb(255"],[style*="background-color: rgb(255"]){
+ background-color:#202a39!important;color:#e8eef8!important;border-color:#3a485d!important
+}
+html[data-satview-mode="dark"] #app :is([style*="color: black"],[style*="color:black"],[style*="color: #000"],[style*="color:#000"],[style*="color: rgb(0"]){color:#e8eef8!important}
+html[data-satview-mode="dark"] #app :is(.badge,.status-badge,[class*="status"],[class*="badge"]){border-color:#46566e!important}
