@@ -1006,11 +1006,17 @@ function applyLanguage(){
  translateTree(document.head);
  translateTree(document.body);
 }
+let preferencesHost=null;
+function mountControl(){
+ if(!preferencesHost)return;
+ const headerSlot=document.querySelector('.dashboard-top-shell header>div:first-child');
+ if(headerSlot&&preferencesHost.parentElement!==headerSlot)headerSlot.appendChild(preferencesHost);
+}
 function buildControl(){
  if(document.getElementById('satviewBrowserPreferences'))return;
- const host=document.createElement('div');host.id='satviewBrowserPreferences';
+ const host=document.createElement('div');host.id='satviewBrowserPreferences';preferencesHost=host;
  host.innerHTML='<button type="button" class="sv-pref-trigger" aria-label="Change language" aria-expanded="false"><span class="sv-pref-icon">文</span><span class="sv-pref-label"></span></button><div class="sv-pref-menu" hidden><div class="sv-pref-heading" data-sv-heading>إعدادات العرض</div><button type="button" class="sv-pref-option" data-sv-theme></button><div class="sv-pref-heading" data-sv-language>اللغة</div><button type="button" class="sv-pref-option" data-sv-ar>العربية</button><button type="button" class="sv-pref-option" data-sv-en>English</button></div>';
- document.body.appendChild(host);
+ mountControl();
  const trigger=host.querySelector('.sv-pref-trigger'),menu=host.querySelector('.sv-pref-menu');
  const refresh=()=>{
   host.querySelector('.sv-pref-label').textContent=language==='en'?'Change language':'تغيير اللغة';
@@ -1037,8 +1043,8 @@ function buildControl(){
 }
 function start(){
  applyTheme();applyLanguage();buildControl();
- const observer=new MutationObserver(records=>{for(const record of records){if(record.type==='childList')record.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translateTextNode(n);else if(n.nodeType===Node.ELEMENT_NODE)translateTree(n)});else if(record.type==='characterData')translateTextNode(record.target);else if(record.type==='attributes')translateOneElement(record.target);}});
- observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label','alt','value','data-tooltip']});
+ const observer=new MutationObserver(records=>{for(const record of records){if(record.type==='childList')record.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translateTextNode(n);else if(n.nodeType===Node.ELEMENT_NODE)translateTree(n)});else if(record.type==='characterData')translateTextNode(record.target);else if(record.type==='attributes')translateOneElement(record.target);}mountControl();});
+ observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label','alt','value','data-tooltip']});mountControl();
 }
 
 window.addEventListener('storage',event=>{if(event.key===KEY_LANG){language=event.newValue==='en'?'en':'ar';applyLanguage();}else if(event.key===KEY_THEME){dark=event.newValue==='dark';applyTheme();}});
