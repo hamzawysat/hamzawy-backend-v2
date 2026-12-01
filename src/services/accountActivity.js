@@ -37,9 +37,9 @@ async function recordAccountEvent(Model, account, req, event) {
   if (event !== 'register') activity.lastActivityAt = now;
   activity.lastSource = meta.source;
   if (meta.source === 'app') {
-    activity.lastAppVersion = meta.appVersion;
-    activity.lastPlatform = meta.platform;
-    activity.lastAppBuild = meta.appBuild;
+    if (meta.appVersion) activity.lastAppVersion = meta.appVersion;
+    if (meta.platform) activity.lastPlatform = meta.platform;
+    if (meta.appBuild) activity.lastAppBuild = meta.appBuild;
   }
   if (meta.deviceIdHash) {
     account.lastDeviceIdHash = meta.deviceIdHash;
