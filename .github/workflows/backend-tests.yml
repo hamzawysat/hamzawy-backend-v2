@@ -41,5 +41,13 @@ jobs:
         run: npm run build
       - name: Run integration and security tests
         run: npm test
+      - name: Build independent admin UI artifact
+        run: npm run build:admin
+      - name: Install isolated browser test runner
+        run: |
+          npm install --prefix /tmp/sonaa-playwright --no-save --ignore-scripts playwright@1.55.0
+          /tmp/sonaa-playwright/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run independent admin artifact browser smoke test
+        run: NODE_PATH=/tmp/sonaa-playwright/node_modules node scripts/admin-artifact-smoke.cjs
       - name: Check for high and critical dependency vulnerabilities
         run: npm audit --audit-level=high
