@@ -35,7 +35,7 @@ function createAdminClientProfilesRouter({
       return res.set('Cache-Control', 'no-store').json({
         totals: { clients: clientTotal, technicians: fanniTotal, accounts: clientTotal + fanniTotal },
         registrationSources: { app: clientApp + fanniApp, browser: clientBrowser + fanniBrowser, unknown: clientUnknown + fanniUnknown, clients: { app: clientApp, browser: clientBrowser, unknown: clientUnknown }, technicians: { app: fanniApp, browser: fanniBrowser, unknown: fanniUnknown } },
-        appInstalled: { clients: clientAppInstalled, technicians: fanniAppInstalled, total: clientAppInstalled + fanniAppInstalled },
+        appUsers: { clients: clientAppInstalled, technicians: fanniAppInstalled, total: clientAppInstalled + fanniAppInstalled },
         activeLast30Days: { clients: activeClients, technicians: activeFannis, total: activeClients + activeFannis },
         appVersions: [...versions.entries()].map(([version, count]) => ({ version, count })).sort((a, b) => b.count - a.count)
       });
