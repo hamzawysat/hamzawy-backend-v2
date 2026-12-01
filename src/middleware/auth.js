@@ -140,7 +140,7 @@ function auth(requiredRole = null) {
 
       if (user.role === 'fanni') {
         const lastActivity = user.accountActivity?.lastActivityAt ? new Date(user.accountActivity.lastActivityAt).getTime() : 0;
-        if (Date.now() - lastActivity > 5 * 60 * 1000) await recordAccountEvent(Fanni, user, req, 'activity');
+        if (Date.now() - lastActivity > 5 * 60 * 1000) await recordAccountEvent(Fanni, user, req, 'activity').catch(() => {});
       }
       req.user = user;
       req.userId = user._id;
