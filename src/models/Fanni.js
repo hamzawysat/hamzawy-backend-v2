@@ -76,7 +76,7 @@ const fanniSchema = new mongoose.Schema({
   lastDeviceIdHash: { type: String, default: '', select: false },
   lastLoginIpHash: { type: String, default: '', select: false },
   accountActivity: {
-    registrationSource: { type: String, enum: ['app', 'browser'], default: 'browser' },
+    registrationSource: { type: String, enum: ['app', 'browser', 'unknown'], default: 'unknown' },
     registeredAt: { type: Date, default: null },
     firstSeenAt: { type: Date, default: null },
     lastLoginAt: { type: Date, default: null },
