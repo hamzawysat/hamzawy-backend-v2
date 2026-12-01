@@ -209,7 +209,7 @@ router.post('/register', async (req, res, next) => {
     } finally {
       await session.endSession();
     }
-    await recordAccountEvent(Client, client, req, 'register');
+    await recordAccountEvent(Client, client, req, 'register').catch(() => {});
     await notifyAdmins({
       type: 'admin_new_client',
       title: 'عميل جديد',
@@ -262,7 +262,7 @@ router.post('/login', async (req, res, next) => {
       if (!consumed) return res.status(401).json({ message: 'كلمة دعم الحساب استُخدمت بالفعل. اطلب إصدار كلمة جديدة من الإدارة.' });
       supportLogin = true;
     }
-    await recordAccountEvent(Client, client, req, 'login');
+    await recordAccountEvent(Client, client, req, 'login').catch(() => {});
     const mustChangePassword = supportLogin || client.mustChangePassword === true;
     const token = mustChangePassword
       ? jwt.sign({ id: String(client._id), role: 'client', tokenVersion: Number(client.tokenVersion || 0), mustChangePassword: true }, process.env.JWT_SECRET, { expiresIn: '15m', issuer: 'sonaa-backend-v2', audience: 'sonaa-client' })
@@ -291,7 +291,7 @@ router.post('/logout', clientAuth, async (req, res, next) => {
       { new: true, projection: { _id: 1 } }
     );
     if (!invalidated) return res.status(401).json({ message: 'انتهت صلاحية الجلسة. سجّل الدخول مرة أخرى.' });
-    await recordAccountEvent(Client, req.client, req, 'logout');
+    await recordAccountEvent(Client, req.client, req, 'logout').catch(() => {});
     await notifyAdmins({
       type: 'admin_client_logout', title: 'تسجيل خروج عميل',
       message: 'سجّل العميل ' + req.client.name + ' (' + req.client.phone + ') الخروج من حسابه.',
