@@ -192,7 +192,7 @@ function createAdminFanniProfilesRouter({
   router.get('/fannis/account-activity', auth('admin'), async (req, res, next) => {
     try {
       const q = String(req.query.q || '').trim().slice(0, 80);
-      const escaped = q.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\  router.get('/fannis/:id/profile', auth('admin'), async (req, res, next) => {');
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const filter = { role: 'fanni', archivedAt: null };
       if (escaped) filter.$or = [{ name: { $regex: escaped, $options: 'i' } }, { phone: { $regex: escaped, $options: 'i' } }];
       if (['app', 'browser', 'unknown'].includes(String(req.query.source || ''))) filter['accountActivity.registrationSource'] = String(req.query.source);
