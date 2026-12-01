@@ -14,8 +14,8 @@ function hashSignal(label, value) {
 }
 
 function getRealIp(req) {
-  const forwarded = String(req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
-  if (forwarded) return forwarded;
+  // Express resolves req.ip using the configured trusted-proxy chain (server.js).
+  // Never trust or parse the client-supplied X-Forwarded-For header directly.
   return String(req?.ip || '').trim();
 }
 

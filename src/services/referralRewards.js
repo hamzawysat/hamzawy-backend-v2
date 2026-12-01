@@ -29,12 +29,11 @@ async function refreshReferralProgress({ kind, inviteeId, mongoose, session: sup
         kind, invitee: inviteeId, status: { $in: ['pending', 'in_progress', 'eligible', 'held_for_review'] }
       }).session(session);
       if (!referral) return;
+      const count = Math.min(completedCount, requiredCount);
       if (referral.status === 'held_for_review' && Array.isArray(referral.riskFlags) && referral.riskFlags.length) {
         result = { status: 'held_for_review', completedCount: count, requiredCount, reviewRequired: true, riskFlags: referral.riskFlags };
         return;
       }
-
-      const count = Math.min(completedCount, requiredCount);
       referral.completedCount = count;
       referral.achievementLog = completedOrders.slice(0, requiredCount).map(order => ({ order: order._id, orderSN: order.sn, completedAt: order.completionDeclaredAt || order.createdAt || new Date() }));
       if (count < requiredCount) {

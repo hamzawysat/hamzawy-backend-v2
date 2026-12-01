@@ -37,6 +37,8 @@ async function createReferralWithRegistrationRisk({
   const sameDeviceId = Boolean(inviter.registrationDeviceIdHash && invitee.registrationDeviceIdHash &&
     inviter.registrationDeviceIdHash === invitee.registrationDeviceIdHash);
   if (sameDeviceId) {
+    // Device IDs are client-generated signals, not hardware identity proof.
+    // A match is a reason for manual review, never an automatic rejection.
     riskFlags.push('same_device_id');
     riskFlags.push('same_device_different_phone');
   }

@@ -282,6 +282,12 @@ router.post('/login', async (req, res, next) => {
 
 router.post('/logout', clientAuth, async (req, res, next) => {
   try {
+    const invalidated = await Client.findByIdAndUpdate(
+      req.client._id,
+      { $inc: { tokenVersion: 1 } },
+      { new: true, projection: { _id: 1 } }
+    );
+    if (!invalidated) return res.status(401).json({ message: 'انتهت صلاحية الجلسة. سجّل الدخول مرة أخرى.' });
     await notifyAdmins({
       type: 'admin_client_logout', title: 'تسجيل خروج عميل',
       message: 'سجّل العميل ' + req.client.name + ' (' + req.client.phone + ') الخروج من حسابه.',
