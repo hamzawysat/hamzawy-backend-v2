@@ -54,7 +54,7 @@ async function openClientProfile(clientId) {
       row('نظام التشغيل',clientProfileValue(activity.lastPlatform))+
       row('آخر تسجيل دخول',clientProfileDate(activity.lastLoginAt))+
       row('آخر تسجيل خروج',clientProfileDate(activity.lastLogoutAt))+
-      row('آخر نشاط مسجل',clientProfileDate(activity.lastActivityAt || data.orders?.[0]?.createdAt))+
+      row(activity.lastActivityAt ? 'آخر نشاط مسجل' : 'آخر طلب مسجل كمؤشر نشاط',clientProfileDate(activity.lastActivityAt || data.orders?.[0]?.createdAt))+
       '<div class="border-t pt-2 space-y-2">' + deviceRows + '</div>');
 
     modal.querySelector('.premium-panel').innerHTML = `
@@ -145,9 +145,10 @@ async function openAccountActivityReport() {
         const lastLogin = clientProfileDate(item.accountActivity?.lastLoginAt);
         const lastLogout = clientProfileDate(item.accountActivity?.lastLogoutAt);
         const lastActivity = clientProfileDate(item.accountActivity?.lastActivityAt);
+        const activitySource = item.activityDataSource === 'legacy-technician-stats' ? 'من سجل النشاط القديم للفني' : item.activityDataSource === 'historical-order' ? 'مستنتج من آخر طلب مسجل' : item.activityDataSource === 'account-activity' ? 'سجل نشاط مباشر' : 'لا يوجد تاريخ نشاط محفوظ';
         const id = String(item._id || '');
         const open = item.role === 'fanni' ? 'openFanniUnifiedProfile' : 'openClientProfile';
-        return '<article class="rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap gap-2 items-center"><strong>' + clientProfileValue(item.name) + '</strong><span class="text-[10px] rounded-full bg-slate-100 px-2 py-1">' + roleName + '</span><span class="text-[10px] rounded-full bg-blue-50 px-2 py-1">' + sourceName + '</span></div><p dir="ltr" class="text-xs text-slate-500 mt-1">' + clientProfileValue(item.phone) + '</p><p class="text-[11px] text-slate-600 mt-1">نسخة التطبيق: ' + clientProfileValue(versionName) + ' • آخر نشاط: ' + lastActivity + '</p><p class="text-[11px] text-slate-500">آخر دخول: ' + lastLogin + ' • آخر خروج: ' + lastLogout + '</p></div><button type="button" class="pill-btn soft-btn shrink-0" onclick="' + open + '(\'' + encodeURIComponent(id) + '\')">فتح الملف الموحد</button></article>';
+        return '<article class="rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap gap-2 items-center"><strong>' + clientProfileValue(item.name) + '</strong><span class="text-[10px] rounded-full bg-slate-100 px-2 py-1">' + roleName + '</span><span class="text-[10px] rounded-full bg-blue-50 px-2 py-1">' + sourceName + '</span></div><p dir="ltr" class="text-xs text-slate-500 mt-1">' + clientProfileValue(item.phone) + '</p><p class="text-[11px] text-slate-600 mt-1">نسخة التطبيق: ' + clientProfileValue(versionName) + ' • آخر نشاط: ' + lastActivity + ' (' + activitySource + ')</p><p class="text-[11px] text-slate-500">آخر دخول: ' + lastLogin + ' • آخر خروج: ' + lastLogout + '</p></div><button type="button" class="pill-btn soft-btn shrink-0" onclick="' + open + '(\'' + encodeURIComponent(id) + '\')">فتح الملف الموحد</button></article>';
       }).join('');
     } catch (error) { results.innerHTML = '<p class="py-8 text-center text-sm text-red-600">' + escHtml(error.message || 'تعذر تحميل التقرير') + '</p>'; }
   };
