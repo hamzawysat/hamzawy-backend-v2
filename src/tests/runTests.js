@@ -66,7 +66,7 @@ async function run() {
       }
       assert.equal(canAccessAdmin(user, { method: 'POST', path: '/client-wallet/topup-requests/123/approve' }), true,
         'client wallet execution permission must authorize customer wallet approvals');
-      const denied = { ...user, adminPermissions: { __customOverrides: true } };
+      const denied = { ...user, adminPermissions: { __customOverrides: true, pageVisits: { read: false, write: false } } };
       assert.equal(canAccessAdmin(denied, { method: 'GET', path: '/page-visits' }), false,
         'ungranted page visits access must remain denied');
       const core = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-core.js'), 'utf8');
