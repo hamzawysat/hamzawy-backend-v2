@@ -45,7 +45,7 @@ function createAdminClientProfilesRouter({
   router.get('/clients/account-activity', auth('admin'), async (req, res, next) => {
     try {
       const q = String(req.query.q || '').trim().slice(0, 80);
-      const escaped = q.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const filter = { archivedAt: null };
       if (escaped) filter.$or = [{ name: { $regex: escaped, $options: 'i' } }, { phone: { $regex: escaped, $options: 'i' } }];
       if (['app', 'browser', 'unknown'].includes(String(req.query.source || ''))) filter['accountActivity.registrationSource'] = String(req.query.source);
