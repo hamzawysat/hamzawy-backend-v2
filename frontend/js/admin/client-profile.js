@@ -112,3 +112,52 @@ async function openClientProfile(clientId) {
     modal.querySelector('[data-close]')?.addEventListener('click', close);
   }
 }
+
+async function openAccountActivityReport() {
+  if (!canReadTab('clients')) return showToast('ليس لديك صلاحية عرض تقرير نشاط الحسابات', 'error');
+  let modal = document.getElementById('account-activity-report');
+  if (modal) modal.remove();
+  modal = document.createElement('div');
+  modal.id = 'account-activity-report';
+  modal.className = 'fixed inset-0 z-[130] bg-slate-950/75 p-3 sm:p-6 overflow-y-auto';
+  modal.innerHTML = '<div class="max-w-6xl mx-auto premium-panel p-4 sm:p-5 mt-3"><div class="flex items-center justify-between gap-3"><div><h2 class="font-black text-lg">تقرير الأجهزة ونشاط الحسابات</h2><p class="text-xs text-slate-500 mt-1">ابحث وفلتر العملاء والفنيين حسب مصدر التسجيل ونسخة التطبيق وآخر نشاط.</p></div><button type="button" data-close class="pill-btn soft-btn">إغلاق</button></div><form id="account-activity-filter" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 my-4"><input id="activity-q" class="field" placeholder="الاسم أو رقم الهاتف"><select id="activity-role" class="field"><option value="all">العملاء والفنيون</option><option value="client">العملاء فقط</option><option value="fanni">الفنيون فقط</option></select><select id="activity-source" class="field"><option value="">كل مصادر التسجيل</option><option value="app">التطبيق</option><option value="browser">المتصفح</option><option value="unknown">غير معروف / حساب قديم</option></select><input id="activity-version" class="field" placeholder="نسخة التطبيق مثل 1.0.16"><select id="activity-status" class="field"><option value="">كل حالات النشاط</option><option value="active">نشط خلال 30 يومًا</option><option value="inactive">غير نشط منذ 30 يومًا</option></select><button type="submit" class="pill-btn primary-pill sm:col-span-2 lg:col-span-5">بحث وتطبيق الفلاتر</button></form><div id="account-activity-results" class="space-y-2"><p class="py-8 text-center text-sm text-slate-500">حدد الفلاتر ثم اضغط بحث.</p></div></div>';
+  document.body.appendChild(modal);
+  const close = () => modal.remove();
+  modal.querySelector('[data-close]').addEventListener('click', close);
+  modal.addEventListener('click', event => { if (event.target === modal) close(); });
+  const form = modal.querySelector('#account-activity-filter');
+  const results = modal.querySelector('#account-activity-results');
+  const canSeeFannis = canReadTab('fannis');
+  if (!canSeeFannis) modal.querySelector('#activity-role option[value="fanni"]').remove();
+  if (!canSeeFannis) modal.querySelector('#activity-role option[value="all"]').textContent = 'العملاء فقط';
+  const load = async () => {
+    const q = encodeURIComponent(modal.querySelector('#activity-q').value.trim());
+    const source = encodeURIComponent(modal.querySelector('#activity-source').value);
+    const version = encodeURIComponent(modal.querySelector('#activity-version').value.trim());
+    const activity = encodeURIComponent(modal.querySelector('#activity-status').value);
+    const role = modal.querySelector('#activity-role').value;
+    const suffix = '?q=' + q + '&source=' + source + '&version=' + version + '&activity=' + activity;
+    results.innerHTML = '<p class="py-8 text-center text-sm">جاري تحميل النتائج...</p>';
+    try {
+      const requests = [];
+      if (role !== 'fanni') requests.push(tryApi(['/api/admin/clients/account-activity' + suffix], { method: 'GET' }));
+      if (role !== 'client' && canSeeFannis) requests.push(tryApi(['/api/admin/fannis/account-activity' + suffix], { method: 'GET' }));
+      const responses = await Promise.all(requests);
+      const rows = responses.flatMap(response => response.accounts || []).sort((a, b) => new Date(b.accountActivity?.lastActivityAt || b.createdAt || 0) - new Date(a.accountActivity?.lastActivityAt || a.createdAt || 0));
+      if (!rows.length) { results.innerHTML = '<p class="py-8 text-center text-sm text-slate-500">لا توجد حسابات مطابقة للفلاتر.</p>'; return; }
+      results.innerHTML = '<div class="text-xs text-slate-500 mb-2">عدد النتائج: ' + rows.length + '</div>' + rows.map(item => {
+        const roleName = item.role === 'fanni' ? 'فني' : 'عميل';
+        const sourceName = item.accountActivity?.registrationSource === 'app' ? 'التطبيق' : item.accountActivity?.registrationSource === 'browser' ? 'المتصفح' : 'غير معروف';
+        const versionName = item.accountActivity?.lastAppVersion || '—';
+        const lastLogin = clientProfileDate(item.accountActivity?.lastLoginAt);
+        const lastLogout = clientProfileDate(item.accountActivity?.lastLogoutAt);
+        const lastActivity = clientProfileDate(item.accountActivity?.lastActivityAt);
+        const id = String(item._id || '');
+        const open = item.role === 'fanni' ? 'openFanniUnifiedProfile' : 'openClientProfile';
+        return '<article class="rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap gap-2 items-center"><strong>' + clientProfileValue(item.name) + '</strong><span class="text-[10px] rounded-full bg-slate-100 px-2 py-1">' + roleName + '</span><span class="text-[10px] rounded-full bg-blue-50 px-2 py-1">' + sourceName + '</span></div><p dir="ltr" class="text-xs text-slate-500 mt-1">' + clientProfileValue(item.phone) + '</p><p class="text-[11px] text-slate-600 mt-1">نسخة التطبيق: ' + clientProfileValue(versionName) + ' • آخر نشاط: ' + lastActivity + '</p><p class="text-[11px] text-slate-500">آخر دخول: ' + lastLogin + ' • آخر خروج: ' + lastLogout + '</p></div><button type="button" class="pill-btn soft-btn shrink-0" onclick="' + open + '(\'' + encodeURIComponent(id) + '\')">فتح الملف الموحد</button></article>';
+      }).join('');
+    } catch (error) { results.innerHTML = '<p class="py-8 text-center text-sm text-red-600">' + escHtml(error.message || 'تعذر تحميل التقرير') + '</p>'; }
+  };
+  form.addEventListener('submit', event => { event.preventDefault(); load(); });
+  load();
+}
