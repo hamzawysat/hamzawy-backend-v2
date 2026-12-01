@@ -57,6 +57,15 @@ h1 span{color:#f1d18c}
 .referral-code{display:block;width:100%;margin-top:8px;padding:9px;border:1px solid #86b99a;border-radius:9px;background:#fff;color:#14532d;font-size:11px;direction:ltr;text-align:center}
 .referral-continue{display:none;margin-top:9px;padding:9px 14px;border:0;border-radius:9px;background:#166534;color:#fff;font:inherit;font-weight:900}
 .footer{padding:14px 20px;text-align:center;border-top:1px solid var(--line);background:#fbfaf7;color:#898273;font-size:11px;font-weight:700}
+.guide{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.guide h2{margin:0 0 9px;color:var(--ink2);font-size:18px;font-weight:900}
+.guide p,.guide li{color:#514d45;font-size:13px;line-height:1.95}
+.guide ol{margin:8px 0 0;padding-right:22px}
+.guide li{padding:2px 0}
+.faq-item{margin:9px 0;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--cream)}
+.faq-item summary{cursor:pointer;color:var(--ink2);font-size:13px;font-weight:900}
+.faq-item p{margin:8px 0 0}
+.home-link{display:flex;justify-content:center;margin-top:18px;padding:11px 14px;border:1px solid var(--line);border-radius:13px;background:var(--cream);color:var(--ink2);font-size:13px;font-weight:900;text-decoration:none}
 @media(max-width:380px){body{padding:12px}.hero{padding:26px 18px 22px}.body{padding:20px 16px}h1{font-size:26px}.features{gap:6px}.feature{font-size:10px}}
 </style>
 <link rel="stylesheet" href="/css/ui-light-surfaces.css?v=20261116-light-ui">
@@ -71,7 +80,7 @@ h1 span{color:#f1d18c}
 <p class="tagline">كل خدمة تبدأ بخطوة</p>
 </header>
 <section class="body">
-<p class="intro">تطبيق ساتڤيو لخدمات تركيب وصيانة الدش وكاميرات المراقبة والشاشات والريسيفرات، ومتابعة طلباتك بسهولة.</p>
+<p class="intro">من تطبيق SATVIEW تقدر تطلب فني دش أو ريسيفر أو كاميرات أو شاشة من موبايلك.<br>اكتب المشكلة وحدد عنوانك وتابع حالة الطلب خطوة بخطوة.<br>استقبل عروض الفنيين وشوف تفاصيل كل عرض قبل ما تختار.<br>قارن السعر والتقييم والمسافة، واختار الفني الأنسب لك.<br>تابع طلباتك ومدفوعاتك، واستخدم المحفظة لما تكون طريقة الدفع متاحة ومناسبة.</p>
 <div class="referral-notice" id="referralNotice" role="status" aria-live="polite"></div>
 <a class="download" href="https://github.com/hamzawysat/hamzawy-app/releases/download/1.0.17/HSsat.apk" aria-label="تحميل أحدث إصدار من تطبيق ساتڤيو">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 17v3h14v-3"/></svg>
@@ -85,6 +94,25 @@ h1 span{color:#f1d18c}
 </div>
 <div class="note install-warning" role="note"><strong>تنبيه بخصوص التثبيت:</strong><p>قد يظهر لك تنبيه من Android أو Google Play Protect لأن SATVIEW يتم تنزيله من خارج متجر Google Play. هذا التنبيه قد يظهر مع التطبيقات التي لم يسبق فحصها من المتجر، ولا يعني وحده أن التطبيق ضار.</p><p>تأكد أنك تحمل SATVIEW من الرابط الرسمي الموجود في هذه الصفحة فقط. وإذا ظهر تحذير صريح بأن التطبيق ضار أو تم حظر تثبيته، فلا تتجاهله.</p></div>
 <p class="install">بعد اكتمال التنزيل، افتح ملف APK واتبع تعليمات التثبيت على هاتفك.</p>
+<div class="guide" aria-labelledby="install-title">
+<h2 id="install-title">خطوات تحميل وتثبيت التطبيق</h2>
+<ol>
+<li>اضغط على زر «تحميل تطبيق ساتڤيو» وانتظر لحد ما تنزيل ملف APK يكتمل.</li>
+<li>افتح إشعار اكتمال التنزيل، أو ادخل إلى مجلد «التنزيلات» وافتح ملف HSsat.apk.</li>
+<li>لو ظهر تنبيه أندرويد، راجع أن الملف نزل من الرابط الرسمي في الصفحة دي. إذا طلب السماح بالتثبيت من هذا المصدر، اسمح للمتصفح أو مدير الملفات الذي استخدمته، ثم ارجع لملف APK.</li>
+<li>اضغط «تثبيت» وانتظر اكتمال العملية، وبعدها اضغط «فتح».</li>
+<li>افتح التطبيق وسجّل برقم موبايلك، ثم أكمل بيانات حسابك وابدأ طلب الخدمة.</li>
+</ol>
+</div>
+<div class="guide" aria-labelledby="faq-title">
+<h2 id="faq-title">أسئلة شائعة</h2>
+<div class="faq-item"><details><summary>هل تطبيق SATVIEW مجاني؟</summary><p>تحميل التطبيق وإنشاء الحساب واستخدام أدوات الطلب والمتابعة متاح دون رسوم اشتراك للتطبيق. تكلفة الخدمة نفسها يحددها العرض الذي تختاره وتظهر لك قبل تأكيده.</p></details></div>
+<div class="faq-item"><details><summary>هل التطبيق بيشتغل على كل موبايلات أندرويد؟</summary><p>التطبيق مخصص لهواتف أندرويد، لكن التوافق يعتمد على إصدار أندرويد ومواصفات الجهاز. لو واجهت مشكلة في التثبيت، استخدم الموقع مؤقتًا أو تواصل مع الدعم.</p></details></div>
+<div class="faq-item"><details><summary>ليه بيظهر تحذير من Google Play Protect؟</summary><p>لأن التطبيق يتم تنزيله من خارج متجر Google Play، فقد يعرض أندرويد تنبيهًا قبل التثبيت. نزّل الملف من الرابط الرسمي فقط، ولا تتجاهل أي تحذير صريح يفيد بأن الملف ضار أو تم حظره.</p></details></div>
+<div class="faq-item"><details><summary>إيه الفرق بين التطبيق والموقع؟</summary><p>الموقع يتيح لك التعرف على الخدمة وفتح حسابك أو متابعة بعض الخدمات من المتصفح دون تثبيت. التطبيق يوفر تجربة مخصصة للموبايل لمتابعة الطلبات والعروض والمحفظة والإشعارات من مكان واحد.</p></details></div>
+</div>
+<a class="home-link" href="/">الرجوع إلى الصفحة الرئيسية</a>
+
 </section>
 <footer class="footer">ساتڤيو · خدمات وتركيبات وصيانة</footer>
 </main>
