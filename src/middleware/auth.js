@@ -3,6 +3,7 @@
 const jwt = require('jsonwebtoken');
 const Fanni = require('../models/Fanni');
 const { normalizePhone } = require('../utils/phone');
+const { recordAccountEvent } = require('../services/accountActivity');
 
 const ADMIN_ROLES = ['مشرف', 'مشرف أول', 'مدير', 'قراءة فقط'];
 
@@ -47,7 +48,7 @@ const PERMISSION_SECTIONS = {
   orders: [/^\/orders(\/|$)/],
   complaints: [/^\/complaints(\/|$)/],
   services: [/^\/services(\/|$)/],
-  clients: [/^\/clients(\/|$)/],
+  clients: [/^\/clients(\/|$)/, /^\/account-activity\/summary$/],
   topups: [/^\/topup-requests(\/|$)/],
   pricing: [/^\/pricing(\/|$)/],
   settings: [/^\/settings(\/|$)/],
@@ -137,6 +138,10 @@ function auth(requiredRole = null) {
         return res.status(403).json({ message: 'ليس لديك صلاحية' });
       }
 
+      if (user.role === 'fanni') {
+        const lastActivity = user.accountActivity?.lastActivityAt ? new Date(user.accountActivity.lastActivityAt).getTime() : 0;
+        if (Date.now() - lastActivity > 5 * 60 * 1000) await recordAccountEvent(Fanni, user, req, 'activity').catch(() => {});
+      }
       req.user = user;
       req.userId = user._id;
       next();

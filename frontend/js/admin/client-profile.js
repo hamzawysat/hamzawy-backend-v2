@@ -29,6 +29,7 @@ async function openClientProfile(clientId) {
     const data = await tryApi(['/api/admin/clients/' + encodeURIComponent(clientId) + '/profile'], { method: 'GET' });
     if (!modal.isConnected) return;
     const c = data.client || {};
+    const activitySummary = await tryApi(['/api/admin/account-activity/summary'], { method: 'GET' }).catch(() => ({}));
     const unifiedResult = await tryApi(['/api/subscriptions/admin/list?q=' + encodeURIComponent(c.phone || '')], { method: 'GET' });
     const unifiedRows = Array.isArray(unifiedResult.subscriptions) ? unifiedResult.subscriptions : [];
     data.subscriptions = unifiedRows.filter(item => String(item.clientPhone || '') === String(c.phone || ''));
@@ -44,6 +45,24 @@ async function openClientProfile(clientId) {
     const support = entries(data.supportCases, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + clientProfileValue(x.subject) + '</strong><p>' + clientProfileValue(x.status) + ' • ' + clientProfileValue((x.messages || []).length) + ' رسالة</p><p class="text-slate-500">' + clientProfileDate(x.lastMessageAt) + '</p></article>', 'لا توجد محادثات دعم');
     const notes = entries(c.adminNotesHistory, x => '<article class="rounded-lg bg-amber-50 p-2 text-xs"><p>' + clientProfileValue(x.note) + '</p><p class="text-slate-500 mt-1">' + clientProfileValue(x.by) + ' • ' + clientProfileDate(x.date) + '</p></article>', 'لا توجد ملاحظات داخلية');
     const audits = entries(data.auditLogs, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + clientProfileValue(x.action) + '</strong><p>' + clientProfileValue(x.details) + '</p><p class="text-slate-500">' + clientProfileValue(x.adminName) + ' • ' + clientProfileDate(x.createdAt) + '</p></article>', 'لا توجد سجلات تدقيق');
+    const activity = c.accountActivity || {};
+    const deviceRows = entries(c.devices, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + clientProfileValue(x.source === 'app' ? 'تطبيق SATVIEW' : 'متصفح') + ' • ' + clientProfileValue(x.platform || '—') + '</strong><p>نسخة التطبيق: ' + clientProfileValue(x.appVersion || '—') + ' • Build: ' + clientProfileValue(x.appBuild || '—') + '</p><p class="text-slate-500">أول ظهور: ' + clientProfileDate(x.firstSeenAt) + ' • آخر نشاط: ' + clientProfileDate(x.lastSeenAt) + ' • الحالة: ' + (x.lastSeenAt && Date.now() - new Date(x.lastSeenAt).getTime() < 10 * 60 * 1000 ? 'نشط مؤخرًا' : 'غير نشط') + '</p><p class="text-slate-500">آخر دخول: ' + clientProfileDate(x.lastLoginAt) + ' • آخر خروج: ' + clientProfileDate(x.lastLogoutAt) + '</p></article>', 'لا توجد أجهزة مسجلة حتى الآن');
+    const summarySection = section('إحصائيات استخدام التطبيق والحسابات',
+      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">' +
+      [['إجمالي الحسابات',activitySummary.totals?.accounts],['مسجلين من التطبيق',activitySummary.registrationSources?.app],['سبق لهم استخدام التطبيق',activitySummary.appUsers?.total],['مسجلين من المتصفح',activitySummary.registrationSources?.browser],['مصدر غير معروف',activitySummary.registrationSources?.unknown],['نشطون آخر 30 يومًا',activitySummary.activeLast30Days?.total]].map(([k,v]) => '<div class="rounded-lg bg-slate-50 p-2"><strong class="block text-lg">' + Number(v || 0) + '</strong><span class="text-[10px] text-slate-500">' + k + '</span></div>').join('') +
+      '</div><p class="text-xs font-bold mt-2">توزيع نسخ التطبيق</p>' +
+      entries(activitySummary.appVersions, x => '<p class="text-xs">' + clientProfileValue(x.version) + ' • ' + clientProfileValue(x.count) + ' حساب</p>', 'لا توجد بيانات إصدارات بعد'));
+    const activitySection = section('مصدر التسجيل والأجهزة ونشاط الحساب',
+      row('مصدر التسجيل',clientProfileValue(activity.registrationSource === 'app' ? 'تطبيق SATVIEW' : activity.registrationSource === 'browser' ? 'المتصفح' : 'غير معروف'))+
+      row('تاريخ التسجيل',clientProfileDate(activity.registeredAt || c.createdAt))+
+      row('آخر مصدر استخدام',clientProfileValue(activity.lastSource === 'app' ? 'التطبيق' : activity.lastSource === 'browser' ? 'المتصفح' : '—'))+
+      row('آخر نسخة تطبيق',clientProfileValue(activity.lastAppVersion))+
+      row('نظام التشغيل',clientProfileValue(activity.lastPlatform))+
+      row('آخر تسجيل دخول',clientProfileDate(activity.lastLoginAt))+
+      row('آخر تسجيل خروج',clientProfileDate(activity.lastLogoutAt))+
+      row('آخر نشاط مسجل',clientProfileDate(activity.lastActivityAt))+
+      '<div class="border-t pt-2 space-y-2">' + deviceRows + '</div>');
+
     modal.querySelector('.premium-panel').innerHTML = `
       <div class="flex items-start justify-between gap-3"><div><h2 class="font-black text-lg">${clientProfileValue(c.name)}</h2><p dir="ltr" class="text-sm text-slate-600 mt-1">${clientProfileValue(c.phone)}</p><p class="text-xs mt-2">${c.archivedAt ? 'مؤرشف' : c.status === 'معلق' ? 'موقوف' : 'نشط'} • الرصيد ${clientProfileValue(c.walletBalance)} ج</p></div><button type="button" data-close class="pill-btn soft-btn">إغلاق</button></div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 my-4 text-center">${[['الطلبات',data.totals?.orders],['الحركات',data.totals?.walletTransactions],['الاشتراكات',data.totals?.subscriptions],['الشكاوى',data.totals?.complaints]].map(([k,v])=>'<div class="rounded-xl bg-slate-50 p-2"><strong class="block text-lg">'+Number(v||0)+'</strong><span class="text-[10px] text-slate-500">'+k+'</span></div>').join('')}</div>
@@ -83,6 +102,8 @@ async function openClientProfile(clientId) {
         ${section('طلبات المتجر',storeOrders)}
         ${section('الشكاوى',complaints)}
         ${section('الدعم',support)}
+        ${summarySection}
+        ${activitySection}
         ${section('سجل التدقيق',audits)}
       </div>`;
     modal.querySelector('[data-close]').addEventListener('click', close);
@@ -90,4 +111,53 @@ async function openClientProfile(clientId) {
     if (modal.isConnected) modal.querySelector('.premium-panel').innerHTML = '<div class="flex justify-between"><strong>تعذر تحميل ملف العميل</strong><button data-close class="pill-btn soft-btn">إغلاق</button></div><p class="text-sm mt-3">' + escHtml(error.message || 'حدث خطأ') + '</p>';
     modal.querySelector('[data-close]')?.addEventListener('click', close);
   }
+}
+
+async function openAccountActivityReport() {
+  if (!canReadTab('clients')) return showToast('ليس لديك صلاحية عرض تقرير نشاط الحسابات', 'error');
+  let modal = document.getElementById('account-activity-report');
+  if (modal) modal.remove();
+  modal = document.createElement('div');
+  modal.id = 'account-activity-report';
+  modal.className = 'fixed inset-0 z-[130] bg-slate-950/75 p-3 sm:p-6 overflow-y-auto';
+  modal.innerHTML = '<div class="max-w-6xl mx-auto premium-panel p-4 sm:p-5 mt-3"><div class="flex items-center justify-between gap-3"><div><h2 class="font-black text-lg">تقرير الأجهزة ونشاط الحسابات</h2><p class="text-xs text-slate-500 mt-1">ابحث وفلتر العملاء والفنيين حسب مصدر التسجيل ونسخة التطبيق وآخر نشاط.</p></div><button type="button" data-close class="pill-btn soft-btn">إغلاق</button></div><form id="account-activity-filter" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 my-4"><input id="activity-q" class="field" placeholder="الاسم أو رقم الهاتف"><select id="activity-role" class="field"><option value="all">العملاء والفنيون</option><option value="client">العملاء فقط</option><option value="fanni">الفنيون فقط</option></select><select id="activity-source" class="field"><option value="">كل مصادر التسجيل</option><option value="app">التطبيق</option><option value="browser">المتصفح</option><option value="unknown">غير معروف / حساب قديم</option></select><input id="activity-version" class="field" placeholder="نسخة التطبيق مثل 1.0.16"><select id="activity-status" class="field"><option value="">كل حالات النشاط</option><option value="active">نشط خلال 30 يومًا</option><option value="inactive">غير نشط منذ 30 يومًا</option></select><button type="submit" class="pill-btn primary-pill sm:col-span-2 lg:col-span-5">بحث وتطبيق الفلاتر</button></form><div id="account-activity-results" class="space-y-2"><p class="py-8 text-center text-sm text-slate-500">حدد الفلاتر ثم اضغط بحث.</p></div></div>';
+  document.body.appendChild(modal);
+  const close = () => modal.remove();
+  modal.querySelector('[data-close]').addEventListener('click', close);
+  modal.addEventListener('click', event => { if (event.target === modal) close(); });
+  const form = modal.querySelector('#account-activity-filter');
+  const results = modal.querySelector('#account-activity-results');
+  const canSeeFannis = canReadTab('fannis');
+  if (!canSeeFannis) modal.querySelector('#activity-role option[value="fanni"]').remove();
+  if (!canSeeFannis) modal.querySelector('#activity-role option[value="all"]').textContent = 'العملاء فقط';
+  const load = async () => {
+    const q = encodeURIComponent(modal.querySelector('#activity-q').value.trim());
+    const source = encodeURIComponent(modal.querySelector('#activity-source').value);
+    const version = encodeURIComponent(modal.querySelector('#activity-version').value.trim());
+    const activity = encodeURIComponent(modal.querySelector('#activity-status').value);
+    const role = modal.querySelector('#activity-role').value;
+    const suffix = '?q=' + q + '&source=' + source + '&version=' + version + '&activity=' + activity;
+    results.innerHTML = '<p class="py-8 text-center text-sm">جاري تحميل النتائج...</p>';
+    try {
+      const requests = [];
+      if (role !== 'fanni') requests.push(tryApi(['/api/admin/clients/account-activity' + suffix], { method: 'GET' }));
+      if (role !== 'client' && canSeeFannis) requests.push(tryApi(['/api/admin/fannis/account-activity' + suffix], { method: 'GET' }));
+      const responses = await Promise.all(requests);
+      const rows = responses.flatMap(response => response.accounts || []).sort((a, b) => new Date(b.accountActivity?.lastActivityAt || b.createdAt || 0) - new Date(a.accountActivity?.lastActivityAt || a.createdAt || 0));
+      if (!rows.length) { results.innerHTML = '<p class="py-8 text-center text-sm text-slate-500">لا توجد حسابات مطابقة للفلاتر.</p>'; return; }
+      results.innerHTML = '<div class="text-xs text-slate-500 mb-2">عدد النتائج: ' + rows.length + '</div>' + rows.map(item => {
+        const roleName = item.role === 'fanni' ? 'فني' : 'عميل';
+        const sourceName = item.accountActivity?.registrationSource === 'app' ? 'التطبيق' : item.accountActivity?.registrationSource === 'browser' ? 'المتصفح' : 'غير معروف';
+        const versionName = item.accountActivity?.lastAppVersion || '—';
+        const lastLogin = clientProfileDate(item.accountActivity?.lastLoginAt);
+        const lastLogout = clientProfileDate(item.accountActivity?.lastLogoutAt);
+        const lastActivity = clientProfileDate(item.accountActivity?.lastActivityAt);
+        const id = String(item._id || '');
+        const open = item.role === 'fanni' ? 'openFanniUnifiedProfile' : 'openClientProfile';
+        return '<article class="rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap gap-2 items-center"><strong>' + clientProfileValue(item.name) + '</strong><span class="text-[10px] rounded-full bg-slate-100 px-2 py-1">' + roleName + '</span><span class="text-[10px] rounded-full bg-blue-50 px-2 py-1">' + sourceName + '</span></div><p dir="ltr" class="text-xs text-slate-500 mt-1">' + clientProfileValue(item.phone) + '</p><p class="text-[11px] text-slate-600 mt-1">نسخة التطبيق: ' + clientProfileValue(versionName) + ' • آخر نشاط: ' + lastActivity + '</p><p class="text-[11px] text-slate-500">آخر دخول: ' + lastLogin + ' • آخر خروج: ' + lastLogout + '</p></div><button type="button" class="pill-btn soft-btn shrink-0" onclick="' + open + '(\'' + encodeURIComponent(id) + '\')">فتح الملف الموحد</button></article>';
+      }).join('');
+    } catch (error) { results.innerHTML = '<p class="py-8 text-center text-sm text-red-600">' + escHtml(error.message || 'تعذر تحميل التقرير') + '</p>'; }
+  };
+  form.addEventListener('submit', event => { event.preventDefault(); load(); });
+  load();
 }
