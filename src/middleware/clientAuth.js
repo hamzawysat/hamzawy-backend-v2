@@ -2,6 +2,7 @@
 
 const jwt = require('jsonwebtoken');
 const Client = require('../models/Client');
+const { recordAccountEvent } = require('../services/accountActivity');
 
 async function clientAuth(req, res, next) {
   try {
@@ -38,6 +39,8 @@ async function clientAuth(req, res, next) {
       return res.status(403).json({ message: 'حساب العميل موقوف مؤقتًا' });
     }
 
+    const lastActivity = client.accountActivity?.lastActivityAt ? new Date(client.accountActivity.lastActivityAt).getTime() : 0;
+    if (Date.now() - lastActivity > 5 * 60 * 1000) await recordAccountEvent(Client, client, req, 'activity');
     req.client = client;
     req.clientId = client._id;
     return next();
