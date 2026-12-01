@@ -3,10 +3,39 @@
 const express = require('express');
 
 function createAdminClientProfilesRouter({
-  auth, Client, Order, Complaint, WalletTransaction, findSubscriptions,
+  auth, Client, Fanni, Order, Complaint, WalletTransaction, findSubscriptions,
   ClientTopupRequest, StoreOrder, SupportCase, AdminAuditLog, validId, sendBadId
 }) {
   const router = express.Router();
+
+  router.get('/account-activity/summary', auth('admin'), async (req, res, next) => {
+    try {
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const [clientTotal, fanniTotal, clientApp, clientBrowser, fanniApp, fanniBrowser, activeClients, activeFannis, clientVersions, fanniVersions] = await Promise.all([
+        Client.countDocuments({ archivedAt: null }),
+        Fanni.countDocuments({ role: 'fanni', archivedAt: null }),
+        Client.countDocuments({ archivedAt: null, 'accountActivity.registrationSource': 'app' }),
+        Client.countDocuments({ archivedAt: null, 'accountActivity.registrationSource': 'browser' }),
+        Fanni.countDocuments({ role: 'fanni', archivedAt: null, 'accountActivity.registrationSource': 'app' }),
+        Fanni.countDocuments({ role: 'fanni', archivedAt: null, 'accountActivity.registrationSource': 'browser' }),
+        Client.countDocuments({ archivedAt: null, 'accountActivity.lastActivityAt': { $gte: since } }),
+        Fanni.countDocuments({ role: 'fanni', archivedAt: null, 'accountActivity.lastActivityAt': { $gte: since } }),
+        Client.aggregate([{ $match: { archivedAt: null, 'accountActivity.registrationSource': 'app' } }, { $group: { _id: '$accountActivity.lastAppVersion', count: { $sum: 1 } } }, { $sort: { count: -1 } }]),
+        Fanni.aggregate([{ $match: { role: 'fanni', archivedAt: null, 'accountActivity.registrationSource': 'app' } }, { $group: { _id: '$accountActivity.lastAppVersion', count: { $sum: 1 } } }, { $sort: { count: -1 } }])
+      ]);
+      const versions = new Map();
+      for (const item of [...clientVersions, ...fanniVersions]) {
+        const version = String(item._id || 'غير معروف');
+        versions.set(version, (versions.get(version) || 0) + Number(item.count || 0));
+      }
+      return res.set('Cache-Control', 'no-store').json({
+        totals: { clients: clientTotal, technicians: fanniTotal, accounts: clientTotal + fanniTotal },
+        registrationSources: { app: clientApp + fanniApp, browser: clientBrowser + fanniBrowser, clients: { app: clientApp, browser: clientBrowser }, technicians: { app: fanniApp, browser: fanniBrowser } },
+        activeLast30Days: { clients: activeClients, technicians: activeFannis, total: activeClients + activeFannis },
+        appVersions: [...versions.entries()].map(([version, count]) => ({ version, count })).sort((a, b) => b.count - a.count)
+      });
+    } catch (error) { return next(error); }
+  });
 
   router.get('/clients/:id/profile', auth('admin'), async (req, res, next) => {
     try {
