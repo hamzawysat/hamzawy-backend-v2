@@ -20,6 +20,8 @@ function requestMetadata(req) {
 
 async function recordAccountEvent(Model, account, req, event) {
   if (!account) return;
+  account = await Model.findById(account._id).select('+devices.deviceIdHash');
+  if (!account) return;
   const meta = requestMetadata(req);
   const now = new Date();
   const activity = account.accountActivity || (account.accountActivity = {});
