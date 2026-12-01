@@ -518,6 +518,12 @@ router.post(
 const TECHNICIAN_GUIDELINES_VERSION = '2026-10-20-v1';
 router.post('/logout', auth('fanni'), async (req, res, next) => {
   try {
+    const invalidated = await Fanni.findByIdAndUpdate(
+      req.user._id,
+      { $inc: { tokenVersion: 1 } },
+      { new: true, projection: { _id: 1 } }
+    );
+    if (!invalidated) return res.status(401).json({ message: 'انتهت صلاحية الجلسة. سجّل الدخول مرة أخرى.' });
     await notifyAdmins({
       type: 'admin_fanni_logout', title: 'تسجيل خروج فني',
       message: 'سجّل الفني ' + (req.user.name || 'فني') + ' (' + (req.user.phone || '') + ') الخروج من حسابه.',
