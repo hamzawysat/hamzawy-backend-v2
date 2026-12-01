@@ -48,7 +48,7 @@ const PERMISSION_SECTIONS = {
   orders: [/^\/orders(\/|$)/],
   complaints: [/^\/complaints(\/|$)/],
   services: [/^\/services(\/|$)/],
-  clients: [/^\/clients(\/|$)/],
+  clients: [/^\/clients(\/|$)/, /^\/account-activity\/summary$/],
   topups: [/^\/topup-requests(\/|$)/],
   pricing: [/^\/pricing(\/|$)/],
   settings: [/^\/settings(\/|$)/],
