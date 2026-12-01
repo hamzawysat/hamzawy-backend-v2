@@ -72,8 +72,8 @@ async function run() {
       const core = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-core.js'), 'utf8');
       const people = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-people.js'), 'utf8');
       for (const key of expected) {
-        assert.match(core, new RegExp("['\\\\"]" + key + "['\\\\"]"));
-        assert.match(people, new RegExp("['\\\\"]" + key + "['\\\\"]"));
+        assert.ok(core.includes("'" + key + "'"), key + ' must be mapped in the admin UI');
+        assert.ok(people.includes("'" + key + "'"), key + ' must be selectable in the admin permissions panel');
       }
       assert.match(core, /function permissionKeyForTab[\\s\\S]*?tab==='pageVisits'\\)return 'pageVisits'/);
     });
