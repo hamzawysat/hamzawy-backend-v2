@@ -75,6 +75,30 @@ const fanniSchema = new mongoose.Schema({
   registrationDeviceIdHash: { type: String, default: '', select: false },
   lastDeviceIdHash: { type: String, default: '', select: false },
   lastLoginIpHash: { type: String, default: '', select: false },
+  accountActivity: {
+    registrationSource: { type: String, enum: ['app', 'browser'], default: 'browser' },
+    registeredAt: { type: Date, default: null },
+    firstSeenAt: { type: Date, default: null },
+    lastLoginAt: { type: Date, default: null },
+    lastLogoutAt: { type: Date, default: null },
+    lastActivityAt: { type: Date, default: null },
+    lastSource: { type: String, enum: ['app', 'browser', ''], default: '' },
+    lastAppVersion: { type: String, trim: true, maxlength: 40, default: '' },
+    lastAppBuild: { type: String, trim: true, maxlength: 40, default: '' },
+    lastPlatform: { type: String, trim: true, maxlength: 24, default: '' }
+  },
+  devices: [{
+    deviceIdHash: { type: String, select: false },
+    platform: { type: String, trim: true, maxlength: 24, default: '' },
+    source: { type: String, enum: ['app', 'browser'], default: 'app' },
+    appVersion: { type: String, trim: true, maxlength: 40, default: '' },
+    appBuild: { type: String, trim: true, maxlength: 40, default: '' },
+    firstSeenAt: { type: Date, default: Date.now },
+    lastSeenAt: { type: Date, default: null },
+    lastLoginAt: { type: Date, default: null },
+    lastLogoutAt: { type: Date, default: null },
+    userAgent: { type: String, trim: true, maxlength: 240, default: '' }
+  }],
   passwordHash: {
     type: String,
     required: true,
