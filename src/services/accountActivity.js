@@ -55,7 +55,7 @@ async function recordAccountEvent(Model, account, req, event) {
     device.userAgent = meta.userAgent;
     if (devices.length > 20) devices.splice(0, devices.length - 20);
   }
-  await account.save();
+  await Model.findByIdAndUpdate(account._id, { $set: { accountActivity: activity, devices: account.devices || [], ...(meta.deviceIdHash ? { lastDeviceIdHash: meta.deviceIdHash } : {}) } });
 }
 
 module.exports = { requestMetadata, recordAccountEvent };
