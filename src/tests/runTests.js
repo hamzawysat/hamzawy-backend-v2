@@ -13,7 +13,7 @@ const path = require('node:path');
 const request = require('supertest');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const errorHandler = require('../middleware/error');
-const { canAccessAdmin, isRootAdmin, defaultAdminPermissions } = require('../middleware/auth');
+const { canAccessAdmin, isRootAdmin, defaultAdminPermissions, ADMIN_PERMISSION_KEYS } = require('../middleware/auth');
 
 async function run() {
   let mongo;
