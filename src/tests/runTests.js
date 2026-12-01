@@ -825,6 +825,21 @@ async function run() {
       assert.equal(canAccessAdmin({ ...identityReader, adminPermissions: { __customOverrides: true, fannis: { read: false, write: false } } }, { path: '/admin/507f1f77bcf86cd799439011/identity/front', method: 'GET' }), false);
     });
 
+    await test('client and technician browser dashboard headers match the native blue visual system', async () => {
+      const clientCss = fs.readFileSync(path.join(__dirname, '../../frontend/css/client-layout.css'), 'utf8');
+      const fanniCss = fs.readFileSync(path.join(__dirname, '../../frontend/css/fanni-layout.css'), 'utf8');
+      const clientHtml = fs.readFileSync(path.join(__dirname, '../../frontend/client.html'), 'utf8');
+      const fanniHtml = fs.readFileSync(path.join(__dirname, '../../frontend/fanni.html'), 'utf8');
+      for (const css of [clientCss, fanniCss]) {
+        assert.match(css, /width:42px!important;height:42px!important;flex:0 0 42px!important;/);
+        assert.match(css, /font-size:18px!important;line-height:1\.2!important;/);
+        assert.match(css, /background:linear-gradient\(145deg,#2946C7,#07136E\)!important;/);
+        assert.match(css, /-webkit-text-fill-color:#FFFFFF!important;/);
+      }
+      assert.match(clientHtml, /client-layout\.css\?v=20261201-dashboard-parity3/);
+      assert.match(fanniHtml, /fanni-layout\.css\?v=20261201-dashboard-parity3/);
+    });
+
     await test('browser push assets are wired without removing Expo notifications', async () => {
       const webPush = fs.readFileSync(path.join(__dirname, '../utils/webPush.js'), 'utf8');
       const route = fs.readFileSync(path.join(__dirname, '../routes/notifications.js'), 'utf8');
