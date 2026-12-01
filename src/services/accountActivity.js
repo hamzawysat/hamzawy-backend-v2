@@ -6,7 +6,7 @@ function requestMetadata(req) {
   const sourceHeader = String(req.headers['x-satview-client'] || '').trim().toLowerCase();
   const deviceId = String(req.headers['x-device-id'] || '').trim().slice(0, 160);
   const userAgent = String(req.headers['user-agent'] || '');
-  const legacyNativeRequest = !req.headers.origin && /okhttp|react.?native/i.test(userAgent);
+  const legacyNativeRequest = !req.headers.origin && /okhttp|react.?native|expo/i.test(userAgent);
   const source = sourceHeader === 'app' || legacyNativeRequest ? 'app' : 'browser';
   const deviceIdHash = deviceId ? crypto.createHash('sha256').update(deviceId).digest('hex') : '';
   const clean = (value, max) => String(value || '').replace(/[\r\n\0]/g, '').trim().slice(0, max);
