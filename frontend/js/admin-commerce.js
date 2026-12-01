@@ -10,11 +10,12 @@ function openUnifiedSubscriptionForm({title,fields,submitLabel='حفظ البي�
    if(f.type==='checkboxes'){const chosen=Array.isArray(v)?v:[];return '<fieldset class="rounded-xl border border-slate-200 p-3"><legend class="px-1 text-xs font-bold">'+escHtml(f.label)+'</legend><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+f.options.map(o=>{const value=typeof o==='string'?o:o.value,text=typeof o==='string'?o:o.label;return '<label class="flex items-center gap-2 rounded-lg bg-slate-50 p-2 text-xs"><input type="checkbox" name="'+commerceEscAttr(f.name)+'" value="'+commerceEscAttr(value)+'" '+(chosen.includes(value)?'checked':'')+' class="h-4 w-4 accent-blue-600"><span>'+escHtml(text)+'</span></label>';}).join('')+'</div></fieldset>';}
    if(f.type==='select')return '<div>'+label+'<select name="'+commerceEscAttr(f.name)+'" '+(f.required?'required':'')+' class="form-input w-full">'+f.options.map(o=>{const value=typeof o==='string'?o:o.value,text=typeof o==='string'?o:o.label;return '<option value="'+commerceEscAttr(value)+'" '+(String(v)===String(value)?'selected':'')+'>'+escHtml(text)+'</option>';}).join('')+'</select></div>';
    if(f.type==='checkbox')return '<label class="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-xs font-bold"><input type="checkbox" name="'+commerceEscAttr(f.name)+'" '+(v?'checked':'')+' class="h-4 w-4 accent-blue-600">'+escHtml(f.label)+'</label>';
+   if(f.type==='customer')return '<div class="sm:col-span-2 relative"><label class="mb-1 block text-xs font-bold text-slate-700">'+escHtml(f.label)+'</label><input type="search" data-customer-search autocomplete="off" maxlength="60" placeholder="اكتب اسم العميل أو أول 3–4 أرقام من هاتفه" value="'+commerceEscAttr(f.displayValue||'')+'" class="form-input w-full"><input type="hidden" name="'+commerceEscAttr(f.name)+'" data-customer-value value="'+commerceEscAttr(v)+'"><div data-customer-results class="mt-2 max-h-48 overflow-y-auto space-y-1"></div><p data-customer-selected class="mt-1 text-[11px] font-bold text-blue-700">'+(v?'العميل المحدد: '+commerceEscAttr(f.displayValue||v):'')+'</p></div>';
    const type=f.type==='number'?'number':f.type==='url'?'text':f.type==='datetime-local'?'datetime-local':f.type==='date'?'date':'text';return '<div>'+label+'<input name="'+commerceEscAttr(f.name)+'" type="'+type+'" value="'+commerceEscAttr(v)+'" '+(f.required?'required':'')+' '+(f.min!==undefined?'min="'+f.min+'"':'')+' '+(f.max!==undefined?'max="'+f.max+'"':'')+' '+(f.step!==undefined?'step="'+f.step+'"':'')+' class="form-input w-full"></div>';
   }).join('');
   overlay.innerHTML='<section role="dialog" aria-modal="true" class="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl" dir="rtl"><div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex items-center justify-between border-b bg-white p-4"><h3 class="text-base font-black">'+escHtml(title)+'</h3><button type="button" data-cancel class="rounded-lg px-3 py-1 text-lg">×</button></div><form class="space-y-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">'+html+'</div><div class="flex gap-2 border-t pt-3"><button type="button" data-cancel class="flex-1 rounded-xl border p-2.5 text-sm font-bold">إلغاء</button><button type="submit" class="flex-1 rounded-xl bg-slate-900 p-2.5 text-sm font-bold text-white">'+escHtml(submitLabel)+'</button></div></form></section>';
   const close=v=>{overlay.remove();resolve(v);};overlay.addEventListener('click',e=>{if(e.target===overlay)close(null);});overlay.querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click',()=>close(null)));
-  overlay.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget,out={};fields.forEach(f=>{if(f.type==='checkboxes')out[f.name]=Array.from(form.querySelectorAll('input[name="'+f.name+'"]:checked')).map(x=>x.value);else if(f.type==='checkbox')out[f.name]=Boolean(form.elements[f.name]?.checked);else if(f.type==='number')out[f.name]=Number(form.elements[f.name]?.value);else out[f.name]=String(form.elements[f.name]?.value??'').trim();});close(out);});
+  const form=overlay.querySelector('form');form.querySelectorAll('[data-customer-search]').forEach(input=>input.addEventListener('input',()=>searchUnifiedSubscriptionCustomers(input)));form.addEventListener('submit',e=>{e.preventDefault();const out={};fields.forEach(f=>{if(f.type==='customer')out[f.name]=String(form.querySelector('[data-customer-value]')?.value||'').trim();else if(f.type==='checkboxes')out[f.name]=Array.from(form.querySelectorAll('input[name="'+f.name+'"]:checked')).map(x=>x.value);else if(f.type==='checkbox')out[f.name]=Boolean(form.elements[f.name]?.checked);else if(f.type==='number')out[f.name]=Number(form.elements[f.name]?.value);else out[f.name]=String(form.elements[f.name]?.value??'').trim();});if(fields.some(f=>f.type==='customer'&&f.required&&!out[f.name])){showToast('اختار العميل من نتائج البحث أولًا','error');return;}close(out);});
   document.body.appendChild(overlay);overlay.querySelector('input,select')?.focus();
  });
 }
@@ -120,10 +121,32 @@ async function editUnifiedSubscriptionPlan(id){
  try{await tryApi(['/api/subscriptions/admin/plans/'+encodeURIComponent(id)],{method:'PATCH',body:JSON.stringify(v)});showToast('تم تحديث الخطة','success');await loadClientSubscriptions();}
  catch(e){showToast(e.message||'تعذر تعديل الخطة','error');}
 }
+let unifiedSubscriptionCustomerSearchSequence=0;
+async function searchUnifiedSubscriptionCustomers(input){
+ const query=String(input?.value||'').trim();
+ const form=input?.closest('form');const results=form?.querySelector('[data-customer-results]');const value=form?.querySelector('[data-customer-value]');const selected=form?.querySelector('[data-customer-selected]');
+ const sequence=++unifiedSubscriptionCustomerSearchSequence;
+ if(value)value.value='';if(selected)selected.textContent='';if(!results)return;
+ if(query.length<1){results.innerHTML='';return;}
+ results.innerHTML='<p class="rounded-lg bg-slate-50 p-2 text-[10px] text-slate-500">جاري البحث عن العملاء...</p>';
+ try{
+  const data=await tryApi(['/api/admin/notifications/recipients?role=client&q='+encodeURIComponent(query)],{method:'GET'});
+  if(sequence!==unifiedSubscriptionCustomerSearchSequence||!input.isConnected)return;
+  const items=extractList(data,['recipients']);
+  results.innerHTML=items.length?items.map(item=>'<button type="button" data-customer-phone="'+commerceEscAttr(item.phone)+'" data-customer-name="'+commerceEscAttr(item.name||'بدون اسم')+'" class="block w-full rounded-lg border border-slate-200 bg-white p-2 text-right text-xs hover:bg-blue-50"><b>'+commerceEscAttr(item.name||'بدون اسم')+'</b><small class="mt-1 block text-slate-500">'+commerceEscAttr(item.phone)+'</small></button>').join(''):'<p class="rounded-lg bg-slate-50 p-2 text-[10px] text-slate-500">لا يوجد عميل مطابق. جرّب الاسم أو رقم الهاتف.</p>';
+  results.querySelectorAll('[data-customer-phone]').forEach(button=>button.addEventListener('click',()=>{
+   if(value)value.value=button.dataset.customerPhone||'';
+   input.value=(button.dataset.customerName||'')+' — '+(button.dataset.customerPhone||'');
+   if(selected)selected.textContent='العميل المحدد: '+input.value;
+   results.innerHTML='';
+  }));
+ }catch(error){if(sequence===unifiedSubscriptionCustomerSearchSequence)results.innerHTML='<p class="rounded-lg bg-red-50 p-2 text-[10px] text-red-600">'+commerceEscAttr(error.message||'تعذر البحث عن العملاء')+'</p>';}
+}
+
 async function createUnifiedSubscription(clientPhone=''){
  const plans=(state.unifiedSubscriptionPlans||[]).filter(p=>p.active!==false);if(!plans.length)return showToast('لا توجد خطط مفعلة. أنشئ خطة أو فعّل خطة موجودة أولًا.','error');
  const v=await openUnifiedSubscriptionForm({title:'إضافة اشتراك لعميل',submitLabel:'إنشاء وتفعيل الاشتراك',fields:[
-  {name:'clientPhone',label:'رقم هاتف العميل المسجل',type:'text',value:clientPhone,required:true},
+  {name:'clientPhone',label:'ابحث عن العميل بالاسم أو بداية رقم الهاتف',type:'customer',value:'',displayValue:'',required:true},
   {name:'planId',label:'الخطة',type:'select',required:true,options:plans.map(p=>({value:String(p._id),label:unifiedTypeLabel(p.type)+' — '+p.name+' · '+Number(p.price||0).toLocaleString('ar-EG')+' جنيه'}))},
   {name:'address',label:'عنوان العميل',type:'text'},
   {name:'dishSize',label:'مقاس الطبق',type:'select',options:['','60 سم','70 سم','80 سم','90 سم','100 سم','120 سم']},
