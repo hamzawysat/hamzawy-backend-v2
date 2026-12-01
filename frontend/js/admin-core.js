@@ -31,6 +31,12 @@ function getWhatsAppNumber(value){
   if(!/^[1-9][0-9]{9,14}$/.test(digits))return '';
   return digits;
 }
+function renderPhoneCallLink(phone){
+  const number=getWhatsAppNumber(phone);
+  if(!number)return escHtml(String(phone||''));
+  const label=escHtml(String(phone||''));
+  return '<a href="tel:+'+number+'" dir="ltr" aria-label="اتصال هاتفي بـ '+label+'" title="اتصال هاتفي" class="inline-flex items-center gap-1 text-sm text-slate-700 font-bold no-underline hover:text-blue-700">📞 '+label+'</a>';
+}
 function renderWhatsAppButton(phone){
   const number=getWhatsAppNumber(phone);
   if(!number)return '';
