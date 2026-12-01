@@ -29,6 +29,7 @@ async function openClientProfile(clientId) {
     const data = await tryApi(['/api/admin/clients/' + encodeURIComponent(clientId) + '/profile'], { method: 'GET' });
     if (!modal.isConnected) return;
     const c = data.client || {};
+    const activitySummary = await tryApi(['/api/admin/account-activity/summary'], { method: 'GET' }).catch(() => ({}));
     const unifiedResult = await tryApi(['/api/subscriptions/admin/list?q=' + encodeURIComponent(c.phone || '')], { method: 'GET' });
     const unifiedRows = Array.isArray(unifiedResult.subscriptions) ? unifiedResult.subscriptions : [];
     data.subscriptions = unifiedRows.filter(item => String(item.clientPhone || '') === String(c.phone || ''));
@@ -46,6 +47,11 @@ async function openClientProfile(clientId) {
     const audits = entries(data.auditLogs, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + clientProfileValue(x.action) + '</strong><p>' + clientProfileValue(x.details) + '</p><p class="text-slate-500">' + clientProfileValue(x.adminName) + ' • ' + clientProfileDate(x.createdAt) + '</p></article>', 'لا توجد سجلات تدقيق');
     const activity = c.accountActivity || {};
     const deviceRows = entries(c.devices, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + clientProfileValue(x.source === 'app' ? 'تطبيق SATVIEW' : 'متصفح') + ' • ' + clientProfileValue(x.platform || '—') + '</strong><p>نسخة التطبيق: ' + clientProfileValue(x.appVersion || '—') + ' • Build: ' + clientProfileValue(x.appBuild || '—') + '</p><p class="text-slate-500">أول ظهور: ' + clientProfileDate(x.firstSeenAt) + ' • آخر نشاط: ' + clientProfileDate(x.lastSeenAt) + '</p><p class="text-slate-500">آخر دخول: ' + clientProfileDate(x.lastLoginAt) + ' • آخر خروج: ' + clientProfileDate(x.lastLogoutAt) + '</p></article>', 'لا توجد أجهزة مسجلة حتى الآن');
+    const summarySection = section('إحصائيات استخدام التطبيق والحسابات',
+      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">' +
+      [['إجمالي الحسابات',activitySummary.totals?.accounts],['مسجلين من التطبيق',activitySummary.registrationSources?.app],['مسجلين من المتصفح',activitySummary.registrationSources?.browser],['نشطون آخر 30 يومًا',activitySummary.activeLast30Days?.total]].map(([k,v]) => '<div class="rounded-lg bg-slate-50 p-2"><strong class="block text-lg">' + Number(v || 0) + '</strong><span class="text-[10px] text-slate-500">' + k + '</span></div>').join('') +
+      '</div><p class="text-xs font-bold mt-2">توزيع نسخ التطبيق</p>' +
+      entries(activitySummary.appVersions, x => '<p class="text-xs">' + clientProfileValue(x.version) + ' • ' + clientProfileValue(x.count) + ' حساب</p>', 'لا توجد بيانات إصدارات بعد'));
     const activitySection = section('مصدر التسجيل والأجهزة ونشاط الحساب',
       row('مصدر التسجيل',clientProfileValue(activity.registrationSource === 'app' ? 'تطبيق SATVIEW' : activity.registrationSource === 'browser' ? 'المتصفح' : 'غير معروف'))+
       row('تاريخ التسجيل',clientProfileDate(activity.registeredAt || c.createdAt))+
@@ -96,6 +102,7 @@ async function openClientProfile(clientId) {
         ${section('طلبات المتجر',storeOrders)}
         ${section('الشكاوى',complaints)}
         ${section('الدعم',support)}
+        ${summarySection}
         ${activitySection}
         ${section('سجل التدقيق',audits)}
       </div>`;
