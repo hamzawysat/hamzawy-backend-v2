@@ -11,13 +11,15 @@ function createAdminClientProfilesRouter({
   router.get('/account-activity/summary', auth('admin'), async (req, res, next) => {
     try {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      const [clientTotal, fanniTotal, clientApp, clientBrowser, fanniApp, fanniBrowser, activeClients, activeFannis, clientVersions, fanniVersions] = await Promise.all([
+      const [clientTotal, fanniTotal, clientApp, clientBrowser, fanniApp, fanniBrowser, clientUnknown, fanniUnknown, activeClients, activeFannis, clientVersions, fanniVersions] = await Promise.all([
         Client.countDocuments({ archivedAt: null }),
         Fanni.countDocuments({ role: 'fanni', archivedAt: null }),
         Client.countDocuments({ archivedAt: null, 'accountActivity.registrationSource': 'app' }),
         Client.countDocuments({ archivedAt: null, 'accountActivity.registrationSource': 'browser' }),
         Fanni.countDocuments({ role: 'fanni', archivedAt: null, 'accountActivity.registrationSource': 'app' }),
         Fanni.countDocuments({ role: 'fanni', archivedAt: null, 'accountActivity.registrationSource': 'browser' }),
+        Client.countDocuments({ archivedAt: null, $or: [{ 'accountActivity.registrationSource': 'unknown' }, { 'accountActivity.registrationSource': { $exists: false } }] }),
+        Fanni.countDocuments({ role: 'fanni', archivedAt: null, $or: [{ 'accountActivity.registrationSource': 'unknown' }, { 'accountActivity.registrationSource': { $exists: false } }] }),
         Client.countDocuments({ archivedAt: null, 'accountActivity.lastActivityAt': { $gte: since } }),
         Fanni.countDocuments({ role: 'fanni', archivedAt: null, 'accountActivity.lastActivityAt': { $gte: since } }),
         Client.aggregate([{ $match: { archivedAt: null, 'accountActivity.registrationSource': 'app' } }, { $group: { _id: '$accountActivity.lastAppVersion', count: { $sum: 1 } } }, { $sort: { count: -1 } }]),
@@ -30,7 +32,7 @@ function createAdminClientProfilesRouter({
       }
       return res.set('Cache-Control', 'no-store').json({
         totals: { clients: clientTotal, technicians: fanniTotal, accounts: clientTotal + fanniTotal },
-        registrationSources: { app: clientApp + fanniApp, browser: clientBrowser + fanniBrowser, clients: { app: clientApp, browser: clientBrowser }, technicians: { app: fanniApp, browser: fanniBrowser } },
+        registrationSources: { app: clientApp + fanniApp, browser: clientBrowser + fanniBrowser, unknown: clientUnknown + fanniUnknown, clients: { app: clientApp, browser: clientBrowser, unknown: clientUnknown }, technicians: { app: fanniApp, browser: fanniBrowser, unknown: fanniUnknown } },
         activeLast30Days: { clients: activeClients, technicians: activeFannis, total: activeClients + activeFannis },
         appVersions: [...versions.entries()].map(([version, count]) => ({ version, count })).sort((a, b) => b.count - a.count)
       });
