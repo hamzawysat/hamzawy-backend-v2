@@ -75,7 +75,11 @@ async function run() {
         assert.ok(core.includes("'" + key + "'"), key + ' must be mapped in the admin UI');
         assert.ok(people.includes("'" + key + "'"), key + ' must be selectable in the admin permissions panel');
       }
-      assert.match(core, /function permissionKeyForTab[\\s\\S]*?tab==='pageVisits'\\)return 'pageVisits'/);
+      assert.ok(core.includes("if(tab==='pageVisits')return 'pageVisits'"), 'page visit tab must use its dedicated permission key');
+      const seniorDefaults = defaultAdminPermissions('مشرف أول');
+      for (const key of ['archive','clientWallet','fanniCardLedger','subscriptions']) assert.equal(seniorDefaults[key].write, true, key + ' must preserve senior-manager write access');
+      assert.equal(seniorDefaults.storeOrders.read, true);
+      assert.equal(seniorDefaults.storeOrders.write, false, 'store orders must not gain write access beyond the existing store role default');
     });
 
     mongo = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
