@@ -28,6 +28,16 @@ async function openFanniUnifiedProfile(id) {
     const topups = list(data.topups, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + val(x.amount) + ' ج • ' + val(x.status) + '</strong><p>' + val(x.method) + ' • ' + val(x.senderNumber) + '</p><p class="text-slate-500">' + date(x.createdAt) + '</p></article>', 'لا توجد طلبات شحن');
     const decisions = list(data.decisions, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + val(x.action) + '</strong><p>' + val(x.reason) + '</p><p class="text-slate-500">' + val(x.by) + ' • ' + date(x.date) + '</p></article>', 'لا يوجد سجل قرارات');
     const audits = list(data.auditLogs, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + val(x.action) + '</strong><p>' + val(x.details) + '</p><p class="text-slate-500">' + val(x.adminName) + ' • ' + date(x.createdAt) + '</p></article>', 'لا يوجد سجل تدقيق');
+    const activity = f.accountActivity || {};
+    const deviceRows = list(f.devices, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + val(x.source === 'app' ? 'تطبيق SATVIEW' : 'متصفح') + ' • ' + val(x.platform || '—') + '</strong><p>نسخة التطبيق: ' + val(x.appVersion || '—') + ' • Build: ' + val(x.appBuild || '—') + '</p><p class="text-slate-500">أول ظهور: ' + date(x.firstSeenAt) + ' • آخر نشاط: ' + date(x.lastSeenAt) + '</p><p class="text-slate-500">آخر دخول: ' + date(x.lastLoginAt) + ' • آخر خروج: ' + date(x.lastLogoutAt) + '</p></article>', 'لا توجد أجهزة مسجلة حتى الآن');
+    const activitySection = section('مصدر التسجيل والأجهزة ونشاط الحساب',
+      '<p class="text-xs">مصدر التسجيل: <strong>' + val(activity.registrationSource === 'app' ? 'تطبيق SATVIEW' : activity.registrationSource === 'browser' ? 'المتصفح' : 'غير معروف') + '</strong></p>' +
+      '<p class="text-xs">تاريخ التسجيل: ' + date(activity.registeredAt || f.createdAt) + '</p>' +
+      '<p class="text-xs">آخر مصدر استخدام: ' + val(activity.lastSource === 'app' ? 'التطبيق' : activity.lastSource === 'browser' ? 'المتصفح' : '—') + '</p>' +
+      '<p class="text-xs">آخر نسخة تطبيق: ' + val(activity.lastAppVersion) + ' • النظام: ' + val(activity.lastPlatform) + '</p>' +
+      '<p class="text-xs">آخر تسجيل دخول: ' + date(activity.lastLoginAt) + ' • آخر تسجيل خروج: ' + date(activity.lastLogoutAt) + '</p>' +
+      '<p class="text-xs">آخر نشاط مسجل: ' + date(activity.lastActivityAt) + '</p><div class="border-t pt-2 space-y-2">' + deviceRows + '</div>');
+
     const image = (key, title) => f.identityImages?.[key] ? '<div><p class="text-xs font-bold mb-1">' + title + '</p><div id="fanni-profile-image-' + key + '" class="w-full min-h-24 rounded-xl border bg-slate-50 flex items-center justify-center text-xs text-slate-400">تحميل الصورة...</div></div>' : '<div class="text-xs text-slate-400">' + title + ': غير متاحة</div>';
     const fanniId = escHtml(String(f._id || id));
     modal.querySelector('.premium-panel').innerHTML = `
@@ -63,6 +73,7 @@ async function openFanniUnifiedProfile(id) {
         ${section('طلبات الشحن',topups)}
         ${section('سجل قرارات الإدارة',decisions)}
         ${section('سجل البطاقة والربط',list(data.cardLedger?.linkedTechnicians, x => '<p class="text-xs">'+val(x.name)+' • '+val(x.phone)+' • '+date(x.linkedAt)+'</p>', 'لا توجد روابط إضافية')+'<div class="border-t pt-2"><p class="text-xs font-black">محاولات التكرار</p>'+list(data.cardLedger?.duplicateAttempts, x => '<article class="rounded-lg bg-amber-50 p-2 text-xs"><strong>'+val(x.applicantName)+' • '+val(x.applicantPhone)+'</strong><p>'+val(x.status)+' • '+date(x.createdAt)+'</p><p>'+val(x.reviewedBy)+' • '+val(x.reviewNote)+'</p></article>', 'لا توجد محاولات تكرار')+'</div><p class="text-xs text-slate-500">آخر مراجعة: '+date(data.cardLedger?.lastReviewedAt)+' • '+val(data.cardLedger?.lastReviewedBy)+'</p><p class="text-xs">'+val(data.cardLedger?.lastReviewNote)+'</p>')}
+        ${activitySection}
         ${section('سجل التدقيق',audits)}
       </div>`;
     modal.querySelector('[data-close]').addEventListener('click', close);
