@@ -41,6 +41,43 @@ async function run() {
   }
 
   try {
+    await test('admin granular permissions expose archive, client wallet, store orders, page visits and technician card ledger', async () => {
+      const expected = ['archive','clientWallet','storeOrders','pageVisits','fanniCardLedger'];
+      for (const key of expected) assert.ok(ADMIN_PERMISSION_KEYS.includes(key), key + ' must be part of the backend permission registry');
+      const user = {
+        role: 'fanni', adminRole: 'مشرف', phone: '01099990000',
+        adminPermissions: { __customOverrides: true,
+          archive: { read: true, write: true },
+          clientWallet: { read: true, write: true },
+          storeOrders: { read: true, write: true },
+          pageVisits: { read: true, write: true },
+          fanniCardLedger: { read: true, write: true }
+        }
+      };
+      const routes = [
+        ['/clients/archive','archive'],
+        ['/client-wallet/accounts','clientWallet'],
+        ['/store/orders','storeOrders'],
+        ['/page-visits','pageVisits'],
+        ['/fanni-card-ledger','fanniCardLedger']
+      ];
+      for (const [path, key] of routes) {
+        assert.equal(canAccessAdmin(user, { method: 'GET', path }), true, key + ' read permission must authorize its endpoint');
+      }
+      assert.equal(canAccessAdmin(user, { method: 'POST', path: '/client-wallet/topup-requests/123/approve' }), true,
+        'client wallet execution permission must authorize customer wallet approvals');
+      const denied = { ...user, adminPermissions: { __customOverrides: true } };
+      assert.equal(canAccessAdmin(denied, { method: 'GET', path: '/page-visits' }), false,
+        'ungranted page visits access must remain denied');
+      const core = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-core.js'), 'utf8');
+      const people = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-people.js'), 'utf8');
+      for (const key of expected) {
+        assert.match(core, new RegExp("['\\\\"]" + key + "['\\\\"]"));
+        assert.match(people, new RegExp("['\\\\"]" + key + "['\\\\"]"));
+      }
+      assert.match(core, /function permissionKeyForTab[\\s\\S]*?tab==='pageVisits'\\)return 'pageVisits'/);
+    });
+
     mongo = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
     process.env.MONGO_URI = mongo.getUri('sonaa_test');
     app = require('../server');
