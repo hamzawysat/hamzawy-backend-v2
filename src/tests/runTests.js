@@ -825,6 +825,25 @@ async function run() {
       assert.equal(canAccessAdmin({ ...identityReader, adminPermissions: { __customOverrides: true, fannis: { read: false, write: false } } }, { path: '/admin/507f1f77bcf86cd799439011/identity/front', method: 'GET' }), false);
     });
 
+    await test('admin permission editor saves every current section and phone numbers are tappable', async () => {
+      const adminUsers = fs.readFileSync(path.join(__dirname, '../routes/admin/users.js'), 'utf8');
+      const adminPeople = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-people.js'), 'utf8');
+      const adminCore = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-core.js'), 'utf8');
+      const clientsRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin/clients-render.js'), 'utf8');
+      const techniciansRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin/technicians-render.js'), 'utf8');
+      assert.match(adminUsers, /const allowedSections = ADMIN_PERMISSION_KEYS;/);
+      for (const key of ['commerce', 'store', 'referrals', 'subscriptions']) {
+        assert.ok(ADMIN_PERMISSION_KEYS.includes(key), 'backend permission key missing: ' + key);
+        assert.ok(defaultAdminPermissions('مدير')[key]?.read && defaultAdminPermissions('مدير')[key]?.write, 'manager defaults missing: ' + key);
+        assert.ok(adminPeople.includes("['" + key + "'"), 'permission editor does not expose: ' + key);
+      }
+      assert.match(adminCore, /function renderPhoneCallLink\(phone\)/);
+      assert.match(adminCore, /href="tel:\+'/);
+      assert.match(adminPeople, /renderPhoneCallLink\(f\.phone\)/);
+      assert.match(clientsRender, /renderPhoneCallLink\(c\.phone\)/);
+      assert.match(techniciansRender, /renderPhoneCallLink\(f\.phone\)/);
+    });
+
     await test('browser push assets are wired without removing Expo notifications', async () => {
       const webPush = fs.readFileSync(path.join(__dirname, '../utils/webPush.js'), 'utf8');
       const route = fs.readFileSync(path.join(__dirname, '../routes/notifications.js'), 'utf8');
