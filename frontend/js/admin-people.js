@@ -50,7 +50,7 @@ function renderFannis(){
               <div class="min-w-0 flex-1">
                 <p class="font-black text-[13.5px] truncate">${escHtml(f.name||'بدون اسم')} ${badge?`<span class="text-[9px] bg-blue-600 text-white px-2 py-0.5 rounded-full mr-1">✓ ${badge}</span>`:''}</p>
                 <div class="flex items-center gap-2 mt-1 flex-wrap">
-                  <div class="flex items-center gap-2 flex-wrap"><span dir="ltr" class="text-[11px] bg-slate-900 text-white px-2.5 py-1 rounded-full font-bold">📞 ${escHtml(f.phone||'')}</span>${renderWhatsAppButton(f.phone)}</div>
+                  <div class="flex items-center gap-2 flex-wrap"><span class="text-[11px]">${renderPhoneCallLink(f.phone)}</span>${renderWhatsAppButton(f.phone)}</div>
                   <span class="text-[10px] px-2.5 py-1 rounded-full border font-black ${statusClass(f.isDisabled?'disabled':f.isApproved?'approved':f.status||'pending')}">${f.isDisabled?'معطل':f.isApproved?'معتمد':statusLabel(f.status)}</span>
                   <span class="text-[10px] bg-amber-50 border border-amber-200 text-amber-800 px-2 py-1 rounded-full font-black">${escHtml(level)}</span>
                   ${orderAvailabilityBadge}
@@ -198,21 +198,34 @@ const ADMIN_PERMISSION_SECTIONS=[
   ['notifications','الإشعارات'],
   ['clientsData','بيانات حسابات العملاء'],
   ['commerce','الاشتراكات والباقات'],
-  ['store','المتجر والطلبات']
+  ['store','المتجر والطلبات'],
+  ['referrals','الإحالات والمكافآت'],
+  ['subscriptions','اشتراكات العملاء والزيارات'],
+  ['archive','الأرشيف المركزي'],
+  ['clientWallet','محافظ العملاء'],
+  ['storeOrders','طلبات ومبيعات المتجر'],
+  ['pageVisits','سجل زيارات الموقع'],
+  ['fanniCardLedger','سجل البطاقات الفنية']
 ];
 function getDefaultAdminPermissions(role){
   const keys=ADMIN_PERMISSION_SECTIONS.map(([key])=>key);
   const writes={
     'قراءة فقط':[],
     'مشرف':['orders','complaints','support','offers'],
-    'مشرف أول':['fannis','orders','complaints','services','clients','topups','wallet','support','regions','offers','notifications','clientsData','commerce'],
+    'مشرف أول':['fannis','orders','complaints','services','clients','topups','wallet','support','regions','offers','notifications','clientsData','commerce','subscriptions','archive','clientWallet','fanniCardLedger'],
     'مدير':keys
   };
   const readOnly=role==='قراءة فقط';
   const readAll=role==='مدير'||role==='مشرف أول'||readOnly;
   const writeSet=new Set(writes[role]||[]);
   const readSet=new Set(readAll?keys:['dashboard','fannis','orders','voiceReview','passwordRecovery','complaints','services','clients','topups','wallet','pricing','content','support','regions','offers','notifications','clientsData','store']);
-  return Object.fromEntries(keys.map(key=>[key,{read:readSet.has(key)||writeSet.has(key),write:writeSet.has(key)}]));
+  const permissions=Object.fromEntries(keys.map(key=>[key,{read:readSet.has(key)||writeSet.has(key),write:writeSet.has(key)}]));
+  permissions.archive={read:permissions.clients.read||permissions.fannis.read,write:permissions.clients.write||permissions.fannis.write};
+  permissions.clientWallet={...permissions.wallet};
+  permissions.storeOrders={...permissions.store};
+  permissions.pageVisits={...permissions.dashboard};
+  permissions.fanniCardLedger={...permissions.fannis};
+  return permissions;
 }
 function getEffectiveAdminPermissions(user){
   const result=getDefaultAdminPermissions(user.adminRole|| (user.role==='admin'?'مشرف':''));

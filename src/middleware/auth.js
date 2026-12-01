@@ -6,11 +6,11 @@ const { normalizePhone } = require('../utils/phone');
 
 const ADMIN_ROLES = ['مشرف', 'مشرف أول', 'مدير', 'قراءة فقط'];
 
-const ADMIN_PERMISSION_KEYS = ['dashboard','fannis','orders','publishOrders','voiceReview','passwordRecovery','complaints','services','clients','topups','wallet','pricing','settings','content','support','regions','offers','notifications','clientsData','commerce','store','referrals','subscriptions'];
+const ADMIN_PERMISSION_KEYS = ['dashboard','fannis','orders','publishOrders','voiceReview','passwordRecovery','complaints','services','clients','topups','wallet','pricing','settings','content','support','regions','offers','notifications','clientsData','commerce','store','referrals','subscriptions','archive','clientWallet','storeOrders','pageVisits','fanniCardLedger'];
 const ROLE_WRITE_SECTIONS = {
   'قراءة فقط': [],
   'مشرف': ['orders','complaints','support','offers'],
-  'مشرف أول': ['fannis','orders','complaints','services','clients','topups','wallet','support','regions','offers','notifications','clientsData','commerce','subscriptions'],
+  'مشرف أول': ['fannis','orders','complaints','services','clients','topups','wallet','support','regions','offers','notifications','clientsData','commerce','subscriptions','archive','clientWallet','fanniCardLedger'],
   'مدير': ADMIN_PERMISSION_KEYS
 };
 function defaultAdminPermissions(role) {
@@ -20,16 +20,27 @@ function defaultAdminPermissions(role) {
     : new Set(role === 'مدير' || role === 'مشرف أول'
       ? ADMIN_PERMISSION_KEYS
       : ['dashboard','fannis','orders','voiceReview','passwordRecovery','complaints','services','clients','topups','wallet','pricing','content','support','regions','offers','notifications','clientsData','store','subscriptions']);
-  return Object.fromEntries(ADMIN_PERMISSION_KEYS.map(key => [key, {
+  const permissions = Object.fromEntries(ADMIN_PERMISSION_KEYS.map(key => [key, {
     read: reads.has(key) || writes.has(key),
     write: writes.has(key)
   }]));
+  permissions.archive = { read: permissions.clients.read || permissions.fannis.read, write: permissions.clients.write || permissions.fannis.write };
+  permissions.clientWallet = { ...permissions.wallet };
+  permissions.storeOrders = { ...permissions.store };
+  permissions.pageVisits = { ...permissions.dashboard };
+  permissions.fanniCardLedger = { ...permissions.fannis };
+  return permissions;
 }
 
 const PERMISSION_SECTIONS = {
   dashboard: [/^\/me$/, /^\/counts$/, /^\/mobile-panel$/, /^\/reports?(\/|$)/, /^\/stats?(\/|$)/],
-  wallet: [/^\/wallet(\/|$)/, /^\/client-wallet(\/|$)/, /^\/clients\/[^/]+\/wallet\/(add-balance|deduct-balance|set-balance)$/, /^\/fannis\/[^/]+\/(set-balance|add-balance|deduct-balance)$/],
-  fannis: [/^\/fannis(\/|$)/, /^\/fanni-profile-edits(\/|$)/, /^\/fanni-card-ledger(\/|$)/, /^\/admin\/[^/]+\/(?:photo|identity\/(?:front|back))$/],
+  wallet: [/^\/wallet(\/|$)/, /^\/fannis\/[^/]+\/(set-balance|add-balance|deduct-balance)$/],
+  clientWallet: [/^\/client-wallet(\/|$)/, /^\/clients\/[^/]+\/wallet\/(add-balance|deduct-balance|set-balance)$/],
+  pageVisits: [/^\/page-visits(\/|$)/],
+  storeOrders: [/^\/store\/orders(\/|$)/],
+  fanniCardLedger: [/^\/fanni-card-ledger(\/|$)/],
+  archive: [/^\/(?:clients|fannis)\/(?:archive|[^/]+\/(?:archive|restore|permanent-delete))(?:\/|$)/],
+  fannis: [/^\/fannis(\/|$)/, /^\/fanni-profile-edits(\/|$)/, /^\/admin\/[^/]+\/(?:photo|identity\/(?:front|back))$/],
   publishOrders: [/^\/admin\/[^/]+\/publish$/],
   voiceReview: [/^\/[^/]+\/voice$/, /^\/admin\/[^/]+\/voice-reviewed$/],
   passwordRecovery: [/^\/password-recovery\/admin\/requests(\/|$)/, /^\/password-recovery\/admin\/support-passwords(\/|$)/, /^\/password-recovery\/admin\/force-password-change(\/|$)/],

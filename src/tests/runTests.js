@@ -13,7 +13,7 @@ const path = require('node:path');
 const request = require('supertest');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const errorHandler = require('../middleware/error');
-const { canAccessAdmin, isRootAdmin, defaultAdminPermissions } = require('../middleware/auth');
+const { canAccessAdmin, isRootAdmin, defaultAdminPermissions, ADMIN_PERMISSION_KEYS } = require('../middleware/auth');
 
 async function run() {
   let mongo;
@@ -41,6 +41,47 @@ async function run() {
   }
 
   try {
+    await test('admin granular permissions expose archive, client wallet, store orders, page visits and technician card ledger', async () => {
+      const expected = ['archive','clientWallet','storeOrders','pageVisits','fanniCardLedger'];
+      for (const key of expected) assert.ok(ADMIN_PERMISSION_KEYS.includes(key), key + ' must be part of the backend permission registry');
+      const user = {
+        role: 'fanni', adminRole: 'مشرف', phone: '01099990000',
+        adminPermissions: { __customOverrides: true,
+          archive: { read: true, write: true },
+          clientWallet: { read: true, write: true },
+          storeOrders: { read: true, write: true },
+          pageVisits: { read: true, write: true },
+          fanniCardLedger: { read: true, write: true }
+        }
+      };
+      const routes = [
+        ['/clients/archive','archive'],
+        ['/client-wallet/accounts','clientWallet'],
+        ['/store/orders','storeOrders'],
+        ['/page-visits','pageVisits'],
+        ['/fanni-card-ledger','fanniCardLedger']
+      ];
+      for (const [path, key] of routes) {
+        assert.equal(canAccessAdmin(user, { method: 'GET', path }), true, key + ' read permission must authorize its endpoint');
+      }
+      assert.equal(canAccessAdmin(user, { method: 'POST', path: '/client-wallet/topup-requests/123/approve' }), true,
+        'client wallet execution permission must authorize customer wallet approvals');
+      const denied = { ...user, adminPermissions: { __customOverrides: true, pageVisits: { read: false, write: false } } };
+      assert.equal(canAccessAdmin(denied, { method: 'GET', path: '/page-visits' }), false,
+        'ungranted page visits access must remain denied');
+      const core = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-core.js'), 'utf8');
+      const people = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-people.js'), 'utf8');
+      for (const key of expected) {
+        assert.ok(core.includes("'" + key + "'"), key + ' must be mapped in the admin UI');
+        assert.ok(people.includes("'" + key + "'"), key + ' must be selectable in the admin permissions panel');
+      }
+      assert.ok(core.includes("if(tab==='pageVisits')return 'pageVisits'"), 'page visit tab must use its dedicated permission key');
+      const seniorDefaults = defaultAdminPermissions('مشرف أول');
+      for (const key of ['archive','clientWallet','fanniCardLedger','subscriptions']) assert.equal(seniorDefaults[key].write, true, key + ' must preserve senior-manager write access');
+      assert.equal(seniorDefaults.storeOrders.read, true);
+      assert.equal(seniorDefaults.storeOrders.write, false, 'store orders must not gain write access beyond the existing store role default');
+    });
+
     mongo = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
     process.env.MONGO_URI = mongo.getUri('sonaa_test');
     app = require('../server');
@@ -823,6 +864,25 @@ async function run() {
       const identityReader = { role: 'fanni', adminRole: 'مدير', adminPermissions: { __customOverrides: true, fannis: { read: true, write: false }, wallet: { read: false, write: false } } };
       assert.equal(canAccessAdmin(identityReader, { path: '/admin/507f1f77bcf86cd799439011/identity/front', method: 'GET' }), true, 'identity images must use fanni read permission');
       assert.equal(canAccessAdmin({ ...identityReader, adminPermissions: { __customOverrides: true, fannis: { read: false, write: false } } }, { path: '/admin/507f1f77bcf86cd799439011/identity/front', method: 'GET' }), false);
+    });
+
+    await test('admin permission editor saves every current section and phone numbers are tappable', async () => {
+      const adminUsers = fs.readFileSync(path.join(__dirname, '../routes/admin/users.js'), 'utf8');
+      const adminPeople = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-people.js'), 'utf8');
+      const adminCore = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-core.js'), 'utf8');
+      const clientsRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin/clients-render.js'), 'utf8');
+      const techniciansRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin/technicians-render.js'), 'utf8');
+      assert.match(adminUsers, /const allowedSections = ADMIN_PERMISSION_KEYS;/);
+      for (const key of ['commerce', 'store', 'referrals', 'subscriptions']) {
+        assert.ok(ADMIN_PERMISSION_KEYS.includes(key), 'backend permission key missing: ' + key);
+        assert.ok(defaultAdminPermissions('مدير')[key]?.read && defaultAdminPermissions('مدير')[key]?.write, 'manager defaults missing: ' + key);
+        assert.ok(adminPeople.includes("['" + key + "'"), 'permission editor does not expose: ' + key);
+      }
+      assert.match(adminCore, /function renderPhoneCallLink\(phone\)/);
+      assert.match(adminCore, /href="tel:\+'/);
+      assert.match(adminPeople, /renderPhoneCallLink\(f\.phone\)/);
+      assert.match(clientsRender, /renderPhoneCallLink\(c\.phone\)/);
+      assert.match(techniciansRender, /renderPhoneCallLink\(f\.phone\)/);
     });
 
     await test('browser push assets are wired without removing Expo notifications', async () => {
