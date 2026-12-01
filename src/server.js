@@ -477,6 +477,13 @@ app.use('/api', (req, res) => {
   });
 });
 
+// Keep the old customer URL working while consolidating the public URL without .html.
+// Register before express.static so the physical customers.html file cannot bypass the redirect.
+app.get('/customers.html', (req, res) => {
+  const query = req.url.slice('/customers.html'.length);
+  return res.redirect(301, '/customers' + query);
+});
+
 // All API routers and the API 404 handler are registered above.
 // Keep every static-file middleware below them so /api/* can never be
 // answered by a frontend file with the same path.
@@ -529,6 +536,7 @@ app.get('/links.html', (req, res) => res.redirect(301, '/links'));
 
 app.get('/', (req, res) => sendHtml(res, 'index.html'));
 app.get('/client', (req, res) => sendHtml(res, 'client.html'));
+app.get('/customers', (req, res) => sendHtml(res, 'customers.html'));
 app.get(['/support', '/support/'], (req, res) => sendHtml(res, 'support.html'));
 app.get('/fanni', (req, res) => sendHtml(res, 'fanni.html'));
 app.get('/technicians', (req, res) => sendHtml(res, 'technicians.html'));
