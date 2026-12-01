@@ -429,7 +429,7 @@ async function writeAdminAudit(req, action, category, target, details) {
 router.use(createAdminClientsRouter({ auth, Joi, Client, normalizePhone, adminName, writeAdminAudit }));
 router.use(createAdminClientProfilesRouter({
   auth, Client, Order, Complaint, WalletTransaction, findSubscriptions,
-  ClientTopupRequest, StoreOrder, SupportCase, AdminAuditLog, validId, sendBadId
+  ClientTopupRequest, StoreOrder, SupportCase, AdminAuditLog, Fanni, validId, sendBadId
 }));
 
 // GET /clients is provided by the platform router and lists registered Client accounts only.
