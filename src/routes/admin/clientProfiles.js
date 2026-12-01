@@ -45,7 +45,19 @@ function createAdminClientProfilesRouter({
   router.get('/clients/account-activity', auth('admin'), async (req, res, next) => {
     try {
       const q = String(req.query.q || '').trim().slice(0, 80);
-      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\  router.get('/clients/:id/profile', auth('admin'), async (req, res, next) => {');
+      const escaped = q.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
+      const filter = { archivedAt: null };
+      if (escaped) filter.$or = [{ name: { $regex: escaped, $options: 'i' } }, { phone: { $regex: escaped, $options: 'i' } }];
+      if (['app', 'browser', 'unknown'].includes(String(req.query.source || ''))) filter['accountActivity.registrationSource'] = String(req.query.source);
+      if (String(req.query.version || '').trim()) filter['accountActivity.lastAppVersion'] = String(req.query.version).trim().slice(0, 40);
+      if (req.query.activity === 'active') filter['accountActivity.lastActivityAt'] = { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) };
+      if (req.query.activity === 'inactive') filter.$or = [...(filter.$or || []), { 'accountActivity.lastActivityAt': null }, { 'accountActivity.lastActivityAt': { $lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } }];
+      const rows = await Client.find(filter).select('name phone createdAt accountActivity devices').sort({ 'accountActivity.lastActivityAt': -1, createdAt: -1 }).limit(200).lean();
+      return res.set('Cache-Control', 'no-store').json({ accounts: rows.map(item => ({ ...item, _id: String(item._id), role: 'client' })), total: rows.length });
+    } catch (error) { return next(error); }
+  });
+
+  router.get('/clients/:id/profile', auth('admin'), async (req, res, next) => {');
       const filter = { archivedAt: null };
       if (escaped) filter.$or = [{ name: { $regex: escaped, $options: 'i' } }, { phone: { $regex: escaped, $options: 'i' } }];
       if (['app', 'browser', 'unknown'].includes(String(req.query.source || ''))) filter['accountActivity.registrationSource'] = String(req.query.source);
