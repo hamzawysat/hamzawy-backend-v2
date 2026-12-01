@@ -7,14 +7,19 @@ function requestMetadata(req) {
   const deviceId = String(req.headers['x-device-id'] || '').trim().slice(0, 160);
   const userAgent = String(req.headers['user-agent'] || '');
   const legacyNativeRequest = !req.headers.origin && /okhttp|react.?native|expo/i.test(userAgent);
-  const source = sourceHeader === 'app' || legacyNativeRequest ? 'app' : 'browser';
+  const browserRequest = Boolean(req.headers.origin) || /mozilla|chrome|safari|firefox|edg|opr/i.test(userAgent);
+  const source = sourceHeader === 'app' ? 'app' : sourceHeader === 'browser' ? 'browser' : legacyNativeRequest ? 'app' : browserRequest ? 'browser' : 'unknown';
   const deviceIdHash = deviceId ? crypto.createHash('sha256').update(deviceId).digest('hex') : '';
   const clean = (value, max) => String(value || '').split(/[\r\n\0]/, 1)[0].trim().slice(0, max);
+  const cleanVersion = value => {
+    const result = clean(value, 40);
+    return ['0', 'unknown', 'null', 'undefined', 'n/a'].includes(result.toLowerCase()) ? '' : result;
+  };
   return {
     source,
-    platform: source === 'app' ? clean(req.headers['x-app-platform'] || 'android', 24) : 'browser',
-    appVersion: source === 'app' ? clean(req.headers['x-app-version'], 40) : '',
-    appBuild: source === 'app' ? clean(req.headers['x-app-build'], 40) : '',
+    platform: source === 'app' ? clean(req.headers['x-app-platform'] || 'android', 24) : source,
+    appVersion: source === 'app' ? cleanVersion(req.headers['x-app-version']) : '',
+    appBuild: source === 'app' ? cleanVersion(req.headers['x-app-build']) : '',
     deviceIdHash,
     userAgent: clean(req.headers['user-agent'], 240)
   };
@@ -32,15 +37,25 @@ async function recordAccountEvent(Model, account, req, event) {
     activity.registeredAt = account.createdAt || now;
     activity.firstSeenAt = now;
   }
-  if (event === 'login') activity.lastLoginAt = now;
-  if (event === 'logout') activity.lastLogoutAt = now;
+  if (event === 'login') {
+    activity.lastLoginAt = now;
+    activity.lastLoginSource = meta.source;
+    activity.lastLoginAppVersion = meta.appVersion;
+    activity.lastLoginAppBuild = meta.appBuild;
+    activity.lastLoginPlatform = meta.platform;
+  }
+  if (event === 'logout') {
+    activity.lastLogoutAt = now;
+    activity.lastLogoutSource = meta.source;
+    activity.lastLogoutAppVersion = meta.appVersion;
+    activity.lastLogoutAppBuild = meta.appBuild;
+    activity.lastLogoutPlatform = meta.platform;
+  }
   if (event !== 'register') activity.lastActivityAt = now;
   activity.lastSource = meta.source;
-  if (meta.source === 'app') {
-    if (meta.appVersion) activity.lastAppVersion = meta.appVersion;
-    if (meta.platform) activity.lastPlatform = meta.platform;
-    if (meta.appBuild) activity.lastAppBuild = meta.appBuild;
-  }
+  activity.lastAppVersion = meta.source === 'app' ? meta.appVersion : '';
+  activity.lastAppBuild = meta.source === 'app' ? meta.appBuild : '';
+  activity.lastPlatform = meta.platform;
   if (meta.deviceIdHash) {
     account.lastDeviceIdHash = meta.deviceIdHash;
     const devices = Array.isArray(account.devices) ? account.devices : (account.devices = []);
@@ -51,8 +66,8 @@ async function recordAccountEvent(Model, account, req, event) {
     }
     device.platform = meta.platform;
     device.source = meta.source;
-    if (meta.appVersion) device.appVersion = meta.appVersion;
-    if (meta.appBuild) device.appBuild = meta.appBuild;
+    device.appVersion = meta.source === 'app' ? meta.appVersion : '';
+    device.appBuild = meta.source === 'app' ? meta.appBuild : '';
     device.lastSeenAt = now;
     if (event === 'login') device.lastLoginAt = now;
     if (event === 'logout') device.lastLogoutAt = now;

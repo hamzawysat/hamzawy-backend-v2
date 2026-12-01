@@ -7,8 +7,8 @@ async function openFanniUnifiedProfile(id) {
   if (modal) modal.remove();
   modal = document.createElement('div');
   modal.id = 'unified-fanni-profile';
-  modal.className = 'fixed inset-0 z-[125] bg-slate-950/75 p-3 sm:p-6 overflow-y-auto';
-  modal.innerHTML = '<div class="max-w-5xl mx-auto premium-panel p-5 mt-4"><div class="flex justify-between"><strong>ملف الفني الموحد</strong><button data-close class="pill-btn soft-btn">إغلاق</button></div><p class="py-10 text-center">جاري تحميل بيانات الفني وسجلاته...</p></div>';
+  modal.className = 'fixed inset-0 z-[125] bg-slate-950/75 p-2 sm:p-6 overflow-y-auto overflow-x-hidden';
+  modal.innerHTML = '<div dir="rtl" class="w-full min-w-0 max-w-5xl mx-auto premium-panel box-border overflow-x-hidden p-3 sm:p-5 mt-2 sm:mt-4"><div class="flex justify-between"><strong>ملف الفني الموحد</strong><button data-close class="pill-btn soft-btn">إغلاق</button></div><p class="py-10 text-center">جاري تحميل بيانات الفني وسجلاته...</p></div>';
   document.body.appendChild(modal);
   const profileImageUrls = [];
   const close = () => { profileImageUrls.forEach(url => URL.revokeObjectURL(url)); modal.remove(); };
@@ -20,7 +20,9 @@ async function openFanniUnifiedProfile(id) {
     const f = data.fanni || {};
     const val = value => value === null || value === undefined || value === '' ? '—' : escHtml(typeof value === 'object' ? JSON.stringify(value) : String(value));
     const date = value => value ? escHtml(new Date(value).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })) : '—';
-    const section = (title, body) => '<section class="rounded-xl border border-slate-200 p-3 space-y-2"><h3 class="font-black text-sm">' + title + '</h3>' + body + '</section>';
+    const section = (title, body) => '<section class="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 p-3 space-y-2"><h3 class="font-black text-sm break-words">' + title + '</h3>' + body + '</section>';
+    const sourceLabel = source => source === 'app' ? 'تطبيق Android' : source === 'browser' ? 'متصفح' : source === 'unknown' ? 'غير محدد' : 'غير متاح';
+    const eventSource = (source, version, build, platform) => sourceLabel(source) + (source === 'app' ? ' • إصدار ' + val(version || 'غير متاح') + ' • Build ' + val(build || 'غير متاح') + ' • ' + val(platform || 'Android') : '');
     const list = (items, renderItem, empty) => Array.isArray(items) && items.length ? items.map(renderItem).join('') : '<p class="text-xs text-slate-400">' + empty + '</p>';
     const orders = list(data.orders, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><div class="flex justify-between gap-2"><strong>' + val(x.sn) + '</strong><strong>' + val(x.status) + '</strong></div><p>' + val(x.service) + ' • ' + val(x.area) + '</p><p class="text-slate-500">' + date(x.createdAt) + '</p></article>', 'لا توجد طلبات مرتبطة');
     const offers = list(data.offers, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + val(x.orderSn) + ' • ' + val(x.service) + '</strong><p>' + val(x.price) + ' ج • ' + val(x.message) + '</p><p class="text-slate-500">' + val(x.status) + ' • ' + date(x.date) + '</p></article>', 'لا توجد عروض');
@@ -29,14 +31,16 @@ async function openFanniUnifiedProfile(id) {
     const decisions = list(data.decisions, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + val(x.action) + '</strong><p>' + val(x.reason) + '</p><p class="text-slate-500">' + val(x.by) + ' • ' + date(x.date) + '</p></article>', 'لا يوجد سجل قرارات');
     const audits = list(data.auditLogs, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + val(x.action) + '</strong><p>' + val(x.details) + '</p><p class="text-slate-500">' + val(x.adminName) + ' • ' + date(x.createdAt) + '</p></article>', 'لا يوجد سجل تدقيق');
     const activity = f.accountActivity || {};
-    const deviceRows = list(f.devices, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + val(x.source === 'app' ? 'تطبيق SATVIEW' : 'متصفح') + ' • ' + val(x.platform || '—') + '</strong><p>نسخة التطبيق: ' + val(x.appVersion || '—') + ' • Build: ' + val(x.appBuild || '—') + '</p><p class="text-slate-500">أول ظهور: ' + date(x.firstSeenAt) + ' • آخر نشاط: ' + date(x.lastSeenAt) + ' • الحالة: ' + (x.lastSeenAt && Date.now() - new Date(x.lastSeenAt).getTime() < 10 * 60 * 1000 ? 'نشط مؤخرًا' : 'غير نشط') + '</p><p class="text-slate-500">آخر دخول: ' + date(x.lastLoginAt) + ' • آخر خروج: ' + date(x.lastLogoutAt) + '</p></article>', 'لا توجد أجهزة مسجلة حتى الآن');
+    const deviceRows = list(f.devices, x => '<article class="min-w-0 rounded-lg bg-slate-50 p-2 text-xs break-words"><strong>' + val(sourceLabel(x.source)) + ' • ' + val(x.platform || 'غير متاح') + '</strong><p>نسخة التطبيق: ' + val(x.source === 'app' ? x.appVersion || 'غير متاح' : '—') + ' • Build: ' + val(x.source === 'app' ? x.appBuild || 'غير متاح' : '—') + '</p><p class="text-slate-500">أول ظهور: ' + date(x.firstSeenAt) + ' • آخر نشاط: ' + date(x.lastSeenAt) + ' • الحالة: ' + (x.lastSeenAt && Date.now() - new Date(x.lastSeenAt).getTime() < 10 * 60 * 1000 ? 'نشط مؤخرًا' : 'غير نشط') + '</p><p class="text-slate-500">آخر دخول: ' + date(x.lastLoginAt) + ' • آخر خروج: ' + date(x.lastLogoutAt) + '</p></article>', 'لا توجد أجهزة مسجلة حتى الآن');
+    const activityRow = (label, value) => '<div class="min-w-0 flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b border-slate-100 pb-2 text-xs"><span class="shrink-0 text-slate-500">' + label + '</span><strong class="min-w-0 max-w-full text-right break-words whitespace-normal">' + value + '</strong></div>';
     const activitySection = section('مصدر التسجيل والأجهزة ونشاط الحساب',
-      '<p class="text-xs">مصدر التسجيل: <strong>' + val(activity.registrationSource === 'app' ? 'تطبيق SATVIEW' : activity.registrationSource === 'browser' ? 'المتصفح' : 'غير معروف') + '</strong></p>' +
-      '<p class="text-xs">تاريخ التسجيل: ' + date(activity.registeredAt || f.createdAt) + '</p>' +
-      '<p class="text-xs">آخر مصدر استخدام: ' + val(activity.lastSource === 'app' ? 'التطبيق' : activity.lastSource === 'browser' ? 'المتصفح' : '—') + '</p>' +
-      '<p class="text-xs">آخر نسخة تطبيق: ' + val(activity.lastAppVersion) + ' • النظام: ' + val(activity.lastPlatform) + '</p>' +
-      '<p class="text-xs">آخر تسجيل دخول: ' + date(activity.lastLoginAt) + ' • آخر تسجيل خروج: ' + date(activity.lastLogoutAt) + '</p>' +
-      '<p class="text-xs">آخر نشاط مسجل: ' + date(activity.lastActivityAt || f.stats?.lastActiveAt) + '</p><div class="border-t pt-2 space-y-2">' + deviceRows + '</div>');
+      activityRow('مصدر التسجيل', val(sourceLabel(activity.registrationSource))) +
+      activityRow('تاريخ التسجيل', date(activity.registeredAt || f.createdAt)) +
+      activityRow('آخر مصدر استخدام', eventSource(activity.lastSource, activity.lastAppVersion, activity.lastAppBuild, activity.lastPlatform)) +
+      activityRow('آخر تسجيل دخول', date(activity.lastLoginAt) + ' • ' + eventSource(activity.lastLoginSource, activity.lastLoginAppVersion, activity.lastLoginAppBuild, activity.lastLoginPlatform)) +
+      activityRow('آخر تسجيل خروج', date(activity.lastLogoutAt) + ' • ' + eventSource(activity.lastLogoutSource, activity.lastLogoutAppVersion, activity.lastLogoutAppBuild, activity.lastLogoutPlatform)) +
+      activityRow('آخر نشاط مسجل', date(activity.lastActivityAt || f.stats?.lastActiveAt)) +
+      '<div class="border-t pt-2 space-y-2">' + deviceRows + '</div>');
 
     const image = (key, title) => f.identityImages?.[key] ? '<div><p class="text-xs font-bold mb-1">' + title + '</p><div id="fanni-profile-image-' + key + '" class="w-full min-h-24 rounded-xl border bg-slate-50 flex items-center justify-center text-xs text-slate-400">تحميل الصورة...</div></div>' : '<div class="text-xs text-slate-400">' + title + ': غير متاحة</div>';
     const fanniId = escHtml(String(f._id || id));
@@ -64,7 +68,7 @@ async function openFanniUnifiedProfile(id) {
         <button onclick="saveFanniProfileNote('${fanniId}')" class="pill-btn soft-btn">الملاحظات الداخلية</button>
         <button onclick="archiveAccount('fanni','${fanniId}','${val(f.name)}')" class="pill-btn danger-pill">أرشفة الفني</button>
       </div>
-      <div class="grid md:grid-cols-2 gap-3">
+      <div dir="rtl" class="grid min-w-0 md:grid-cols-2 gap-3">
         ${section('بيانات واعتماد الفني','<p class="text-xs">الحالة: '+val(f.status)+'</p><p class="text-xs">المستوى: '+val(f.level)+'</p><p class="text-xs">الخدمات: '+val((f.specialties||[]).join('، '))+'</p><p class="text-xs">مناطق العمل: '+val((f.areas||[]).join('، '))+'</p><p class="text-xs">التقييم: '+val(f.rating?.average)+' ('+val(f.rating?.count)+')</p><p class="text-xs">درجة الثقة: '+val(f.trustScore)+'</p><p class="text-xs">ملاحظة الإدارة: '+val(f.adminNote)+'</p>')}
         ${section('صور الفني والبطاقة والهوية','<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">'+image('profile','الصورة الشخصية')+image('front','البطاقة الأمامية')+image('back','البطاقة الخلفية')+'</div><p class="text-xs">الرقم القومي المسجل: <strong dir="ltr">'+val(f.nationalId)+'</strong></p><p class="text-xs">حالة سجل الهوية: '+val(data.cardLedger?.status)+'</p>')}
         ${section('الطلبات',orders)}
