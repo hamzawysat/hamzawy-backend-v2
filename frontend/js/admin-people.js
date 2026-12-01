@@ -200,21 +200,32 @@ const ADMIN_PERMISSION_SECTIONS=[
   ['commerce','الاشتراكات والباقات'],
   ['store','المتجر والطلبات'],
   ['referrals','الإحالات والمكافآت'],
-  ['subscriptions','اشتراكات العملاء والزيارات']
+  ['subscriptions','اشتراكات العملاء والزيارات'],
+  ['archive','الأرشيف المركزي'],
+  ['clientWallet','محافظ العملاء'],
+  ['storeOrders','طلبات ومبيعات المتجر'],
+  ['pageVisits','سجل زيارات الموقع'],
+  ['fanniCardLedger','سجل البطاقات الفنية']
 ];
 function getDefaultAdminPermissions(role){
   const keys=ADMIN_PERMISSION_SECTIONS.map(([key])=>key);
   const writes={
     'قراءة فقط':[],
     'مشرف':['orders','complaints','support','offers'],
-    'مشرف أول':['fannis','orders','complaints','services','clients','topups','wallet','support','regions','offers','notifications','clientsData','commerce'],
+    'مشرف أول':['fannis','orders','complaints','services','clients','topups','wallet','support','regions','offers','notifications','clientsData','commerce','subscriptions','archive','clientWallet','fanniCardLedger'],
     'مدير':keys
   };
   const readOnly=role==='قراءة فقط';
   const readAll=role==='مدير'||role==='مشرف أول'||readOnly;
   const writeSet=new Set(writes[role]||[]);
   const readSet=new Set(readAll?keys:['dashboard','fannis','orders','voiceReview','passwordRecovery','complaints','services','clients','topups','wallet','pricing','content','support','regions','offers','notifications','clientsData','store']);
-  return Object.fromEntries(keys.map(key=>[key,{read:readSet.has(key)||writeSet.has(key),write:writeSet.has(key)}]));
+  const permissions=Object.fromEntries(keys.map(key=>[key,{read:readSet.has(key)||writeSet.has(key),write:writeSet.has(key)}]));
+  permissions.archive={read:permissions.clients.read||permissions.fannis.read,write:permissions.clients.write||permissions.fannis.write};
+  permissions.clientWallet={...permissions.wallet};
+  permissions.storeOrders={...permissions.store};
+  permissions.pageVisits={...permissions.dashboard};
+  permissions.fanniCardLedger={...permissions.fannis};
+  return permissions;
 }
 function getEffectiveAdminPermissions(user){
   const result=getDefaultAdminPermissions(user.adminRole|| (user.role==='admin'?'مشرف':''));
