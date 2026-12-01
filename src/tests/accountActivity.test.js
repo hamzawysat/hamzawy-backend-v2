@@ -9,6 +9,7 @@ assert.equal(JSON.stringify(native).includes('device-secret-value'),false);
 const browser=requestMetadata({headers:{origin:'https://www.hamzawy-sat.dynv6.net','x-device-id':'browser-local-device','user-agent':'Mozilla/5.0 Chrome/120'}});
 assert.equal(browser.source,'browser'); assert.equal(browser.platform,'browser'); assert.equal(browser.appVersion,''); assert.ok(browser.deviceIdHash);
 assert.equal(requestMetadata({headers:{'x-satview-client':'browser'}}).source,'browser');
+assert.equal(requestMetadata({headers:{'user-agent':'Mozilla/5.0 Chrome/120'}}).source,'browser');
 assert.equal(requestMetadata({headers:{'user-agent':'okhttp/4.9.2'}}).source,'app');
 assert.equal(requestMetadata({headers:{'user-agent':'unknown-agent'}}).source,'unknown');
 const invalid=requestMetadata({headers:{'x-satview-client':'app','x-app-version':'0','x-app-build':'0'}});
