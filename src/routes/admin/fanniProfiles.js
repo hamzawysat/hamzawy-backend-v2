@@ -195,7 +195,7 @@ function createAdminFanniProfilesRouter({
       const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const filter = { role: 'fanni', archivedAt: null };
       if (escaped) filter.$and = [{ $or: [{ name: { $regex: escaped, $options: 'i' } }, { phone: { $regex: escaped, $options: 'i' } }] }];
-      if (['app', 'browser', 'unknown'].includes(String(req.query.source || ''))) filter['accountActivity.registrationSource'] = String(req.query.source);
+      if (['app', 'browser', 'unknown'].includes(String(req.query.source || ''))) filter['accountActivity.lastSource'] = String(req.query.source);
       if (String(req.query.version || '').trim()) filter['accountActivity.lastAppVersion'] = String(req.query.version).trim().slice(0, 40);
       if (req.query.activity === 'active') { const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); filter.$and = [...(filter.$and || []), { $or: [{ 'accountActivity.lastActivityAt': { $gte: since } }, { 'stats.lastActiveAt': { $gte: since } }] }]; }
       if (req.query.activity === 'inactive') { const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); filter.$and = [...(filter.$and || []), { $and: [{ $or: [{ 'accountActivity.lastActivityAt': null }, { 'accountActivity.lastActivityAt': { $lt: since } }] }, { $or: [{ 'stats.lastActiveAt': null }, { 'stats.lastActiveAt': { $lt: since } }] }] }]; }
