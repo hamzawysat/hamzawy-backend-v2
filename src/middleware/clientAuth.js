@@ -40,7 +40,7 @@ async function clientAuth(req, res, next) {
     }
 
     const lastActivity = client.accountActivity?.lastActivityAt ? new Date(client.accountActivity.lastActivityAt).getTime() : 0;
-    if (Date.now() - lastActivity > 5 * 60 * 1000) await recordAccountEvent(Client, client, req, 'activity');
+    if (Date.now() - lastActivity > 5 * 60 * 1000) await recordAccountEvent(Client, client, req, 'activity').catch(() => {});
     req.client = client;
     req.clientId = client._id;
     return next();
