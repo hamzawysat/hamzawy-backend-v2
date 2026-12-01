@@ -46,7 +46,7 @@ test('request metadata bounds and sanitizes client supplied values', () => {
   const meta = requestMetadata({ headers: {
     'x-satview-client': 'app',
     'x-device-id': 'dv-1',
-    'x-app-platform': 'android\\r\\nspoofed',
+    'x-app-platform': ['android', String.fromCharCode(13, 10), 'spoofed'].join(''),
     'x-app-version': 'v'.repeat(100),
     'x-app-build': 'b'.repeat(100),
     'user-agent': 'ua'.repeat(200)
