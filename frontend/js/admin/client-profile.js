@@ -145,8 +145,8 @@ async function openAccountActivityReport() {
         const registrationName = latest.registrationSource === 'app' ? 'تسجيل من التطبيق' : latest.registrationSource === 'browser' ? 'تسجيل من المتصفح' : 'مصدر التسجيل غير معروف';
         const versionName = latest.lastSource === 'app' ? (latest.lastAppVersion || 'غير متاح') : '—';
         const buildName = latest.lastSource === 'app' ? (latest.lastAppBuild || 'غير متاح') : '—';
-        const lastLogin = clientProfileDate(latest.lastLoginAt) + ' • ' + (latest.lastLoginSource === 'app' ? 'تطبيق Android' : latest.lastLoginSource === 'browser' ? 'متصفح' : 'مصدر غير متاح');
-        const lastLogout = clientProfileDate(latest.lastLogoutAt) + ' • ' + (latest.lastLogoutSource === 'app' ? 'تطبيق Android' : latest.lastLogoutSource === 'browser' ? 'متصفح' : 'مصدر غير متاح');
+        const lastLogin = clientProfileDate(latest.lastLoginAt) + ' • ' + (latest.lastLoginSource === 'app' ? 'تطبيق Android • إصدار ' + (latest.lastLoginAppVersion || 'غير متاح') + ' • Build ' + (latest.lastLoginAppBuild || 'غير متاح') : latest.lastLoginSource === 'browser' ? 'متصفح' : 'مصدر غير متاح');
+        const lastLogout = clientProfileDate(latest.lastLogoutAt) + ' • ' + (latest.lastLogoutSource === 'app' ? 'تطبيق Android • إصدار ' + (latest.lastLogoutAppVersion || 'غير متاح') + ' • Build ' + (latest.lastLogoutAppBuild || 'غير متاح') : latest.lastLogoutSource === 'browser' ? 'متصفح' : 'مصدر غير متاح');
         const lastActivity = clientProfileDate(item.accountActivity?.lastActivityAt);
         const activitySource = item.activityDataSource === 'legacy-technician-stats' ? 'من سجل النشاط القديم للفني' : item.activityDataSource === 'historical-order' ? 'مستنتج من آخر طلب مسجل' : item.activityDataSource === 'account-activity' ? 'سجل نشاط مباشر' : 'لا يوجد تاريخ نشاط محفوظ';
         const id = String(item._id || '');
