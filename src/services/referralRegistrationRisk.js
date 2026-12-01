@@ -69,6 +69,7 @@ async function createReferralWithRegistrationRisk({
     inviter: inviterId,
     invitee: inviteeId,
     requiredCount,
+    ...(kind === 'fanni' ? { inviterReward: { amount: 150 }, inviteeReward: { amount: 150 } } : {}),
     // أهم إصلاح: لو فيه اشتباه، الحالة held_for_review مش eligible
     ...(hasRisk ? {
       status: 'held_for_review',

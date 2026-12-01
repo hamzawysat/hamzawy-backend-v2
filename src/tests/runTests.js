@@ -3650,6 +3650,13 @@ async function run() {
       assert.match(String(r.headers['access-control-allow-headers'] || ''), /x-recovery-token/i);
     });
 
+    await test('new technician referral records initialize both rewards to 150 EGP without changing client rewards', async () => {
+      const registrationRisk = fs.readFileSync(path.join(__dirname, '../services/referralRegistrationRisk.js'), 'utf8');
+      const rewardService = fs.readFileSync(path.join(__dirname, '../services/referralRewards.js'), 'utf8');
+      assert.match(registrationRisk, /kind === 'fanni' \? \{ inviterReward: \{ amount: 150 \}, inviteeReward: \{ amount: 150 \} \} : \{\}/);
+      assert.match(rewardService, /kind === 'fanni' \? 150 : 50/);
+    });
+
     await test('referral rewards honor completion thresholds, exclude cancellations and credit both parties once', async () => {
       const Referral = require('../models/Referral');
       const Client = require('../models/Client');
