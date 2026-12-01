@@ -7,7 +7,8 @@ function requestMetadata(req) {
   const deviceId = String(req.headers['x-device-id'] || '').trim().slice(0, 160);
   const userAgent = String(req.headers['user-agent'] || '');
   const legacyNativeRequest = !req.headers.origin && /okhttp|react.?native|expo/i.test(userAgent);
-  const source = sourceHeader === 'app' ? 'app' : sourceHeader === 'browser' ? 'browser' : legacyNativeRequest ? 'app' : req.headers.origin ? 'browser' : 'unknown';
+  const browserRequest = Boolean(req.headers.origin) || /mozilla|chrome|safari|firefox|edg|opr/i.test(userAgent);
+  const source = sourceHeader === 'app' ? 'app' : sourceHeader === 'browser' ? 'browser' : legacyNativeRequest ? 'app' : browserRequest ? 'browser' : 'unknown';
   const deviceIdHash = deviceId ? crypto.createHash('sha256').update(deviceId).digest('hex') : '';
   const clean = (value, max) => String(value || '').split(/[\r\n\0]/, 1)[0].trim().slice(0, max);
   const cleanVersion = value => {
