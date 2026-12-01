@@ -44,6 +44,19 @@ async function openClientProfile(clientId) {
     const support = entries(data.supportCases, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + clientProfileValue(x.subject) + '</strong><p>' + clientProfileValue(x.status) + ' • ' + clientProfileValue((x.messages || []).length) + ' رسالة</p><p class="text-slate-500">' + clientProfileDate(x.lastMessageAt) + '</p></article>', 'لا توجد محادثات دعم');
     const notes = entries(c.adminNotesHistory, x => '<article class="rounded-lg bg-amber-50 p-2 text-xs"><p>' + clientProfileValue(x.note) + '</p><p class="text-slate-500 mt-1">' + clientProfileValue(x.by) + ' • ' + clientProfileDate(x.date) + '</p></article>', 'لا توجد ملاحظات داخلية');
     const audits = entries(data.auditLogs, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + clientProfileValue(x.action) + '</strong><p>' + clientProfileValue(x.details) + '</p><p class="text-slate-500">' + clientProfileValue(x.adminName) + ' • ' + clientProfileDate(x.createdAt) + '</p></article>', 'لا توجد سجلات تدقيق');
+    const activity = c.accountActivity || {};
+    const deviceRows = entries(c.devices, x => '<article class="rounded-lg bg-slate-50 p-2 text-xs"><strong>' + clientProfileValue(x.source === 'app' ? 'تطبيق SATVIEW' : 'متصفح') + ' • ' + clientProfileValue(x.platform || '—') + '</strong><p>نسخة التطبيق: ' + clientProfileValue(x.appVersion || '—') + ' • Build: ' + clientProfileValue(x.appBuild || '—') + '</p><p class="text-slate-500">أول ظهور: ' + clientProfileDate(x.firstSeenAt) + ' • آخر نشاط: ' + clientProfileDate(x.lastSeenAt) + '</p><p class="text-slate-500">آخر دخول: ' + clientProfileDate(x.lastLoginAt) + ' • آخر خروج: ' + clientProfileDate(x.lastLogoutAt) + '</p></article>', 'لا توجد أجهزة مسجلة حتى الآن');
+    const activitySection = section('مصدر التسجيل والأجهزة ونشاط الحساب',
+      row('مصدر التسجيل',clientProfileValue(activity.registrationSource === 'app' ? 'تطبيق SATVIEW' : activity.registrationSource === 'browser' ? 'المتصفح' : 'غير معروف'))+
+      row('تاريخ التسجيل',clientProfileDate(activity.registeredAt || c.createdAt))+
+      row('آخر مصدر استخدام',clientProfileValue(activity.lastSource === 'app' ? 'التطبيق' : activity.lastSource === 'browser' ? 'المتصفح' : '—'))+
+      row('آخر نسخة تطبيق',clientProfileValue(activity.lastAppVersion))+
+      row('نظام التشغيل',clientProfileValue(activity.lastPlatform))+
+      row('آخر تسجيل دخول',clientProfileDate(activity.lastLoginAt))+
+      row('آخر تسجيل خروج',clientProfileDate(activity.lastLogoutAt))+
+      row('آخر نشاط مسجل',clientProfileDate(activity.lastActivityAt))+
+      '<div class="border-t pt-2 space-y-2">' + deviceRows + '</div>');
+
     modal.querySelector('.premium-panel').innerHTML = `
       <div class="flex items-start justify-between gap-3"><div><h2 class="font-black text-lg">${clientProfileValue(c.name)}</h2><p dir="ltr" class="text-sm text-slate-600 mt-1">${clientProfileValue(c.phone)}</p><p class="text-xs mt-2">${c.archivedAt ? 'مؤرشف' : c.status === 'معلق' ? 'موقوف' : 'نشط'} • الرصيد ${clientProfileValue(c.walletBalance)} ج</p></div><button type="button" data-close class="pill-btn soft-btn">إغلاق</button></div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 my-4 text-center">${[['الطلبات',data.totals?.orders],['الحركات',data.totals?.walletTransactions],['الاشتراكات',data.totals?.subscriptions],['الشكاوى',data.totals?.complaints]].map(([k,v])=>'<div class="rounded-xl bg-slate-50 p-2"><strong class="block text-lg">'+Number(v||0)+'</strong><span class="text-[10px] text-slate-500">'+k+'</span></div>').join('')}</div>
@@ -83,6 +96,7 @@ async function openClientProfile(clientId) {
         ${section('طلبات المتجر',storeOrders)}
         ${section('الشكاوى',complaints)}
         ${section('الدعم',support)}
+        ${activitySection}
         ${section('سجل التدقيق',audits)}
       </div>`;
     modal.querySelector('[data-close]').addEventListener('click', close);
