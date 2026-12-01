@@ -399,7 +399,7 @@ router.post(
         await session.endSession();
       }
 
-      await recordAccountEvent(Fanni, fanni, req, 'register');
+      await recordAccountEvent(Fanni, fanni, req, 'register').catch(() => {});
       await notifyAdmins({ type: 'admin_new_technician', title: 'فني جديد يحتاج مراجعة', message: `سجّل فني جديد باسم ${fanni.name} ورقم ${fanni.phone}.`, link: '/admin?tab=fannis', dedupeKey: 'admin-new-technician:' + String(fanni._id) });
       return res.status(201).json({
         message: 'تم إنشاء الحساب بنجاح. الحساب قيد مراجعة الإدارة لحين مطابقة الاسم والرقم القومي مع صور البطاقة.',
@@ -487,7 +487,7 @@ router.post(
         supportLogin = true;
       }
 
-      await recordAccountEvent(Fanni, fanni, req, 'login');
+      await recordAccountEvent(Fanni, fanni, req, 'login').catch(() => {});
       const mustChangePassword = supportLogin || fanni.mustChangePassword === true;
       const token = jwt.sign(
         { id: fanni._id, role: 'fanni', tokenVersion: Number(fanni.tokenVersion || 0), ...(mustChangePassword ? { mustChangePassword: true } : {}) },
@@ -527,7 +527,7 @@ router.post('/logout', auth('fanni'), async (req, res, next) => {
       { new: true, projection: { _id: 1 } }
     );
     if (!invalidated) return res.status(401).json({ message: 'انتهت صلاحية الجلسة. سجّل الدخول مرة أخرى.' });
-    await recordAccountEvent(Fanni, req.user, req, 'logout');
+    await recordAccountEvent(Fanni, req.user, req, 'logout').catch(() => {});
     await notifyAdmins({
       type: 'admin_fanni_logout', title: 'تسجيل خروج فني',
       message: 'سجّل الفني ' + (req.user.name || 'فني') + ' (' + (req.user.phone || '') + ') الخروج من حسابه.',
