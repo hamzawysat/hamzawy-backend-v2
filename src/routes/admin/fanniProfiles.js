@@ -197,10 +197,17 @@ function createAdminFanniProfilesRouter({
       if (escaped) filter.$and = [{ $or: [{ name: { $regex: escaped, $options: 'i' } }, { phone: { $regex: escaped, $options: 'i' } }] }];
       if (['app', 'browser', 'unknown'].includes(String(req.query.source || ''))) filter['accountActivity.registrationSource'] = String(req.query.source);
       if (String(req.query.version || '').trim()) filter['accountActivity.lastAppVersion'] = String(req.query.version).trim().slice(0, 40);
-      if (req.query.activity === 'active') filter['accountActivity.lastActivityAt'] = { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) };
-      if (req.query.activity === 'inactive') filter.$and = [...(filter.$and || []), { $or: [{ 'accountActivity.lastActivityAt': null }, { 'accountActivity.lastActivityAt': { $lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } }] }];
-      const rows = await Fanni.find(filter).select('name phone createdAt accountActivity devices status').sort({ 'accountActivity.lastActivityAt': -1, createdAt: -1 }).limit(200).lean();
-      return res.set('Cache-Control', 'no-store').json({ accounts: rows.map(item => ({ ...item, _id: String(item._id), role: 'fanni' })), total: rows.length });
+      if (req.query.activity === 'active') { const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); filter.$and = [...(filter.$and || []), { $or: [{ 'accountActivity.lastActivityAt': { $gte: since } }, { 'stats.lastActiveAt': { $gte: since } }] }]; }
+      if (req.query.activity === 'inactive') { const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); filter.$and = [...(filter.$and || []), { $and: [{ $or: [{ 'accountActivity.lastActivityAt': null }, { 'accountActivity.lastActivityAt': { $lt: since } }] }, { $or: [{ 'stats.lastActiveAt': null }, { 'stats.lastActiveAt': { $lt: since } }] }] }]; }
+      const rows = await Fanni.find(filter).select('name phone createdAt accountActivity devices status stats.lastActiveAt').sort({ 'accountActivity.lastActivityAt': -1, 'stats.lastActiveAt': -1, createdAt: -1 }).limit(200).lean();
+      const accounts = rows.map(item => {
+        const activity = item.accountActivity || {};
+        const legacyLastActiveAt = item.stats?.lastActiveAt || null;
+        return { ...item, accountActivity: { ...activity, lastActivityAt: activity.lastActivityAt || legacyLastActiveAt },
+          activityDataSource: activity.lastActivityAt ? 'account-activity' : legacyLastActiveAt ? 'legacy-technician-stats' : 'unavailable',
+          _id: String(item._id), role: 'fanni' };
+      });
+      return res.set('Cache-Control', 'no-store').json({ accounts, total: accounts.length });
     } catch (error) { return next(error); }
   });
 

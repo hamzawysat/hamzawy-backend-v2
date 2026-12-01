@@ -11,7 +11,7 @@ function createAdminClientProfilesRouter({
   router.get('/account-activity/summary', auth('admin'), async (req, res, next) => {
     try {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      const [clientTotal, fanniTotal, clientApp, clientBrowser, fanniApp, fanniBrowser, clientUnknown, fanniUnknown, clientAppInstalled, fanniAppInstalled, activeClients, activeFannis, clientVersions, fanniVersions] = await Promise.all([
+      const [clientTotal, fanniTotal, clientApp, clientBrowser, fanniApp, fanniBrowser, clientUnknown, fanniUnknown, clientAppInstalled, fanniAppInstalled, activeFannis, recentClientEvents, clientVersions, fanniVersions] = await Promise.all([
         Client.countDocuments({ archivedAt: null }),
         Fanni.countDocuments({ role: 'fanni', archivedAt: null }),
         Client.countDocuments({ archivedAt: null, 'accountActivity.registrationSource': 'app' }),
@@ -22,11 +22,17 @@ function createAdminClientProfilesRouter({
         Fanni.countDocuments({ role: 'fanni', archivedAt: null, $or: [{ 'accountActivity.registrationSource': 'unknown' }, { 'accountActivity.registrationSource': { $exists: false } }] }),
         Client.countDocuments({ archivedAt: null, 'accountActivity.lastAppVersion': { $exists: true, $nin: ['', null] } }),
         Fanni.countDocuments({ role: 'fanni', archivedAt: null, 'accountActivity.lastAppVersion': { $exists: true, $nin: ['', null] } }),
-        Client.countDocuments({ archivedAt: null, 'accountActivity.lastActivityAt': { $gte: since } }),
-        Fanni.countDocuments({ role: 'fanni', archivedAt: null, 'accountActivity.lastActivityAt': { $gte: since } }),
+        Fanni.countDocuments({ role: 'fanni', archivedAt: null, $or: [{ 'accountActivity.lastActivityAt': { $gte: since } }, { 'stats.lastActiveAt': { $gte: since } }] }),
+        Order.find({ createdAt: { $gte: since } }).select('clientAccount clientPhone').lean(),
         Client.aggregate([{ $match: { archivedAt: null, 'accountActivity.lastAppVersion': { $exists: true, $nin: ['', null] } } }, { $group: { _id: '$accountActivity.lastAppVersion', count: { $sum: 1 } } }, { $sort: { count: -1 } }]),
         Fanni.aggregate([{ $match: { role: 'fanni', archivedAt: null, 'accountActivity.lastAppVersion': { $exists: true, $nin: ['', null] } } }, { $group: { _id: '$accountActivity.lastAppVersion', count: { $sum: 1 } } }, { $sort: { count: -1 } }])
       ]);
+      const recentClientIds = recentClientEvents.map(item => String(item.clientAccount || '')).filter(Boolean);
+      const recentClientPhones = recentClientEvents.map(item => String(item.clientPhone || '')).filter(Boolean);
+      const activeClients = await Client.countDocuments({ archivedAt: null, $or: [
+        ...(recentClientIds.length ? [{ _id: { $in: recentClientIds } }] : []),
+        ...(recentClientPhones.length ? [{ phone: { $in: recentClientPhones } }] : [])
+      ] });
       const versions = new Map();
       for (const item of [...clientVersions, ...fanniVersions]) {
         const version = String(item._id || 'غير معروف');
@@ -52,8 +58,27 @@ function createAdminClientProfilesRouter({
       if (String(req.query.version || '').trim()) filter['accountActivity.lastAppVersion'] = String(req.query.version).trim().slice(0, 40);
       if (req.query.activity === 'active') filter['accountActivity.lastActivityAt'] = { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) };
       if (req.query.activity === 'inactive') filter.$and = [...(filter.$and || []), { $or: [{ 'accountActivity.lastActivityAt': null }, { 'accountActivity.lastActivityAt': { $lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } }] }];
-      const rows = await Client.find(filter).select('name phone createdAt accountActivity devices').sort({ 'accountActivity.lastActivityAt': -1, createdAt: -1 }).limit(200).lean();
-      return res.set('Cache-Control', 'no-store').json({ accounts: rows.map(item => ({ ...item, _id: String(item._id), role: 'client' })), total: rows.length });
+      const rows = await Client.find(filter).select('name phone createdAt accountActivity devices').lean();
+      const ids = rows.map(item => item._id);
+      const phones = rows.map(item => item.phone).filter(Boolean);
+      const recentOrders = rows.length ? await Order.find({ $or: [
+        { clientAccount: { $in: ids } },
+        { clientPhone: { $in: phones } }
+      ] }).select('clientAccount clientPhone createdAt').sort({ createdAt: -1 }).lean() : [];
+      const lastOrderByAccount = new Map();
+      for (const order of recentOrders) {
+        const key = String(order.clientAccount || order.clientPhone || '');
+        if (key && !lastOrderByAccount.has(key)) lastOrderByAccount.set(key, order.createdAt);
+      }
+      const enriched = rows.map(item => {
+        const historicalActivity = item.accountActivity || {};
+        const lastKnownActivityAt = historicalActivity.lastActivityAt ||
+          lastOrderByAccount.get(String(item._id)) ||
+          lastOrderByAccount.get(String(item.phone || '')) || null;
+        return { ...item, accountActivity: { ...historicalActivity, lastActivityAt: lastKnownActivityAt },
+          activityDataSource: historicalActivity.lastActivityAt ? 'account-activity' : lastKnownActivityAt ? 'historical-order' : 'unavailable' };
+      }).sort((a, b) => new Date(b.accountActivity?.lastActivityAt || b.createdAt || 0) - new Date(a.accountActivity?.lastActivityAt || a.createdAt || 0));
+      return res.set('Cache-Control', 'no-store').json({ accounts: enriched.map(item => ({ ...item, _id: String(item._id), role: 'client' })), total: enriched.length });
     } catch (error) { return next(error); }
   });
 

@@ -82,6 +82,7 @@ const ADMIN_SECTIONS = [
   {id:'content',label:'الإعلانات والأسئلة الشائعة'}
  ]},
  {id:'platform-admin',label:'إدارة المنصة',icon:'⚙️',description:'الأسعار والتقارير والأمان والإعدادات وصلاحيات المشرفين',tabs:[
+  {id:'stats',label:'إحصائيات استخدام التطبيق والحسابات'},
   {id:'pricing',label:'الأسعار والعمولات'},
   {id:'reports',label:'التقارير'},
   {id:'pageVisits',label:'سجل زيارات الموقع'},
