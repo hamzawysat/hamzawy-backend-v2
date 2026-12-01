@@ -4,8 +4,8 @@ const crypto = require('crypto');
 
 function requestMetadata(req) {
   const sourceHeader = String(req.headers['x-satview-client'] || '').trim().toLowerCase();
-  const source = sourceHeader === 'app' ? 'app' : 'browser';
   const deviceId = String(req.headers['x-device-id'] || '').trim().slice(0, 160);
+  const source = sourceHeader === 'app' || Boolean(deviceId) ? 'app' : 'browser';
   const deviceIdHash = deviceId ? crypto.createHash('sha256').update(deviceId).digest('hex') : '';
   const clean = (value, max) => String(value || '').replace(/[\r\n\0]/g, '').trim().slice(0, max);
   return {
