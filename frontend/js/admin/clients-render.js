@@ -7,7 +7,7 @@ function renderClients(){
     <header class="premium-panel p-4 space-y-3">
       <div class="flex items-start justify-between gap-3"><div><h2 class="text-sm font-black text-slate-900">إدارة العملاء</h2><p class="mt-1 text-[10px] text-slate-500">ابحث عن الحساب، راجع حالته وبياناته، ثم افتح التفاصيل أو الإجراءات الإدارية</p></div><span class="rounded-full bg-blue-50 border border-blue-100 px-3 py-1 text-[10px] font-black text-blue-800">${Number(state.clientTotal||0).toLocaleString('ar-EG')} حساب</span></div>
       <div class="flex flex-col sm:flex-row gap-2"><input id="client-search" value="${escHtml(state.clientSearch||'')}" placeholder="ابحث بالاسم أو رقم الهاتف أو كود الطلب" aria-label="البحث في العملاء" onkeydown="if(event.key==='Enter')searchClients()" class="field flex-1"><button type="button" onclick="searchClients()" class="pill-btn primary-pill sm:min-w-24">بحث</button><button type="button" onclick="clearClientSearch()" class="pill-btn soft-btn" ${state.clientSearch?'':'disabled'}>مسح</button></div>
-      <button type="button" onclick="openAccountActivityReport()" class="pill-btn soft-btn w-full">عرض تقرير الأجهزة ونشاط الحسابات</button>
+      
       <div class="grid grid-cols-2 gap-2"><label class="text-[10px] font-black text-slate-600">تصفية حالة الحساب<select aria-label="تصفية حالة حساب العميل" onchange="setClientStatusFilter(this.value)" class="field mt-1"><option value="all" ${state.clientStatusFilter==='all'?'selected':''}>كل العملاء</option><option value="active" ${state.clientStatusFilter==='active'?'selected':''}>الحسابات النشطة</option><option value="suspended" ${state.clientStatusFilter==='suspended'?'selected':''}>العملاء الموقوفون</option></select></label><div class="rounded-xl bg-slate-50 border border-slate-100 p-3 flex flex-col justify-center"><span class="text-[10px] text-slate-500">نتائج الصفحة الحالية</span><strong class="text-sm font-black text-slate-800">${clients.length.toLocaleString('ar-EG')} عميل</strong></div></div>
     </header>
     ${state.clientsLoading?'<p class="premium-panel p-4">جاري تحميل العملاء...</p>':''}
@@ -29,7 +29,7 @@ function renderStats(){
   }
   const maxMonthly=Math.max(1,...monthlyStats.map(m=>Math.max(m.created,m.completed)));
   return `<div class="premium-panel p-4">
-    <h3 class="text-[12px] font-black mb-2">إحصائيات الطلبات الشهرية</h3>
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2"><h3 class="text-[12px] font-black">إحصائيات الطلبات الشهرية</h3><button type="button" onclick="openAccountActivityReport()" class="pill-btn soft-btn">إحصائيات استخدام التطبيق والحسابات</button></div>
     <p class="text-[10px] text-slate-500 mb-3">عدد الطلبات حسب تاريخ الإنشاء، والمكتملة حسب تاريخ الإكمال أو آخر تحديث. السجل المعروض محدود بالطلبات المحمّلة في اللوحة.</p>
     <div class="space-y-3">${monthlyStats.map(m=>'<div><div class="flex justify-between gap-2 text-[10px] mb-1"><span>'+escHtml(m.label)+'</span><span>طلبات '+m.created+' • مكتملة '+m.completed+'</span></div><div class="h-2 rounded-full bg-slate-100 overflow-hidden flex"><div class="h-full bg-blue-600" style="width:'+(m.created/maxMonthly*100)+'%"></div><div class="h-full bg-emerald-500" style="width:'+(m.completed/maxMonthly*100)+'%"></div></div></div>').join('')}</div>
     <div class="flex gap-4 mt-3 text-[10px]"><span class="text-blue-700 font-bold">■ الطلبات المنشأة</span><span class="text-emerald-700 font-bold">■ الطلبات المكتملة</span></div>
