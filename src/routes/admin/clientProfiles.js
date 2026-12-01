@@ -54,7 +54,7 @@ function createAdminClientProfilesRouter({
       const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const filter = { archivedAt: null };
       if (escaped) filter.$and = [{ $or: [{ name: { $regex: escaped, $options: 'i' } }, { phone: { $regex: escaped, $options: 'i' } }] }];
-      if (['app', 'browser', 'unknown'].includes(String(req.query.source || ''))) filter['accountActivity.registrationSource'] = String(req.query.source);
+      if (['app', 'browser', 'unknown'].includes(String(req.query.source || ''))) filter['accountActivity.lastSource'] = String(req.query.source);
       if (String(req.query.version || '').trim()) filter['accountActivity.lastAppVersion'] = String(req.query.version).trim().slice(0, 40);
       if (req.query.activity === 'active') filter['accountActivity.lastActivityAt'] = { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) };
       if (req.query.activity === 'inactive') filter.$and = [...(filter.$and || []), { $or: [{ 'accountActivity.lastActivityAt': null }, { 'accountActivity.lastActivityAt': { $lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } }] }];
