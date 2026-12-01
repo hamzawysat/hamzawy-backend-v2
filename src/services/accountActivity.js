@@ -9,7 +9,7 @@ function requestMetadata(req) {
   const legacyNativeRequest = !req.headers.origin && /okhttp|react.?native|expo/i.test(userAgent);
   const source = sourceHeader === 'app' || legacyNativeRequest ? 'app' : 'browser';
   const deviceIdHash = deviceId ? crypto.createHash('sha256').update(deviceId).digest('hex') : '';
-  const clean = (value, max) => String(value || '').replace(/[\r\n\0]/g, '').trim().slice(0, max);
+  const clean = (value, max) => String(value || '').replace(/[\r\n\0]+/g, ' ').trim().slice(0, max);
   return {
     source,
     platform: source === 'app' ? clean(req.headers['x-app-platform'] || 'android', 24) : 'browser',
