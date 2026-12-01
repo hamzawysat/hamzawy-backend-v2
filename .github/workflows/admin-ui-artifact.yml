@@ -1,0 +1,42 @@
+name: Build independent admin UI artifact
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'scripts/build-admin.js'
+      - 'scripts/admin-artifact-smoke.cjs'
+      - 'package.json'
+      - '.github/workflows/admin-ui-artifact.yml'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'scripts/build-admin.js'
+      - 'package.json'
+      - '.github/workflows/admin-ui-artifact.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-admin-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build independent admin UI
+        run: npm run build:admin
+      - name: Upload admin UI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hamzawy-admin-ui
+          path: admin-dist/
+          if-no-files-found: error
+          retention-days: 30
