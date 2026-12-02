@@ -59,3 +59,65 @@ async function convertWorkLead(id){
   try{var data=await tryApi(['/api/admin/work-leads/'+encodeURIComponent(id)+'/convert'],{method:'POST',body:JSON.stringify({})});showToast(data.message||'تم تحويل الليد إلى طلب');await loadWorkLeads();}
   catch(error){showToast(error.message||'تعذر تحويل الليد إلى طلب','error');}
 }
+
+
+function acquisitionPostText(){
+  var area=String(document.getElementById('acquisition-post-area')?.value||'').trim()||'[المنطقة]';
+  var template=String(document.getElementById('acquisition-post-template')?.value||'فني كاميرات ودش وشاشات - متاح النهاردة في [المنطقة]');
+  return template.replace(/\[المنطقة\]/g,area);
+}
+
+function updateAcquisitionPostPreview(){
+  var preview=document.getElementById('acquisition-post-preview');
+  if(preview)preview.textContent=acquisitionPostText();
+}
+
+async function copyAcquisitionPost(){
+  var text=acquisitionPostText();
+  try{
+    if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(text);
+    else{
+      var area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();
+      var copied=document.execCommand('copy');area.remove();if(!copied)throw new Error('copy unavailable');
+    }
+    showToast('تم نسخ البوست. انشره يدويًا على الصفحة أو المجموعة.');
+  }catch(_){showToast('تعذر النسخ تلقائيًا؛ حدد نص المعاينة وانسخه يدويًا','error');}
+}
+
+function renderAcquisitionPostsPanel(){
+  var comments=Array.isArray(state.acquisitionComments)?state.acquisitionComments:[];
+  var defaultPost='فني كاميرات ودش وشاشات - متاح النهاردة في [المنطقة]';
+  var rows=comments.map(function(item){
+    return '<article class="rounded-xl border p-3 space-y-2"><div class="flex items-start justify-between gap-2"><p class="text-[12px] font-black">'+escHtml(item.clientName)+'</p><span class="text-[10px] text-slate-500">'+escHtml(item.category)+'</span></div><div class="grid grid-cols-2 gap-2 text-[10px] text-slate-600"><p>الهاتف: <b>'+escHtml(item.phone)+'</b></p><p>المنطقة: <b>'+escHtml(item.area)+'</b></p><p>الخدمة: <b>'+escHtml(item.service)+'</b></p><p>من إمتى: <b>'+escHtml(item.createdAt?new Date(item.createdAt).toLocaleString('ar-EG-u-ca-gregory',{calendar:'gregory',timeZone:'Africa/Cairo'}):'—')+'</b></p></div>'+(item.commentText?'<p class="rounded-lg bg-slate-50 p-2 text-[10px]">'+escHtml(item.commentText)+'</p>':'')+(item.convertedOrderSN?'<p class="text-[10px] font-black text-emerald-700">تم تحويله إلى الطلب '+escHtml(item.convertedOrderSN)+'</p>':'')+'<button type="button" '+(item.convertedOrderSN?'disabled':'data-id="'+escHtml(item._id)+'"')+' onclick="convertAcquisitionComment(this.dataset.id)" class="w-full rounded-lg bg-slate-900 px-3 py-2 text-[10px] font-black text-white disabled:opacity-40">حوله لطلب شغل</button></article>';
+  }).join('');
+  return '<section id="acquisition-posts-admin" class="border-t pt-4 space-y-4"><div><p class="text-[13px] font-black">بوستات جلب العملاء</p><p class="text-[10px] text-slate-500 mt-1">جهّز النص وانسخه ثم انشره بنفسك. أدخل بيانات من علقوا يدويًا؛ لا يوجد نشر أو جمع تلقائي.</p></div><div class="rounded-xl border p-3 space-y-3"><p class="text-[11px] font-black">نص البوست الجاهز</p><label class="block text-[10px] font-bold">المنطقة<input id="acquisition-post-area" maxlength="150" class="field mt-1" placeholder="اكتب المنطقة" oninput="updateAcquisitionPostPreview()"></label><label class="block text-[10px] font-bold">نص البوست (اترك [المنطقة] في المكان الذي تريد إدراج المنطقة فيه)<textarea id="acquisition-post-template" rows="3" maxlength="2000" class="field mt-1" oninput="updateAcquisitionPostPreview()">'+escHtml(defaultPost)+'</textarea></label><div class="rounded-xl bg-slate-50 border p-3"><p class="text-[10px] font-black text-slate-500 mb-2">معاينة النص النهائي</p><p id="acquisition-post-preview" class="text-[12px] leading-6 whitespace-pre-wrap">'+escHtml(defaultPost.replace('[المنطقة]','[المنطقة]'))+'</p></div><button type="button" onclick="copyAcquisitionPost()" class="w-full h-11 rounded-full bg-slate-900 text-white text-[11px] font-black">انسخ البوست</button></div><div class="rounded-xl border p-3 space-y-3"><p class="text-[11px] font-black">إضافة شخص علّق على البوست</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><label class="block text-[10px] font-bold">اسم صاحب التعليق<input id="acquisition-client-name" maxlength="80" class="field mt-1"></label><label class="block text-[10px] font-bold">رقم الهاتف<input id="acquisition-client-phone" maxlength="20" inputmode="tel" class="field mt-1" placeholder="01xxxxxxxxx"></label><label class="block text-[10px] font-bold">نوع الشغل<select id="acquisition-category" class="field mt-1"><option value="كاميرات">كاميرات</option><option value="دش">دش</option><option value="شاشات">شاشات</option><option value="نجار">نجار</option></select></label><label class="block text-[10px] font-bold">الخدمة المطلوبة<input id="acquisition-service" maxlength="100" class="field mt-1" placeholder="اسم خدمة مفعّلة في المنصة"></label><label class="block text-[10px] font-bold">المنطقة<input id="acquisition-area" maxlength="150" class="field mt-1"></label><label class="block text-[10px] font-bold">نص التعليق (اختياري)<input id="acquisition-comment-text" maxlength="1000" class="field mt-1"></label></div><button type="button" onclick="addAcquisitionComment()" class="w-full h-11 rounded-full bg-slate-900 text-white text-[11px] font-black">حفظ صاحب التعليق</button></div><div class="flex items-center justify-between gap-2"><p class="text-[12px] font-black">قائمة اللي علقوا ('+comments.length+')</p><button type="button" onclick="loadAcquisitionComments()" class="rounded-xl border px-3 py-2 text-[10px] font-black">تحديث</button></div><div class="space-y-3">'+(rows||'<p class="rounded-xl border p-4 text-center text-[10px] text-slate-500">لسه مفيش أشخاص اتسجلوا. أضفهم يدويًا بعد متابعة التعليقات.</p>')+'</div></section>';
+}
+
+async function loadAcquisitionComments(shouldRender){
+  try{var data=await tryApi(['/api/admin/acquisition-comments'],{method:'GET'});state.acquisitionComments=Array.isArray(data.comments)?data.comments:[];}
+  catch(error){showToast(error.message||'تعذر تحميل قائمة أصحاب التعليقات','error');}
+  if(shouldRender!==false&&state.tab==='settings')render();
+}
+
+async function addAcquisitionComment(){
+  var postText=acquisitionPostText();
+  var value={
+    clientName:String(document.getElementById('acquisition-client-name')?.value||'').trim(),
+    phone:String(document.getElementById('acquisition-client-phone')?.value||'').trim(),
+    category:String(document.getElementById('acquisition-category')?.value||'كاميرات'),
+    service:String(document.getElementById('acquisition-service')?.value||'').trim(),
+    area:String(document.getElementById('acquisition-area')?.value||'').trim(),
+    commentText:String(document.getElementById('acquisition-comment-text')?.value||'').trim(),
+    postText:postText
+  };
+  if(value.clientName.length<2||value.phone.length<7||value.service.length<2||value.area.length<2)return showToast('اكتب الاسم ورقم الهاتف والخدمة والمنطقة بشكل صحيح','error');
+  try{var data=await tryApi(['/api/admin/acquisition-comments'],{method:'POST',body:JSON.stringify(value)});showToast(data.message||'تم تسجيل صاحب التعليق');await loadAcquisitionComments();}
+  catch(error){showToast(error.message||'تعذر تسجيل صاحب التعليق','error');}
+}
+
+async function convertAcquisitionComment(id){
+  if(!id)return;
+  if(!confirm('تحويل صاحب التعليق إلى طلب شغل جديد بحالة قيد المراجعة؟'))return;
+  try{var data=await tryApi(['/api/admin/acquisition-comments/'+encodeURIComponent(id)+'/convert'],{method:'POST',body:JSON.stringify({})});showToast(data.message||'تم تحويل صاحب التعليق إلى طلب');await loadAcquisitionComments();}
+  catch(error){showToast(error.message||'تعذر تحويل صاحب التعليق إلى طلب','error');}
+}
