@@ -37,7 +37,7 @@ const adminConfigSchema = new mongoose.Schema({
     walletPhone1: { type: String, trim: true, maxlength: 20, default: '' },
     walletPhone2: { type: String, trim: true, maxlength: 20, default: '' },
     adminNotificationPreferences: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
-    workLeadSearchTerms: { type: [String], default: [] }
+    workLeadSearchTerms: { type: [String], default: undefined }
   },
   content: {
     announcement: { type: String, trim: true, maxlength: 1000, default: '' },
