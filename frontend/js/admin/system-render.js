@@ -38,7 +38,7 @@ function renderSettings(){
           ${ADMIN_NOTIFICATION_CATEGORY_OPTIONS.map(([key,label])=>'<label class="flex items-center justify-between gap-3 p-3 cursor-pointer"><span class="text-[11px] font-bold">'+escHtml(label)+'</span><input type="checkbox" data-admin-notification-pref="'+key+'" class="h-5 w-5 accent-blue-600" '+(v.adminNotificationPreferences?.[key]===false?'':'checked')+'></label>').join('')}
         </div>
       </div>
-      ${renderWorkLeadsPanel()}\n      <button id="save-settings-btn" onclick="saveSettings()" class="w-full h-11 rounded-full bg-slate-900 text-white font-black text-[11px]">حفظ الإعدادات</button>
+      ${renderWorkLeadsPanel()}\n      ${renderAcquisitionPostsPanel()}\n      <button id="save-settings-btn" onclick="saveSettings()" class="w-full h-11 rounded-full bg-slate-900 text-white font-black text-[11px]">حفظ الإعدادات</button>
     </div>
   </section>`;
 }
