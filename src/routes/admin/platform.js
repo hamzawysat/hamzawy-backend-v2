@@ -21,7 +21,8 @@ function createAdminPlatformRouter({
   PageVisit,
   normalizePhone,
   bcrypt,
-  WorkLead
+  WorkLead,
+  AcquisitionComment
 }) {
   const router = express.Router();
   const requireValidLeadId = value => require('mongoose').isValidObjectId(value);
@@ -117,6 +118,71 @@ function createAdminPlatformRouter({
       await lead.save();
       await writeAdminAudit(req, 'تحويل ليد إلى طلب شغل', 'work_leads', String(lead._id), 'تم إنشاء الطلب ' + order.sn);
       return res.status(201).json({ message: 'تم تحويل الليد إلى طلب شغل قيد المراجعة: ' + order.sn, order: { id: order._id, sn: order.sn } });
+    } catch (err) { next(err); }
+  });
+
+
+  router.get('/acquisition-comments', auth('admin'), async (req, res, next) => {
+    try {
+      const comments = await AcquisitionComment.find({}).sort({ createdAt: -1 }).limit(300).lean();
+      return res.set('Cache-Control', 'no-store').json({ comments });
+    } catch (err) { next(err); }
+  });
+
+  router.post('/acquisition-comments', auth('admin'), async (req, res, next) => {
+    try {
+      const schema = Joi.object({
+        clientName: Joi.string().trim().min(2).max(80).required(),
+        phone: Joi.string().trim().min(7).max(20).required(),
+        category: Joi.string().valid('كاميرات','دش','شاشات','نجار').required(),
+        service: Joi.string().trim().min(2).max(100).required(),
+        area: Joi.string().trim().min(2).max(150).required(),
+        commentText: Joi.string().trim().max(1000).allow('').default(''),
+        postText: Joi.string().trim().max(2000).allow('').default('')
+      }).required();
+      const { error, value } = schema.validate(req.body || {}, { abortEarly: false, stripUnknown: true });
+      if (error) return res.status(400).json({ message: 'راجع اسم صاحب التعليق ورقم الهاتف والخدمة والمنطقة' });
+      if (!normalizePhone(value.phone)) return res.status(400).json({ message: 'رقم الهاتف غير صالح' });
+      if (!(await isActiveService(Service, value.service))) return res.status(400).json({ message: 'الخدمة غير مفعلة في كتالوج المنصة؛ اختر خدمة معتمدة' });
+      const comment = await AcquisitionComment.create({ ...value, createdBy: String(req.user?.name || 'الإدارة').slice(0,120) });
+      await writeAdminAudit(req, 'إضافة صاحب تعليق من بوست جلب العملاء', 'acquisition_comments', String(comment._id), 'تم إدخاله يدويًا بواسطة الأدمن');
+      return res.status(201).json({ message: 'تم تسجيل صاحب التعليق', comment });
+    } catch (err) { next(err); }
+  });
+
+  router.post('/acquisition-comments/:id/convert', auth('admin'), async (req, res, next) => {
+    try {
+      if (!requireValidLeadId(req.params.id)) return res.status(400).json({ message: 'معرّف صاحب التعليق غير صالح' });
+      const comment = await AcquisitionComment.findById(req.params.id);
+      if (!comment) return res.status(404).json({ message: 'صاحب التعليق غير موجود' });
+      if (comment.convertedOrderId) return res.status(409).json({ message: 'تم تحويله إلى طلب بالفعل: ' + comment.convertedOrderSN });
+      const phone = normalizePhone(comment.phone || '');
+      if (!phone) return res.status(400).json({ message: 'رقم الهاتف غير صالح؛ حدّث بيانات صاحب التعليق' });
+      if (!(await isActiveService(Service, comment.service))) return res.status(400).json({ message: 'الخدمة لم تعد مفعلة في كتالوج المنصة؛ حدّث بيانات صاحب التعليق' });
+      const makeSN = () => 'SN' + String(Math.floor(100000 + Math.random() * 900000));
+      let order = null;
+      for (let attempt = 0; attempt < 8 && !order; attempt++) {
+        try {
+          order = await Order.create({
+            sn: makeSN(),
+            service: comment.service,
+            area: comment.area,
+            clientName: comment.clientName,
+            clientPhone: phone,
+            description: comment.commentText || ('عميل تواصل من بوست جلب العملاء: ' + comment.postText).slice(0, 1000),
+            status: 'قيد المراجعة',
+            areaMatchingEnabled: false
+          });
+        } catch (err) {
+          if (err.code !== 11000 || attempt === 7) throw err;
+        }
+      }
+      comment.convertedOrderId = order._id;
+      comment.convertedOrderSN = order.sn;
+      comment.convertedAt = new Date();
+      await comment.save();
+      await writeAdminAudit(req, 'تحويل صاحب تعليق إلى طلب شغل', 'acquisition_comments', String(comment._id), 'تم إنشاء الطلب ' + order.sn);
+      return res.status(201).json({ message: 'تم تحويل صاحب التعليق إلى طلب شغل قيد المراجعة: ' + order.sn, order: { id: order._id, sn: order.sn } });
     } catch (err) { next(err); }
   });
 
