@@ -174,17 +174,18 @@ h+='class="flex-1 h-[52px] rounded-2xl inline-flex items-center ';
 h+='justify-center gap-1.5 text-[15px] font-black border border-slate-200" ';
 h+='style="background:#EEF2FF!important;color:#2E7CF6!important;-webkit-text-fill-color:#2E7CF6!important">🔗 منصات التواصل</a></div>';
 h+='</section></div></main>';
-document.getElementById('app').innerHTML=h+renderPublicContent();
+document.getElementById('app').innerHTML=renderPublicContent('top')+h+renderPublicContent('faq');
 }
 
-function renderPublicContent(){
+function renderPublicContent(section='top'){
   const c=state.publicContent||{announcement:'',faqs:[]};
   const faqs=Array.isArray(c.faqs)?c.faqs:[];
-  if(!c.maintenance&&!String(c.announcement||'').trim()&&!faqs.length)return '';
+  const isFaq=section==='faq';
+  if(isFaq?!faqs.length:(!c.maintenance&&!String(c.announcement||'').trim()))return '';
+  if(isFaq)return '<section class="mx-auto mt-6 mb-4 w-full max-w-[640px] px-3 sm:px-4"><details class="panel p-3"><summary class="cursor-pointer text-[12px] font-extrabold">الأسئلة الشائعة</summary><div class="mt-3 space-y-3">'+faqs.map(f=>'<div class="border-t pt-2"><p class="text-[11px] font-extrabold">'+escHtml(f.question)+'</p><p class="mt-1 text-[11px] leading-5 text-slate-600">'+escHtml(f.answer)+'</p></div>').join('')+'</div></details></section>';
   return '<section class="mx-auto mt-3 w-full max-w-[640px] px-3 sm:px-4 space-y-2">'+
     (c.maintenance?'<div class="panel border-amber-300 bg-amber-50 p-3 text-[12px] font-extrabold leading-6 text-amber-900">النظام في وضع الصيانة: '+escHtml(c.maintenanceMessage||'الخدمة متوقفة مؤقتًا. حاول لاحقًا.')+'</div>':'')+
     (String(c.announcement||'').trim()?'<div class="panel border-blue-200 bg-blue-50 p-3 text-[12px] font-bold leading-6">'+escHtml(c.announcement)+'</div>':'')+
-    (faqs.length?'<details class="panel p-3"><summary class="cursor-pointer text-[12px] font-extrabold">الأسئلة الشائعة</summary><div class="mt-3 space-y-3">'+faqs.map(f=>'<div class="border-t pt-2"><p class="text-[11px] font-extrabold">'+escHtml(f.question)+'</p><p class="mt-1 text-[11px] leading-5 text-slate-600">'+escHtml(f.answer)+'</p></div>').join('')+'</div></details>':'')+
     '</section>';
 }
 async function loadPublicContent(){
