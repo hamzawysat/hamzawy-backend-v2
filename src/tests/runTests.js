@@ -1013,8 +1013,8 @@ async function run() {
         .set('Host', 'www.hamzawy-sat.dynv6.net');
       assert.equal(r.status, 200);
       assert.match(r.text, /روابطنا الرسمية/);
-      assert.match(r.text, /src=["']\\/images\\/LOGO_UPLOAD_HERE\\/logo\\.png["']/);
-      assert.doesNotMatch(r.text, /raw\\.githubusercontent\\.com\\/hamzawysat\\/sonaa-app/);
+      assert.ok(r.text.includes('src="/images/LOGO_UPLOAD_HERE/logo.png"'));
+      assert.ok(!r.text.includes('raw.githubusercontent.com/hamzawysat/sonaa-app/'));
     });
 
     await test('homepage responds without exposing Express signature', async () => {
