@@ -19,8 +19,7 @@ function createAdminPlatformRouter({
   PageVisit,
   normalizePhone,
   bcrypt,
-  WorkLead,
-  normalizePhone
+  WorkLead
 }) {
   const router = express.Router();
   const requireValidLeadId = value => require('mongoose').isValidObjectId(value);
