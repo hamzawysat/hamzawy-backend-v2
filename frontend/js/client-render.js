@@ -161,6 +161,7 @@ function render(){
           <button type="button" onclick="setTab('subscriptions',false,'available')" class="client-home-action"><span>🎟️</span><strong>الاشتراكات</strong><i>‹</i></button>
           <a href="password.html?role=client&mode=account" class="client-home-action"><span>⚙️</span><strong>الإعدادات</strong><i>‹</i></a>
           <a href="/support.html?role=client" class="client-home-action"><span>🎧</span><strong>طلب دعم فني</strong><i>‹</i></a>
+          ${renderPublicContent('quick')}
         </div>
       </section>`;
     })():''}
@@ -513,7 +514,7 @@ ${state.tracked.acceptedOfferId && String(state.tracked.acceptedOfferId)===offer
     </div>`:''}
     ${state.tab==='profile'?'<section class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white"><div id="clientAccountFrameHost" class="w-full"></div></section>':''}
   </main>
-  ${renderPublicContent('faq')}
+
   `;
   const accountFrameHost=document.getElementById('clientAccountFrameHost');
   if(CLIENT_ACCOUNT_FRAME){if(accountFrameHost){CLIENT_ACCOUNT_FRAME.style.display='block';accountFrameHost.appendChild(CLIENT_ACCOUNT_FRAME);}else{CLIENT_ACCOUNT_FRAME.style.display='none';document.body.appendChild(CLIENT_ACCOUNT_FRAME);}}
