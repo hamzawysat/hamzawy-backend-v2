@@ -36,7 +36,8 @@ const adminConfigSchema = new mongoose.Schema({
     maxFanniSignupAttempts: { type: Number, min: 1, max: 100, default: 5 },
     walletPhone1: { type: String, trim: true, maxlength: 20, default: '' },
     walletPhone2: { type: String, trim: true, maxlength: 20, default: '' },
-    adminNotificationPreferences: { type: mongoose.Schema.Types.Mixed, default: () => ({}) }
+    adminNotificationPreferences: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+    workLeadSearchTerms: { type: [String], default: undefined }
   },
   content: {
     announcement: { type: String, trim: true, maxlength: 1000, default: '' },

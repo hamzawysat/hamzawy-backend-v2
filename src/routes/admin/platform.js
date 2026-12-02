@@ -3,6 +3,7 @@
 const express = require('express');
 const { resetMaintenanceCache } = require('../../utils/maintenanceCache');
 const { ADMIN_NOTIFICATION_CATEGORY_KEYS } = require('../../utils/adminNotificationPreferences');
+const { isActiveService } = require('../../services/serviceCatalog');
 
 function createAdminPlatformRouter({
   auth,
@@ -11,6 +12,7 @@ function createAdminPlatformRouter({
   writeAdminAudit,
   adminName,
   Order,
+  Service,
   Complaint,
   Client,
   Rating,
@@ -18,9 +20,171 @@ function createAdminPlatformRouter({
   AdminAuditLog,
   PageVisit,
   normalizePhone,
-  bcrypt
+  bcrypt,
+  WorkLead,
+  AcquisitionComment
 }) {
   const router = express.Router();
+  const requireValidLeadId = value => require('mongoose').isValidObjectId(value);
+
+
+  const DEFAULT_WORK_LEAD_TERMS = ['عايز فني كاميرات','تركيب كاميرات مراقبة','تركيب طبق دش','تغيير ليدات شاشة','تصليح شاشة','فني نجار','تركيب ريسيفر'];
+
+  router.get('/work-leads/search-terms', auth('admin'), async (req, res, next) => {
+    try {
+      const config = await getAdminConfig();
+      const stored = config.settings?.workLeadSearchTerms;
+      const terms = Array.isArray(stored) ? stored : DEFAULT_WORK_LEAD_TERMS;
+      return res.set('Cache-Control', 'no-store').json({ terms });
+    } catch (err) { next(err); }
+  });
+
+  router.put('/work-leads/search-terms', auth('admin'), async (req, res, next) => {
+    try {
+      const schema = Joi.object({ terms: Joi.array().max(50).items(Joi.string().trim().min(2).max(100)).required() }).required();
+      const { error, value } = schema.validate(req.body || {}, { abortEarly: false, stripUnknown: true });
+      if (error) return res.status(400).json({ message: 'قائمة كلمات البحث غير صحيحة (حتى 50 كلمة)' });
+      const terms = Array.from(new Set(value.terms.map(x => x.trim()).filter(Boolean)));
+      const config = await getAdminConfig();
+      config.set('settings.workLeadSearchTerms', terms);
+      await config.save();
+      await writeAdminAudit(req, 'تعديل كلمات البحث عن الليدات', 'work_leads', 'search_terms', JSON.stringify({ count: terms.length }));
+      return res.json({ message: 'تم حفظ كلمات البحث', terms });
+    } catch (err) { next(err); }
+  });
+
+  router.get('/work-leads', auth('admin'), async (req, res, next) => {
+    try {
+      const category = String(req.query.category || '').trim();
+      const filter = {};
+      if (['كاميرات','دش','شاشات','نجار'].includes(category)) filter.category = category;
+      const leads = await WorkLead.find(filter).sort({ createdAt: -1 }).limit(300).lean();
+      return res.set('Cache-Control', 'no-store').json({ leads });
+    } catch (err) { next(err); }
+  });
+
+  router.post('/work-leads', auth('admin'), async (req, res, next) => {
+    try {
+      const schema = Joi.object({
+        description: Joi.string().trim().min(3).max(1000).required(),
+        service: Joi.string().trim().min(2).max(100).required(),
+        category: Joi.string().valid('كاميرات','دش','شاشات','نجار').required(),
+        area: Joi.string().trim().min(2).max(150).required(),
+        clientName: Joi.string().trim().max(80).allow('').default(''),
+        phone: Joi.string().trim().max(20).allow('').default(''),
+        source: Joi.string().valid('facebook','manual','other').default('manual'),
+        sourceUrl: Joi.string().uri({ scheme: ['http','https'] }).max(1000).allow('').default(''),
+        sourceLabel: Joi.string().trim().max(100).allow('').default('')
+      }).required();
+      const { error, value } = schema.validate(req.body || {}, { abortEarly: false, stripUnknown: true });
+      if (error) return res.status(400).json({ message: 'راجع وصف الشغل والخدمة والتصنيف والمنطقة ورابط المصدر' });
+      if (!(await isActiveService(Service, value.service))) return res.status(400).json({ message: 'الخدمة غير مفعلة في كتالوج المنصة؛ اختر اسم خدمة معتمدًا قبل تسجيل الليد' });
+      const lead = await WorkLead.create({ ...value, createdBy: String(req.user?.name || 'الإدارة').slice(0,120) });
+      await writeAdminAudit(req, 'إضافة ليد شغل', 'work_leads', String(lead._id), 'تم تسجيل ليد يدويًا');
+      return res.status(201).json({ message: 'تم تسجيل الليد', lead });
+    } catch (err) { next(err); }
+  });
+
+  router.post('/work-leads/:id/convert', auth('admin'), async (req, res, next) => {
+    try {
+      if (!requireValidLeadId(req.params.id)) return res.status(400).json({ message: 'معرّف الليد غير صالح' });
+      const lead = await WorkLead.findById(req.params.id);
+      if (!lead) return res.status(404).json({ message: 'الليد غير موجود' });
+      if (lead.convertedOrderId) return res.status(409).json({ message: 'تم تحويل الليد إلى طلب بالفعل: ' + lead.convertedOrderSN });
+      const phone = normalizePhone(lead.phone || '');
+      if (!phone) return res.status(400).json({ message: 'أضف رقم هاتف صحيحًا لليد قبل تحويله إلى طلب' });
+      if (!(await isActiveService(Service, lead.service))) return res.status(400).json({ message: 'الخدمة لم تعد مفعلة في كتالوج المنصة؛ حدّث بيانات الليد قبل التحويل' });
+      const makeSN = () => 'SN' + String(Math.floor(100000 + Math.random() * 900000));
+      let order = null;
+      for (let attempt = 0; attempt < 8 && !order; attempt++) {
+        try {
+          order = await Order.create({
+            sn: makeSN(),
+            service: lead.service,
+            area: lead.area,
+            clientName: lead.clientName || 'عميل من ليدات الشغل',
+            clientPhone: phone,
+            description: lead.description,
+            status: 'قيد المراجعة',
+            areaMatchingEnabled: false
+          });
+        } catch (err) {
+          if (err.code !== 11000 || attempt === 7) throw err;
+        }
+      }
+      lead.convertedOrderId = order._id;
+      lead.convertedOrderSN = order.sn;
+      lead.convertedAt = new Date();
+      await lead.save();
+      await writeAdminAudit(req, 'تحويل ليد إلى طلب شغل', 'work_leads', String(lead._id), 'تم إنشاء الطلب ' + order.sn);
+      return res.status(201).json({ message: 'تم تحويل الليد إلى طلب شغل قيد المراجعة: ' + order.sn, order: { id: order._id, sn: order.sn } });
+    } catch (err) { next(err); }
+  });
+
+
+  router.get('/acquisition-comments', auth('admin'), async (req, res, next) => {
+    try {
+      const comments = await AcquisitionComment.find({}).sort({ createdAt: -1 }).limit(300).lean();
+      return res.set('Cache-Control', 'no-store').json({ comments });
+    } catch (err) { next(err); }
+  });
+
+  router.post('/acquisition-comments', auth('admin'), async (req, res, next) => {
+    try {
+      const schema = Joi.object({
+        clientName: Joi.string().trim().min(2).max(80).required(),
+        phone: Joi.string().trim().min(7).max(20).required(),
+        category: Joi.string().valid('كاميرات','دش','شاشات','نجار').required(),
+        service: Joi.string().trim().min(2).max(100).required(),
+        area: Joi.string().trim().min(2).max(150).required(),
+        commentText: Joi.string().trim().max(1000).allow('').default(''),
+        postText: Joi.string().trim().max(2000).allow('').default('')
+      }).required();
+      const { error, value } = schema.validate(req.body || {}, { abortEarly: false, stripUnknown: true });
+      if (error) return res.status(400).json({ message: 'راجع اسم صاحب التعليق ورقم الهاتف والخدمة والمنطقة' });
+      if (!normalizePhone(value.phone)) return res.status(400).json({ message: 'رقم الهاتف غير صالح' });
+      if (!(await isActiveService(Service, value.service))) return res.status(400).json({ message: 'الخدمة غير مفعلة في كتالوج المنصة؛ اختر خدمة معتمدة' });
+      const comment = await AcquisitionComment.create({ ...value, createdBy: String(req.user?.name || 'الإدارة').slice(0,120) });
+      await writeAdminAudit(req, 'إضافة صاحب تعليق من بوست جلب العملاء', 'acquisition_comments', String(comment._id), 'تم إدخاله يدويًا بواسطة الأدمن');
+      return res.status(201).json({ message: 'تم تسجيل صاحب التعليق', comment });
+    } catch (err) { next(err); }
+  });
+
+  router.post('/acquisition-comments/:id/convert', auth('admin'), async (req, res, next) => {
+    try {
+      if (!requireValidLeadId(req.params.id)) return res.status(400).json({ message: 'معرّف صاحب التعليق غير صالح' });
+      const comment = await AcquisitionComment.findById(req.params.id);
+      if (!comment) return res.status(404).json({ message: 'صاحب التعليق غير موجود' });
+      if (comment.convertedOrderId) return res.status(409).json({ message: 'تم تحويله إلى طلب بالفعل: ' + comment.convertedOrderSN });
+      const phone = normalizePhone(comment.phone || '');
+      if (!phone) return res.status(400).json({ message: 'رقم الهاتف غير صالح؛ حدّث بيانات صاحب التعليق' });
+      if (!(await isActiveService(Service, comment.service))) return res.status(400).json({ message: 'الخدمة لم تعد مفعلة في كتالوج المنصة؛ حدّث بيانات صاحب التعليق' });
+      const makeSN = () => 'SN' + String(Math.floor(100000 + Math.random() * 900000));
+      let order = null;
+      for (let attempt = 0; attempt < 8 && !order; attempt++) {
+        try {
+          order = await Order.create({
+            sn: makeSN(),
+            service: comment.service,
+            area: comment.area,
+            clientName: comment.clientName,
+            clientPhone: phone,
+            description: comment.commentText || ('عميل تواصل من بوست جلب العملاء: ' + comment.postText).slice(0, 1000),
+            status: 'قيد المراجعة',
+            areaMatchingEnabled: false
+          });
+        } catch (err) {
+          if (err.code !== 11000 || attempt === 7) throw err;
+        }
+      }
+      comment.convertedOrderId = order._id;
+      comment.convertedOrderSN = order.sn;
+      comment.convertedAt = new Date();
+      await comment.save();
+      await writeAdminAudit(req, 'تحويل صاحب تعليق إلى طلب شغل', 'acquisition_comments', String(comment._id), 'تم إنشاء الطلب ' + order.sn);
+      return res.status(201).json({ message: 'تم تحويل صاحب التعليق إلى طلب شغل قيد المراجعة: ' + order.sn, order: { id: order._id, sn: order.sn } });
+    } catch (err) { next(err); }
+  });
 
   router.get('/settings', auth('admin'), async (req, res, next) => {
     try {

@@ -29,6 +29,8 @@ const AdminConfig = require('../models/AdminConfig');
 const AdminAuditLog = require('../models/AdminAuditLog');
 const SupportCase = require('../models/SupportCase');
 const PageVisit = require('../models/PageVisit');
+const WorkLead = require('../models/WorkLead');
+const AcquisitionComment = require('../models/AcquisitionComment');
 
 const {
   CATEGORIES,
@@ -452,6 +454,7 @@ router.use(createAdminPlatformRouter({
   writeAdminAudit,
   adminName,
   Order,
+  Service,
   Complaint,
   Client,
   Rating,
@@ -459,7 +462,9 @@ router.use(createAdminPlatformRouter({
   AdminAuditLog,
   PageVisit,
   normalizePhone,
-  bcrypt
+  bcrypt,
+  WorkLead,
+  AcquisitionComment
 }));
 router.use(createAdminOperationsRouter({
   Region,

@@ -51,7 +51,7 @@ const PERMISSION_SECTIONS = {
   clients: [/^\/clients(\/|$)/, /^\/account-activity\/summary$/],
   topups: [/^\/topup-requests(\/|$)/],
   pricing: [/^\/pricing(\/|$)/],
-  settings: [/^\/settings(\/|$)/],
+  settings: [/^\/settings(\/|$)/, /^\/work-leads(\/|$)/, /^\/acquisition-comments(\/|$)/],
   content: [/^\/content(\/|$)/],
   support: [/^\/support(\/|$)/],
   regions: [/^\/regions(\/|$)/],

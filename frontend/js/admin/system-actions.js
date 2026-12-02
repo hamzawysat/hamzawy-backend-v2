@@ -21,7 +21,7 @@ async function loadPricing(){try{const data=await tryApi(['/api/admin/pricing'],
 async function savePricing(){const raw={check:document.getElementById('price-check')?.value,commission:document.getElementById('price-commission')?.value,minOffer:document.getElementById('price-min')?.value,maxOffer:document.getElementById('price-max')?.value};const values={check:Number(raw.check),commission:Number(raw.commission),minOffer:Number(raw.minOffer),maxOffer:Number(raw.maxOffer)};if(Object.values(values).some(v=>!Number.isFinite(v))||values.check<0||values.commission<0||values.commission>100||values.minOffer<1||values.maxOffer<values.minOffer)return showToast('راجع القيم: العمولة 0–100 والحدود السعرية صحيحة','error');const btn=document.getElementById('save-pricing-btn');if(btn)btn.disabled=true;try{const data=await tryApi(['/api/admin/pricing'],{method:'PUT',body:JSON.stringify(values)});state.pricing=data.pricing||values;state.pricingHistory=Array.isArray(data.history)?data.history:state.pricingHistory;showToast(data.message||'تم حفظ الأسعار');render();}catch(e){showToast(e.message||'تعذر حفظ الأسعار','error');}finally{if(btn)btn.disabled=false;}}
 
 
-async function loadSettings(){try{const data=await tryApi(['/api/admin/settings'],{method:'GET'});state.settings=data.settings||state.settings;if(state.tab==='settings')render();}catch(e){showToast(e.message||'تعذر تحميل الإعدادات','error');}}
+async function loadSettings(){try{const data=await tryApi(['/api/admin/settings'],{method:'GET'});state.settings=data.settings||state.settings;await loadWorkLeads(false);await loadAcquisitionComments(false);if(state.tab==='settings')render();}catch(e){showToast(e.message||'تعذر تحميل الإعدادات','error');}}
 
 
 async function saveSettings(){
