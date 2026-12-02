@@ -495,9 +495,10 @@ app.use('/frontend', (req, res, next) => {
   dotfiles: 'ignore'
 }));
 
-// Keep the public SATVIEW download page available on the main domain.
+// Serve the current local SATVIEW download page for both public URL variants.
+// Keep /download.html on this domain; never send visitors to the retired GitHub Pages copy.
 app.get('/download.html', (req, res) => {
-  return res.redirect(302, 'https://hamzawysat.github.io/hamzawy-download/');
+  return res.sendFile(path.join(frontendPath, 'download.html'));
 });
 
 app.use(express.static(frontendPath, {

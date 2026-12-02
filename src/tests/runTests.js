@@ -992,6 +992,15 @@ async function run() {
       assert.equal(r.headers.location, 'https://www.hamzawy-sat.dynv6.net/download.html');
     });
 
+    await test('download.html serves the current local SATVIEW page and logo without external redirects', async () => {
+      const r = await request(app).get('/download.html')
+        .set('Host', 'www.hamzawy-sat.dynv6.net');
+      assert.equal(r.status, 200);
+      assert.match(r.text, /تحميل تطبيق SATVIEW/);
+      assert.match(r.text, /src=["']\/images\/LOGO_UPLOAD_HERE\/logo\.png["']/);
+      assert.doesNotMatch(r.headers.location || '', /github\.io\/hamzawy-download/);
+    });
+
     await test('download page is served on the main domain without leaving it', async () => {
       const r = await request(app).get('/download')
         .set('Host', 'www.hamzawy-sat.dynv6.net');
