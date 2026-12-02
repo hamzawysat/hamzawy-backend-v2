@@ -453,6 +453,7 @@ router.use(createAdminPlatformRouter({
   writeAdminAudit,
   adminName,
   Order,
+  Service,
   Complaint,
   Client,
   Rating,
