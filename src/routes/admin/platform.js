@@ -31,7 +31,7 @@ function createAdminPlatformRouter({
     try {
       const config = await getAdminConfig();
       const stored = config.settings?.workLeadSearchTerms;
-      const terms = Array.isArray(stored) && stored.length ? stored : DEFAULT_WORK_LEAD_TERMS;
+      const terms = Array.isArray(stored) ? stored : DEFAULT_WORK_LEAD_TERMS;
       return res.set('Cache-Control', 'no-store').json({ terms });
     } catch (err) { next(err); }
   });
