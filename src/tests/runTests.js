@@ -1008,11 +1008,13 @@ async function run() {
       assert.match(r.text, /تحميل تطبيق ساتڤيو/);
     });
 
-    await test('official links page is served on the main domain without leaving it', async () => {
+    await test('official links page uses the unified local SATVIEW logo without external image dependencies', async () => {
       const r = await request(app).get('/links')
         .set('Host', 'www.hamzawy-sat.dynv6.net');
       assert.equal(r.status, 200);
       assert.match(r.text, /روابطنا الرسمية/);
+      assert.match(r.text, /src=["']\\/images\\/LOGO_UPLOAD_HERE\\/logo\\.png["']/);
+      assert.doesNotMatch(r.text, /raw\\.githubusercontent\\.com\\/hamzawysat\\/sonaa-app/);
     });
 
     await test('homepage responds without exposing Express signature', async () => {
