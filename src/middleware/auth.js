@@ -52,6 +52,7 @@ const PERMISSION_SECTIONS = {
   topups: [/^\/topup-requests(\/|$)/],
   pricing: [/^\/pricing(\/|$)/],
   settings: [/^\/settings(\/|$)/],
+  workLeads: [/^\/work-leads(\/|$)/],
   content: [/^\/content(\/|$)/],
   support: [/^\/support(\/|$)/],
   regions: [/^\/regions(\/|$)/],
