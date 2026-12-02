@@ -199,6 +199,7 @@ function renderContent(){
         <button type="button" onclick="setTab('myOffers')" class="fanni-home-action"><span>📊</span><strong>التقارير</strong><i>‹</i></button>
         <button type="button" onclick="setTab('profile')" class="fanni-home-action"><span>⚙️</span><strong>الإعدادات</strong><i>‹</i></button>
         <button type="button" onclick="openTechnicianSection('support')" class="fanni-home-action"><span>🎧</span><strong>طلب دعم فني</strong><i>‹</i></button>
+        ${renderFanniPublicContent('quick')}
       </div>
       ${!approved?`<div class="fanni-home-review-note">حسابك ${esc(status)}. تقدر تراجع بياناتك، وإرسال العروض وشحن المحفظة متاحان بعد اعتماد الإدارة.</div>`:''}
     </section>`:''}
@@ -418,7 +419,7 @@ function renderContent(){
   </div>
  </div>`:''}
  </main>
-  ${renderFanniPublicContent('faq')}
+  ${authenticated?'':renderFanniPublicContent('faq')}
 
  
   ${globalRefreshInProgress?`<style>.global-refresh.is-refreshing svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}</style>`:''}
@@ -526,4 +527,4 @@ function render(options = {}){
     if (root) root.innerHTML = '<main class="mx-auto max-w-[680px] p-6"><section class="empty-state panel p-6 text-center" role="alert"><p class="font-extrabold">تعذر عرض بيانات الصفحة حاليًا.</p><p class="mt-2 text-sm text-slate-500">حاول إعادة تحميل الصفحة.</p><button type="button" onclick="location.reload()" class="primary-btn mt-4 px-5 py-3">إعادة المحاولة</button></section></main>';
   }
 }
-function renderFanniPublicContent(section='top'){const c=state.publicContent||{announcement:'',faqs:[]};const faqs=Array.isArray(c.faqs)?c.faqs:[];if(section==='faq'){if(!faqs.length)return '';return '<section class="mx-auto mt-6 mb-4 w-full max-w-[640px] px-3"><details class="panel p-3"><summary class="cursor-pointer text-[12px] font-extrabold">الأسئلة الشائعة</summary><div class="mt-3 space-y-3">'+faqs.map(f=>'<div class="border-t pt-2"><p class="text-[11px] font-extrabold">'+esc(f.question)+'</p><p class="mt-1 text-[11px] leading-5 text-slate-600">'+esc(f.answer)+'</p></div>').join('')+'</div></details></section>';}if(!String(c.announcement||'').trim())return '';return '<section class="mx-auto mt-3 w-full max-w-[640px] space-y-2"><div class="panel border-blue-200 bg-blue-50 p-3 text-[12px] font-bold leading-6">'+esc(c.announcement)+'</div></section>';}
+function renderFanniPublicContent(section='top'){const c=state.publicContent||{announcement:'',faqs:[]};const faqs=Array.isArray(c.faqs)?c.faqs:[];if(section==='quick'){if(!faqs.length)return '';return '<details class="fanni-home-action" style="display:block!important;min-height:48px;padding:10px 12px!important"><summary class="flex w-full cursor-pointer list-none items-center gap-3"><span>❔</span><strong class="flex-1">الأسئلة الشائعة</strong><i>＋</i></summary><div class="mt-3 space-y-3 rounded-xl border border-slate-200 bg-white p-3">'+faqs.map(f=>'<div class="border-t pt-2"><p class="text-[11px] font-extrabold">'+esc(f.question)+'</p><p class="mt-1 text-[11px] leading-5 text-slate-600">'+esc(f.answer)+'</p></div>').join('')+'</div></details>';}if(section==='faq'){if(!faqs.length)return '';return '<section class="mx-auto mt-6 mb-4 w-full max-w-[640px] px-3"><details class="panel p-3"><summary class="cursor-pointer text-[12px] font-extrabold">الأسئلة الشائعة</summary><div class="mt-3 space-y-3">'+faqs.map(f=>'<div class="border-t pt-2"><p class="text-[11px] font-extrabold">'+esc(f.question)+'</p><p class="mt-1 text-[11px] leading-5 text-slate-600">'+esc(f.answer)+'</p></div>').join('')+'</div></details></section>';}if(!String(c.announcement||'').trim())return '';return '<section class="mx-auto mt-3 w-full max-w-[640px] space-y-2"><div class="panel border-blue-200 bg-blue-50 p-3 text-[12px] font-bold leading-6">'+esc(c.announcement)+'</div></section>';}
