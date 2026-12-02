@@ -105,7 +105,8 @@ function createAdminPlatformRouter({
             clientName: lead.clientName || 'عميل من ليدات الشغل',
             clientPhone: phone,
             description: lead.description,
-            status: 'قيد المراجعة',
+            status: 'تم النشر',
+            expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
             areaMatchingEnabled: false
           });
         } catch (err) {
@@ -117,7 +118,7 @@ function createAdminPlatformRouter({
       lead.convertedAt = new Date();
       await lead.save();
       await writeAdminAudit(req, 'تحويل ليد إلى طلب شغل', 'work_leads', String(lead._id), 'تم إنشاء الطلب ' + order.sn);
-      return res.status(201).json({ message: 'تم تحويل الليد إلى طلب شغل قيد المراجعة: ' + order.sn, order: { id: order._id, sn: order.sn } });
+      return res.status(201).json({ message: 'تم تحويل الليد ونشر الطلب للفنيين: ' + order.sn, order: { id: order._id, sn: order.sn } });
     } catch (err) { next(err); }
   });
 
@@ -170,7 +171,8 @@ function createAdminPlatformRouter({
             clientName: comment.clientName,
             clientPhone: phone,
             description: comment.commentText || ('عميل تواصل من بوست جلب العملاء: ' + comment.postText).slice(0, 1000),
-            status: 'قيد المراجعة',
+            status: 'تم النشر',
+            expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
             areaMatchingEnabled: false
           });
         } catch (err) {
@@ -182,7 +184,7 @@ function createAdminPlatformRouter({
       comment.convertedAt = new Date();
       await comment.save();
       await writeAdminAudit(req, 'تحويل صاحب تعليق إلى طلب شغل', 'acquisition_comments', String(comment._id), 'تم إنشاء الطلب ' + order.sn);
-      return res.status(201).json({ message: 'تم تحويل صاحب التعليق إلى طلب شغل قيد المراجعة: ' + order.sn, order: { id: order._id, sn: order.sn } });
+      return res.status(201).json({ message: 'تم تحويل صاحب التعليق ونشر الطلب للفنيين: ' + order.sn, order: { id: order._id, sn: order.sn } });
     } catch (err) { next(err); }
   });
 
