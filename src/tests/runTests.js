@@ -508,6 +508,11 @@ async function run() {
       for (const label of ['سجل المهام', 'التقارير', 'الإعدادات', 'طلب دعم فني']) {
         assert.ok(technicianRender.includes(label), 'technician quick actions are missing ' + label);
       }
+      assert.ok(clientRender.includes("renderPublicContent('quick')"), 'client FAQ must be the final quick action');
+      assert.ok(clientAccount.includes("if(section==='quick')"), 'client FAQ quick action must render from the shared FAQ data');
+      assert.ok(!clientRender.includes("renderPublicContent('faq')"), 'client FAQ must not remain below the dashboard where floating store ads can cover it');
+      assert.ok(technicianRender.includes("renderFanniPublicContent('quick')"), 'technician FAQ must be the final quick action');
+      assert.ok(technicianRender.includes("${authenticated?'':renderFanniPublicContent('faq')}"), 'technician login may retain its standalone FAQ while authenticated dashboard FAQ stays in quick actions');
     });
 
     await test('client and technician store pages load the shared Arabic search before the catalog UI', async () => {
