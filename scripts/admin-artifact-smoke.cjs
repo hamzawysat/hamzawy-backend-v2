@@ -79,7 +79,54 @@ async function main() {
     for (const forbidden of ['editor.backup.html', 'admin-setup.html', 'js/admin-setup.js']) {
       if (manifest.files.includes(forbidden)) throw new Error('Unexpected non-release file included: ' + forbidden);
     }
-    console.log('Independent admin artifact browser smoke passed:', manifest.files.length, 'files; same-origin API mock responded; no missing assets or page errors.');
+
+    // Exercise the actual work-leads UI module in Chromium: search must open a new tab,
+    // WhatsApp actions must carry a prepared message, and pasted post text must fill known fields.
+    const leadsPage = await browser.newPage();
+    await leadsPage.context().route('https://www.facebook.com/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Facebook search test</title>' }));
+    await leadsPage.setContent('<!doctype html><html><body></body></html>');
+    await leadsPage.addScriptTag({ path: path.join(__dirname, '../frontend/js/admin/work-leads.js') });
+    await leadsPage.evaluate(() => {
+      window.state = {
+        workLeadSearchTerms: ['تركيب كاميرات مراقبة'],
+        workLeads: [{ _id: 'lead-smoke', description: 'تركيب كاميرات', category: 'كاميرات', area: 'المعادي', createdAt: new Date().toISOString(), source: 'facebook', sourceUrl: 'https://www.facebook.com/groups/demo/posts/1', phone: '01012345678', clientName: 'عميل تجريبي', service: 'تركيب كاميرات', convertedOrderSN: '' }],
+        workLeadCategory: 'all',
+        acquisitionComments: [{ _id: 'comment-smoke', clientName: 'صاحب تعليق', phone: '01012345679', category: 'كاميرات', service: 'تركيب كاميرات', area: 'المعادي', createdAt: new Date().toISOString(), convertedOrderSN: '' }]
+      };
+      window.escHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+      document.body.innerHTML = renderWorkLeadsPanel();
+    });
+    const searchLink = leadsPage.locator('a[data-lead-search]');
+    if (await searchLink.getAttribute('target') !== '_blank') throw new Error('Facebook search link must open in a new tab');
+    const searchHref = await searchLink.getAttribute('href');
+    if (!searchHref || !searchHref.includes('facebook.com/search/posts/?q=')) throw new Error('Facebook search URL is invalid');
+    const [facebookTab] = await Promise.all([leadsPage.context().waitForEvent('page'), searchLink.click()]);
+    await facebookTab.waitForLoadState('domcontentloaded');
+    if (!facebookTab.url().includes('facebook.com/search/posts/')) throw new Error('Facebook search did not open in a separate tab');
+    await facebookTab.close();
+
+    const leadWhatsApp = leadsPage.locator('a[href^="https://wa.me/"]').first();
+    const leadWhatsAppHref = await leadWhatsApp.getAttribute('href');
+    if (!leadWhatsAppHref || !leadWhatsAppHref.includes('wa.me/201012345678?text=')) throw new Error('Lead WhatsApp action does not normalize the Egyptian number or include a prepared message');
+    await leadsPage.evaluate(() => { document.body.innerHTML = renderAcquisitionPostsPanel(); });
+    const commentWhatsApp = leadsPage.locator('a[href^="https://wa.me/"]').first();
+    if (!(await commentWhatsApp.getAttribute('href'))?.includes('wa.me/201012345679?text=')) throw new Error('Commenter WhatsApp action is missing');
+
+    await leadsPage.evaluate(() => {
+      document.body.innerHTML = '<input id="work-lead-url"><select id="work-lead-source"><option value="facebook">Facebook</option><option value="other">Other</option></select><input id="work-lead-source-label"><textarea id="work-lead-description"></textarea><input id="work-lead-phone"><select id="work-lead-category"><option value="كاميرات">كاميرات</option><option value="دش">دش</option></select><input id="work-lead-service"><input id="work-lead-area">';
+      let prevented = false;
+      handleWorkLeadUrlPaste({ clipboardData: { getData: () => 'محتاج تركيب كاميرات مراقبة في المنطقة: المعادي رقم 01012345678 https://www.facebook.com/groups/demo/posts/456' }, preventDefault: () => { prevented = true; } });
+      if (!prevented || !document.getElementById('work-lead-url').value.includes('/posts/456') ||
+          document.getElementById('work-lead-source').value !== 'facebook' ||
+          document.getElementById('work-lead-category').value !== 'كاميرات' ||
+          document.getElementById('work-lead-phone').value !== '01012345678' ||
+          document.getElementById('work-lead-area').value !== 'المعادي' ||
+          !document.getElementById('work-lead-description').value.includes('تركيب كاميرات')) {
+        throw new Error('Pasting a Facebook post did not populate the available lead fields');
+      }
+    });
+    await leadsPage.close();
+    console.log('Independent admin artifact browser smoke passed:', manifest.files.length, 'files; admin pages loaded; work-lead search opened a new tab; WhatsApp links and post-paste autofill passed; no missing assets or page errors.');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
