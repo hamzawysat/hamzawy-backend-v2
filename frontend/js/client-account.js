@@ -181,7 +181,8 @@ function renderPublicContent(section='top'){
   const c=state.publicContent||{announcement:'',faqs:[]};
   const faqs=Array.isArray(c.faqs)?c.faqs:[];
   const isFaq=section==='faq';
-  if(isFaq?!faqs.length:(!c.maintenance&&!String(c.announcement||'').trim()))return '';
+  const isQuick=section==='quick';
+  if((isFaq||isQuick)?!faqs.length:(!c.maintenance&&!String(c.announcement||'').trim()))return '';
   if(section==='quick'){if(!faqs.length)return '';return '<details class="client-home-action" style="display:block!important;min-height:48px;padding:10px 12px!important"><summary class="flex w-full cursor-pointer list-none items-center gap-3"><span>❔</span><strong class="flex-1">الأسئلة الشائعة</strong><i>＋</i></summary><div class="mt-3 space-y-3 rounded-xl border border-slate-200 bg-white p-3">'+faqs.map(f=>'<div class="border-t pt-2"><p class="text-[11px] font-extrabold">'+escHtml(f.question)+'</p><p class="mt-1 text-[11px] leading-5 text-slate-600">'+escHtml(f.answer)+'</p></div>').join('')+'</div></details>';}
   if(isFaq)return '<section class="mx-auto mt-6 mb-4 w-full max-w-[640px] px-3 sm:px-4"><details class="panel p-3"><summary class="cursor-pointer text-[12px] font-extrabold">الأسئلة الشائعة</summary><div class="mt-3 space-y-3">'+faqs.map(f=>'<div class="border-t pt-2"><p class="text-[11px] font-extrabold">'+escHtml(f.question)+'</p><p class="mt-1 text-[11px] leading-5 text-slate-600">'+escHtml(f.answer)+'</p></div>').join('')+'</div></details></section>';
   return '<section class="mx-auto mt-3 w-full max-w-[640px] px-3 sm:px-4 space-y-2">'+
