@@ -3,6 +3,7 @@
 const express = require('express');
 const { resetMaintenanceCache } = require('../../utils/maintenanceCache');
 const { ADMIN_NOTIFICATION_CATEGORY_KEYS } = require('../../utils/adminNotificationPreferences');
+const { isActiveService } = require('../../services/serviceCatalog');
 
 function createAdminPlatformRouter({
   auth,
@@ -11,6 +12,7 @@ function createAdminPlatformRouter({
   writeAdminAudit,
   adminName,
   Order,
+  Service,
   Complaint,
   Client,
   Rating,
@@ -75,6 +77,7 @@ function createAdminPlatformRouter({
       }).required();
       const { error, value } = schema.validate(req.body || {}, { abortEarly: false, stripUnknown: true });
       if (error) return res.status(400).json({ message: 'راجع وصف الشغل والخدمة والتصنيف والمنطقة ورابط المصدر' });
+      if (!(await isActiveService(Service, value.service))) return res.status(400).json({ message: 'الخدمة غير مفعلة في كتالوج المنصة؛ اختر اسم خدمة معتمدًا قبل تسجيل الليد' });
       const lead = await WorkLead.create({ ...value, createdBy: String(req.user?.name || 'الإدارة').slice(0,120) });
       await writeAdminAudit(req, 'إضافة ليد شغل', 'work_leads', String(lead._id), 'تم تسجيل ليد يدويًا');
       return res.status(201).json({ message: 'تم تسجيل الليد', lead });
@@ -89,6 +92,7 @@ function createAdminPlatformRouter({
       if (lead.convertedOrderId) return res.status(409).json({ message: 'تم تحويل الليد إلى طلب بالفعل: ' + lead.convertedOrderSN });
       const phone = normalizePhone(lead.phone || '');
       if (!phone) return res.status(400).json({ message: 'أضف رقم هاتف صحيحًا لليد قبل تحويله إلى طلب' });
+      if (!(await isActiveService(Service, lead.service))) return res.status(400).json({ message: 'الخدمة لم تعد مفعلة في كتالوج المنصة؛ حدّث بيانات الليد قبل التحويل' });
       const makeSN = () => 'SN' + String(Math.floor(100000 + Math.random() * 900000));
       let order = null;
       for (let attempt = 0; attempt < 8 && !order; attempt++) {
