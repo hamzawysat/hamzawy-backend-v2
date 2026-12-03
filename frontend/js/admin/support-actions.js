@@ -41,7 +41,7 @@ async function loadContent(){
 
 
 async function importDefaultSatviewFaqs(){
- if(!confirm('إضافة 14 سؤالًا للعملاء و18 سؤالًا للفنيين؟ سيتم الاحتفاظ بكل الأسئلة الموجودة وتجاوز أي سؤال مكرر.'))return;
+ if(!confirm('إضافة 15 سؤالًا للعملاء و18 سؤالًا للفنيين؟ سيتم الاحتفاظ بكل الأسئلة الموجودة وتجاوز أي سؤال مكرر.'))return;
  const btn=document.getElementById('import-default-faqs-btn');
  if(btn)btn.disabled=true;
  try{
