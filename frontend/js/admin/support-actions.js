@@ -40,32 +40,45 @@ async function loadContent(){
 }
 
 
-async function importDefaultSatviewFaqs(){
- if(!confirm('إضافة 15 سؤالًا للعملاء و18 سؤالًا للفنيين؟ سيتم الاحتفاظ بكل الأسئلة الموجودة وتجاوز أي سؤال مكرر.'))return;
- const btn=document.getElementById('import-default-faqs-btn');
- if(btn)btn.disabled=true;
- try{
-  const data=await tryApi(['/api/admin/content/faqs/import-defaults'],{method:'POST',body:JSON.stringify({})});
-  const draft=state.content||{announcement:'',faqs:[]};
-  const serverContent=data.content||{};
-  const localFaqs=Array.isArray(draft.faqs)?draft.faqs:[];
-  const mergedFaqs=localFaqs.slice();
-  const faqKey=item=>String(item?.question||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ـ/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar')+'|'+String(item?.audience||'client');
-  const knownFaqs=new Set(mergedFaqs.map(faqKey));
-  for(const faq of (Array.isArray(serverContent.faqs)?serverContent.faqs:[])){
-   const key=faqKey(faq);
-   if(!knownFaqs.has(key)){mergedFaqs.push(faq);knownFaqs.add(key);}
-  }
-  state.content={...serverContent,...draft,faqs:mergedFaqs};
-  writeAdminContentDraft();
-  showToast((data.message||'تم استيراد الأسئلة')+' — أضيف: '+Number(data.addedCount||0)+'، تم تجاوز المكرر: '+Number(data.skippedCount||0));
-  render();
- }catch(e){
-  showToast(e.message||'تعذر استيراد الأسئلة؛ لم يتم تغيير الأسئلة الموجودة','error');
- }finally{
-  const currentBtn=document.getElementById('import-default-faqs-btn');
-  if(currentBtn)currentBtn.disabled=false;
+function parseFaqCsv(source){
+ const input=String(source||'').replace(/^\uFEFF/,'');
+ const rows=[];let row=[];let field='';let quoted=false;
+ for(let i=0;i<input.length;i++){
+  const ch=input[i];
+  if(quoted){if(ch==='"'&&input[i+1]==='"'){field+='"';i++;}else if(ch==='"')quoted=false;else field+=ch;}
+  else if(ch==='"'&&field==='')quoted=true;
+  else if(ch===','){row.push(field);field='';}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&input[i+1]==='\n')i++;row.push(field);field='';if(row.some(v=>String(v).trim()!==''))rows.push(row);row=[];}
+  else field+=ch;
  }
+ if(quoted)throw new Error('علامة اقتباس غير مكتملة في ملف CSV.');
+ row.push(field);if(row.some(v=>String(v).trim()!==''))rows.push(row);
+ if(rows.length<2)throw new Error('الملف فارغ أو لا يحتوي على أسئلة.');
+ const headers=rows.shift().map(v=>String(v||'').trim().toLowerCase());
+ const idx=names=>headers.findIndex(v=>names.includes(v));
+ const ai=idx(['audience','الجمهور']),qi=idx(['question','السؤال']),ei=idx(['answer','الإجابة','الاجابة']);
+ if(ai<0||qi<0||ei<0)throw new Error('الأعمدة المطلوبة: audience, question, answer.');
+ const map={client:'client',customer:'client','العميل':'client','العملاء':'client',fanni:'fanni',technician:'fanni','الفني':'fanni','الفنيين':'fanni',both:'both','الكل':'both','كلاهما':'both','العميل والفني':'both'};
+ return rows.map((values,i)=>{
+  const audience=map[String(values[ai]||'').trim().toLowerCase()],question=String(values[qi]||'').trim(),answer=String(values[ei]||'').trim();
+  if(!audience)throw new Error('الجمهور غير صحيح في الصف '+(i+2)+'.');
+  if(question.length<2||question.length>250||answer.length<2||answer.length>1000)throw new Error('السؤال أو الإجابة غير صالحين في الصف '+(i+2)+'.');
+  return {audience,question,answer,active:true};
+ });
+}
+function faqImportKey(item){return String(item?.question||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ـ/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');}
+async function importFaqsFromCsv(input){
+ const file=input?.files?.[0];if(!file)return;
+ try{
+  if(file.size>1048576)throw new Error('حجم ملف CSV يجب ألا يتجاوز 1 ميجابايت.');
+  const imported=parseFaqCsv(await file.text()),current=Array.isArray(state.content?.faqs)?state.content.faqs:[],merged=current.slice();
+  const seen=new Set(merged.map(item=>faqImportKey(item)+'|'+String(item?.audience||'client')));let added=0,skipped=0;
+  for(const item of imported){const key=faqImportKey(item),audience=String(item.audience);if(seen.has(key+'|both')||seen.has(key+'|'+audience)){skipped++;continue;}merged.push(item);seen.add(key+'|'+audience);added++;}
+  if(merged.length>100)throw new Error('تجاوز الاستيراد الحد الأقصى وهو 100 سؤال؛ لم يتم تغيير القائمة.');
+  state.content=state.content||{announcement:'',faqs:[]};state.content.faqs=merged;writeAdminContentDraft();
+  showToast('تم استيراد CSV — أضيف: '+added+'، المكرر: '+skipped);render();
+ }catch(error){showToast(error.message||'تعذر استيراد ملف CSV؛ لم يتم تغيير الأسئلة','error');}
+ finally{input.value='';}
 }
 
 
