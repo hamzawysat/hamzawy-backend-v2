@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { DEFAULT_SATVIEW_FAQS, mergeDefaultSatviewFaqs } = require('../utils/defaultSatviewFaqs');
 
 assert.equal(DEFAULT_SATVIEW_FAQS.filter(item => item.audience === 'client').length, 14);
@@ -37,5 +39,15 @@ assert.throws(
   }))),
   error => error && error.code === 'FAQ_LIMIT_EXCEEDED'
 );
+
+const read = relative => fs.readFileSync(path.join(__dirname, '../../', relative), 'utf8');
+const adminFaqUi = read('frontend/js/admin/support-render.js');
+const adminFaqActions = read('frontend/js/admin/support-actions.js');
+const adminFaqRoute = read('src/routes/admin/platform.js');
+assert.ok(adminFaqUi.includes('import-default-faqs-btn'), 'admin content editor must expose the bulk import button');
+assert.ok(adminFaqActions.includes('function importDefaultSatviewFaqs()'), 'bulk import button must call its action');
+assert.ok(adminFaqActions.includes('mergedFaqs'), 'bulk import must preserve unsaved FAQ drafts');
+assert.ok(adminFaqActions.includes('/api/admin/content/faqs/import-defaults'), 'bulk import must call the admin API');
+assert.ok(adminFaqRoute.includes("router.post('/content/faqs/import-defaults', auth('admin')"), 'bulk import API must require admin authentication');
 
 console.log('✓ bulk SATVIEW FAQ import: 14 client + 18 technician, duplicate safety, preservation, idempotence, and 100-item limit');
