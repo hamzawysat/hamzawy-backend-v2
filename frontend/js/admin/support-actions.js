@@ -1,9 +1,46 @@
 'use strict';
 
-async function loadContent(){try{const data=await tryApi(['/api/admin/content'],{method:'GET'});state.content=data.content||{announcement:'',announcementAudience:'client',faqs:[]};if(state.tab==='content')render();}catch(e){showToast(e.message||'تعذر تحميل المحتوى','error');}}
+const ADMIN_CONTENT_DRAFT_KEY='hamzawyAdminContentDraftV1';
+function readAdminContentDraft(){
+ try{
+  const raw=localStorage.getItem(ADMIN_CONTENT_DRAFT_KEY);
+  if(!raw)return null;
+  const draft=JSON.parse(raw);
+  if(!draft||!draft.content||Date.now()-Number(draft.savedAt||0)>7*24*60*60*1000){localStorage.removeItem(ADMIN_CONTENT_DRAFT_KEY);return null;}
+  return draft.content;
+ }catch(_){return null;}
+}
+function writeAdminContentDraft(){
+ const c=state.content||{announcement:'',announcementAudience:'client',faqs:[]};
+ try{localStorage.setItem(ADMIN_CONTENT_DRAFT_KEY,JSON.stringify({savedAt:Date.now(),content:{announcement:String(c.announcement||''),announcementAudience:String(c.announcementAudience||'client'),faqs:Array.isArray(c.faqs)?c.faqs:[],draftQuestion:String(c.draftQuestion||''),draftAnswer:String(c.draftAnswer||''),draftAudience:String(c.draftAudience||'client')}}));}catch(_){}
+}
+function persistContentDraft(){
+ state.content=state.content||{announcement:'',announcementAudience:'client',faqs:[]};
+ const announcement=document.getElementById('content-announcement');
+ const announcementAudience=document.getElementById('content-announcement-audience');
+ const question=document.getElementById('faq-question');
+ const answer=document.getElementById('faq-answer');
+ const audience=document.getElementById('faq-audience');
+ if(announcement)state.content.announcement=announcement.value;
+ if(announcementAudience)state.content.announcementAudience=announcementAudience.value;
+ if(question)state.content.draftQuestion=question.value;
+ if(answer)state.content.draftAnswer=answer.value;
+ if(audience)state.content.draftAudience=audience.value;
+ writeAdminContentDraft();
+}
+function clearAdminContentDraft(){try{localStorage.removeItem(ADMIN_CONTENT_DRAFT_KEY);}catch(_){}}
+async function loadContent(){
+ try{
+  const data=await tryApi(['/api/admin/content'],{method:'GET'});
+  const serverContent=data.content||{announcement:'',announcementAudience:'client',faqs:[]};
+  const draft=readAdminContentDraft();
+  state.content=draft?{...serverContent,...draft,faqs:Array.isArray(draft.faqs)?draft.faqs:(serverContent.faqs||[])}:serverContent;
+  if(state.tab==='content')render();
+ }catch(e){showToast(e.message||'تعذر تحميل المحتوى','error');}
+}
 
 
-function addFaq(){const question=String(document.getElementById('faq-question')?.value||'').trim();const answer=String(document.getElementById('faq-answer')?.value||'').trim();if(question.length<2||question.length>250||answer.length<2||answer.length>1000)return showToast('اكتب سؤالًا وإجابة صالحين','error');state.content=state.content||{announcement:'',faqs:[]};state.content.faqs=Array.isArray(state.content.faqs)?state.content.faqs:[];if(state.content.faqs.length>=100)return showToast('الحد الأقصى 100 سؤال','error');const audience=String(document.getElementById('faq-audience')?.value||'client');if(!['client','fanni','both'].includes(audience))return showToast('اختيار الجمهور غير صحيح','error');state.content.faqs.push({question,answer,audience,active:true});render();}
+function addFaq(){persistContentDraft();const question=String(state.content?.draftQuestion||'').trim();const answer=String(state.content?.draftAnswer||'').trim();if(question.length<2||question.length>250||answer.length<2||answer.length>1000)return showToast('اكتب سؤالًا وإجابة صالحين','error');state.content=state.content||{announcement:'',faqs:[]};state.content.faqs=Array.isArray(state.content.faqs)?state.content.faqs:[];if(state.content.faqs.length>=100)return showToast('الحد الأقصى 100 سؤال','error');const audience=String(state.content.draftAudience||'client');if(!['client','fanni','both'].includes(audience))return showToast('اختيار الجمهور غير صحيح','error');state.content.faqs.push({question,answer,audience,active:true});state.content.draftQuestion='';state.content.draftAnswer='';writeAdminContentDraft();render();}
 
 
 async function removeFaq(index){
@@ -15,6 +52,7 @@ async function removeFaq(index){
  try{
   const data=await tryApi(['/api/admin/content/faqs/'+index],{method:'DELETE'});
   state.content=data.content||{announcement:state.content.announcement||'',faqs:state.content.faqs.filter((_,i)=>i!==index)};
+  writeAdminContentDraft();
   showToast(data.message||'تم حذف السؤال ونشر التغيير للجمهور المحدد');
   render();
  }catch(e){
@@ -25,16 +63,16 @@ async function removeFaq(index){
 }
 
 
-function previewContent(){const announcement=String(document.getElementById('content-announcement')?.value||state.content?.announcement||'').trim();const faqs=Array.isArray(state.content?.faqs)?state.content.faqs:[];const sample=faqs.slice(0,10).map((f,i)=>(i+1)+'. '+f.question+'\n'+f.answer).join('\n\n');alert('معاينة محتوى صُنّاع\n\nالإعلان:\n'+(announcement||'لا يوجد إعلان')+'\n\nالأسئلة الشائعة ('+faqs.length+'):\n'+(sample||'لا توجد أسئلة'));}
+function previewContent(){persistContentDraft();const announcement=String(state.content?.announcement||'').trim();const faqs=Array.isArray(state.content?.faqs)?state.content.faqs:[];const sample=faqs.slice(0,10).map((f,i)=>(i+1)+'. '+f.question+'\n'+f.answer).join('\n\n');alert('معاينة محتوى صُنّاع\n\nالإعلان:\n'+(announcement||'لا يوجد إعلان')+'\n\nالأسئلة الشائعة ('+faqs.length+'):\n'+(sample||'لا توجد أسئلة'));}
 
 
-async function saveAnnouncement(){const announcement=String(document.getElementById('content-announcement')?.value??'').trim();const announcementAudience=String(document.getElementById('content-announcement-audience')?.value||'client');try{const data=await tryApi(['/api/admin/content/announcement'],{method:'PATCH',body:JSON.stringify({announcement,announcementAudience})});state.content={...(state.content||{faqs:[]}),...(data.content||{}),announcement,announcementAudience};showToast(data.message||'تم حفظ الإعلان');render();}catch(e){showToast(e.message||'تعذر حفظ الإعلان','error');}}
+async function saveAnnouncement(){persistContentDraft();const announcement=String(state.content?.announcement||'').trim();const announcementAudience=String(state.content?.announcementAudience||'client');try{const data=await tryApi(['/api/admin/content/announcement'],{method:'PATCH',body:JSON.stringify({announcement,announcementAudience})});const draft=state.content||{};state.content={...(data.content||{}),...draft,announcement,announcementAudience,faqs:Array.isArray(draft.faqs)?draft.faqs:[]};writeAdminContentDraft();showToast(data.message||'تم حفظ الإعلان');render();}catch(e){showToast(e.message||'تعذر حفظ الإعلان','error');}}
 
 
 async function clearAnnouncement(){const field=document.getElementById('content-announcement');if(field)field.value='';if(state.content)state.content.announcement='';await saveAnnouncement();}
 
 
-async function saveContent(){const announcement=String(document.getElementById('content-announcement')?.value||'').trim();const announcementAudience=String(document.getElementById('content-announcement-audience')?.value||'client');const faqs=Array.isArray(state.content?.faqs)?state.content.faqs:[];const btn=document.getElementById('save-content-btn');if(btn)btn.disabled=true;try{const data=await tryApi(['/api/admin/content'],{method:'PUT',body:JSON.stringify({announcement,announcementAudience,faqs})});state.content=data.content||{announcement,announcementAudience,faqs};showToast(data.message||'تم حفظ المحتوى');render();}catch(e){showToast(e.message||'تعذر حفظ المحتوى','error');}finally{if(btn)btn.disabled=false;}}
+async function saveContent(){persistContentDraft();const announcement=String(state.content?.announcement||'').trim();const announcementAudience=String(state.content?.announcementAudience||'client');const faqs=Array.isArray(state.content?.faqs)?state.content.faqs:[];if(String(state.content?.draftQuestion||'').trim()||String(state.content?.draftAnswer||'').trim())return showToast('اضغط «إضافة سؤال» أولًا لإدراج السؤال الحالي قبل الحفظ','warning');const btn=document.getElementById('save-content-btn');if(btn)btn.disabled=true;try{const data=await tryApi(['/api/admin/content'],{method:'PUT',body:JSON.stringify({announcement,announcementAudience,faqs})});state.content=data.content||{announcement,announcementAudience,faqs};clearAdminContentDraft();showToast(data.message||'تم حفظ المحتوى');render();}catch(e){showToast(e.message||'تعذر حفظ المحتوى','error');}finally{const currentBtn=document.getElementById('save-content-btn');if(currentBtn)currentBtn.disabled=false;}}
 
 
 async function searchSupport(){const q=String(document.getElementById('support-query')?.value||'').trim();if(q.length<2)return showToast('اكتب كود طلب أو رقم هاتف للبحث','error');state.supportQuery=q;try{state.supportResults=await tryApi(['/api/admin/support/search?q='+encodeURIComponent(q)],{method:'GET'});state.supportViolations=[];render();}catch(e){showToast(e.message||'تعذر البحث في الدعم','error');}}
