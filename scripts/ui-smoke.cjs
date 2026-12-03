@@ -57,7 +57,7 @@ function verifyAdminDashboardSource() {
     throw new Error('Admin buttons or content audience controls regression');
   }
   if (!adminNavigation.includes("'content']);") ||
-      !adminNavigation.includes("if(!silent){try{render();}catch(e){console.error(e);}}") ||
+      !adminNavigation.includes("if(!silent||state.tab!=='content'){try{render();}catch(e){console.error(e);}}") ||
       !adminActions.includes("const ADMIN_CONTENT_DRAFT_KEY='hamzawyAdminContentDraftV1'") ||
       !adminActions.includes('function persistContentDraft()') ||
       !adminActions.includes('function readAdminContentDraft()') ||
