@@ -9,6 +9,8 @@ const source = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-com
 const adminCommerceSource = source;
 const shell = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-shell.js'), 'utf8');
 const navigation = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-navigation.js'), 'utf8');
+const contentRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin/support-render.js'), 'utf8');
+const contentActions = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin/support-actions.js'), 'utf8');
 const sourceAdminPage = fs.readFileSync(path.join(__dirname, '../../frontend/admin.html'), 'utf8');
 const builtAdminPage = fs.readFileSync(path.join(__dirname, '../../frontend-dist/admin.html'), 'utf8');
 
@@ -61,6 +63,12 @@ assert.match(context.renderCommerce(), /إدارة باقات الاشتراك/,
 assert.equal(builtAdminPage.match(/admin-commerce\.js\?v=([^"']+)/)?.[1], sourceAdminPage.match(/admin-commerce\.js\?v=([^"']+)/)?.[1], 'built admin page must invalidate cached admin-commerce.js whenever its source version changes');
 assert.ok(navigation.includes("else if(t==='commercePlans')loadCommerceCatalog()"), 'opening subscription plans must invoke the unified plans loader');
 assert.ok(navigation.includes("else if(t==='commerceSubscriptions')loadClientSubscriptions()"), 'opening customer subscriptions must invoke the unified subscriptions loader');
+assert.ok(navigation.includes("'content']);"), 'background refresh must not reload the active FAQ/content editor');
+assert.ok(navigation.includes("if(!silent){try{render();}catch(e){console.error(e);}}"), 'silent admin refreshes must not rebuild the current form');
+assert.ok(contentActions.includes("const ADMIN_CONTENT_DRAFT_KEY='hamzawyAdminContentDraftV1'"), 'FAQ drafts must have a stable local recovery key');
+assert.ok(contentActions.includes('function persistContentDraft()') && contentActions.includes('function readAdminContentDraft()'), 'FAQ and announcement drafts must be saved and restored locally');
+assert.ok(contentActions.includes("state.content.draftQuestion=''") && contentActions.includes('clearAdminContentDraft();'), 'adding a FAQ must retain the item while successful publish clears the recovered draft');
+assert.ok(contentRender.includes('oninput="persistContentDraft()"') && contentRender.includes('onchange="persistContentDraft()"'), 'FAQ editor fields must persist draft changes as the admin types');
 
 assert.match(adminCore, /cache:opts\.cache\|\|'no-store'/, 'admin API reads must bypass browser conditional caching so 304 is never treated as an API failure');
 assert.match(clientCore, /cache:requestOptions\.cache\|\|'no-store'/, 'client API reads must bypass browser conditional caching');
