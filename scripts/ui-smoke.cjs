@@ -56,12 +56,13 @@ function verifyAdminDashboardSource() {
       !adminContent.includes('faq-audience')) {
     throw new Error('Admin buttons or content audience controls regression');
   }
-  if (!adminContent.includes('import-default-faqs-btn') ||
-      !adminActions.includes('function importDefaultSatviewFaqs()') ||
-      !adminActions.includes('/api/admin/content/faqs/import-defaults') ||
-      !platformRoute.includes("router.post('/content/faqs/import-defaults'") ||
-      !platformRoute.includes('mergeDefaultSatviewFaqs')) {
-    throw new Error('Bulk SATVIEW FAQ import must be available in admin content and protected by the backend route');
+  if (!adminContent.includes('import-faq-csv-btn') ||
+      !adminContent.includes('accept=".csv,text/csv"') ||
+      !adminActions.includes('function parseFaqCsv(source)') ||
+      !adminActions.includes('function importFaqsFromCsv(input)') ||
+      adminContent.includes('import-default-faqs-btn') ||
+      adminActions.includes('function importDefaultSatviewFaqs()')) {
+    throw new Error('Admin FAQ import must accept a generic CSV file and must not be tied to the default SATVIEW FAQ set');
   }
   if (!adminNavigation.includes("'content']);") ||
       !adminNavigation.includes("if(!silent||state.tab!=='content'){try{render();}catch(e){console.error(e);}}") ||
