@@ -4,6 +4,7 @@ const express = require('express');
 const { resetMaintenanceCache } = require('../../utils/maintenanceCache');
 const { ADMIN_NOTIFICATION_CATEGORY_KEYS } = require('../../utils/adminNotificationPreferences');
 const { isActiveService } = require('../../services/serviceCatalog');
+const { mergeDefaultSatviewFaqs } = require('../../utils/defaultSatviewFaqs');
 
 function createAdminPlatformRouter({
   auth,
@@ -255,6 +256,49 @@ function createAdminPlatformRouter({
       await writeAdminAudit(req, 'حذف سؤال شائع', 'content', 'faq', 'تم حذف سؤال من الأسئلة الشائعة');
       return res.json({ message: 'تم حذف السؤال ونشر التغيير لواجهة العميل.', content: config.content });
     } catch (err) { next(err); }
+  });
+  router.post('/content/faqs/import-defaults', auth('admin'), async (req, res, next) => {
+    try {
+      const config = await getAdminConfig();
+      const existingFaqs = Array.isArray(config.content?.faqs) ? config.content.faqs : [];
+      const beforeCount = existingFaqs.length;
+      const result = mergeDefaultSatviewFaqs(existingFaqs);
+      if (result.addedCount === 0) {
+        return res.json({
+          message: 'كل الأسئلة الافتراضية موجودة بالفعل؛ لم تتم إضافة أي تكرارات.',
+          addedCount: 0,
+          skippedCount: result.skippedCount,
+          content: config.content
+        });
+      }
+      config.set('content.faqs', result.faqs);
+      config.history.push({
+        key: 'content',
+        before: { faqCount: beforeCount },
+        after: { faqCount: result.faqs.length },
+        by: adminName(req),
+        byId: String(req.user?._id || ''),
+        reason: 'استيراد أسئلة سات ڤيو الافتراضية: ' + result.addedCount + ' سؤالًا',
+        createdAt: new Date()
+      });
+      if (config.history.length > 200) config.history = config.history.slice(-200);
+      await config.save();
+      await writeAdminAudit(req, 'استيراد الأسئلة الشائعة الافتراضية', 'content', 'faq', JSON.stringify({
+        addedCount: result.addedCount,
+        skippedCount: result.skippedCount,
+        beforeCount,
+        afterCount: result.faqs.length
+      }));
+      return res.json({
+        message: 'تم استيراد أسئلة سات ڤيو بنجاح دون المساس بالأسئلة الموجودة.',
+        addedCount: result.addedCount,
+        skippedCount: result.skippedCount,
+        content: config.content
+      });
+    } catch (err) {
+      if (err?.code === 'FAQ_LIMIT_EXCEEDED') return res.status(409).json({ message: err.message });
+      next(err);
+    }
   });
   router.get('/content', auth('admin'), async (req, res, next) => {
     try { const config = await getAdminConfig(); return res.json({ content: config.content }); }

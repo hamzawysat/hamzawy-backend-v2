@@ -40,6 +40,35 @@ async function loadContent(){
 }
 
 
+async function importDefaultSatviewFaqs(){
+ if(!confirm('إضافة 15 سؤالًا للعملاء و18 سؤالًا للفنيين؟ سيتم الاحتفاظ بكل الأسئلة الموجودة وتجاوز أي سؤال مكرر.'))return;
+ const btn=document.getElementById('import-default-faqs-btn');
+ if(btn)btn.disabled=true;
+ try{
+  const data=await tryApi(['/api/admin/content/faqs/import-defaults'],{method:'POST',body:JSON.stringify({})});
+  const draft=state.content||{announcement:'',faqs:[]};
+  const serverContent=data.content||{};
+  const localFaqs=Array.isArray(draft.faqs)?draft.faqs:[];
+  const mergedFaqs=localFaqs.slice();
+  const faqKey=item=>String(item?.question||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ـ/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar')+'|'+String(item?.audience||'client');
+  const knownFaqs=new Set(mergedFaqs.map(faqKey));
+  for(const faq of (Array.isArray(serverContent.faqs)?serverContent.faqs:[])){
+   const key=faqKey(faq);
+   if(!knownFaqs.has(key)){mergedFaqs.push(faq);knownFaqs.add(key);}
+  }
+  state.content={...serverContent,...draft,faqs:mergedFaqs};
+  writeAdminContentDraft();
+  showToast((data.message||'تم استيراد الأسئلة')+' — أضيف: '+Number(data.addedCount||0)+'، تم تجاوز المكرر: '+Number(data.skippedCount||0));
+  render();
+ }catch(e){
+  showToast(e.message||'تعذر استيراد الأسئلة؛ لم يتم تغيير الأسئلة الموجودة','error');
+ }finally{
+  const currentBtn=document.getElementById('import-default-faqs-btn');
+  if(currentBtn)currentBtn.disabled=false;
+ }
+}
+
+
 function addFaq(){persistContentDraft();const question=String(state.content?.draftQuestion||'').trim();const answer=String(state.content?.draftAnswer||'').trim();if(question.length<2||question.length>250||answer.length<2||answer.length>1000)return showToast('اكتب سؤالًا وإجابة صالحين','error');state.content=state.content||{announcement:'',faqs:[]};state.content.faqs=Array.isArray(state.content.faqs)?state.content.faqs:[];if(state.content.faqs.length>=100)return showToast('الحد الأقصى 100 سؤال','error');const audience=String(state.content.draftAudience||'client');if(!['client','fanni','both'].includes(audience))return showToast('اختيار الجمهور غير صحيح','error');state.content.faqs.push({question,answer,audience,active:true});state.content.draftQuestion='';state.content.draftAnswer='';writeAdminContentDraft();render();}
 
 
