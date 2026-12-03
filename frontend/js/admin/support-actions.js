@@ -50,7 +50,7 @@ async function importDefaultSatviewFaqs(){
   const serverContent=data.content||{};
   const localFaqs=Array.isArray(draft.faqs)?draft.faqs:[];
   const mergedFaqs=localFaqs.slice();
-  const faqKey=item=>String(item?.question||'').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ـ/g,'').replace(/\\s+/g,' ').trim().toLocaleLowerCase('ar')+'|'+String(item?.audience||'client');
+  const faqKey=item=>String(item?.question||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ـ/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar')+'|'+String(item?.audience||'client');
   const knownFaqs=new Set(mergedFaqs.map(faqKey));
   for(const faq of (Array.isArray(serverContent.faqs)?serverContent.faqs:[])){
    const key=faqKey(faq);
