@@ -48,7 +48,15 @@ async function importDefaultSatviewFaqs(){
   const data=await tryApi(['/api/admin/content/faqs/import-defaults'],{method:'POST',body:JSON.stringify({})});
   const draft=state.content||{announcement:'',faqs:[]};
   const serverContent=data.content||{};
-  state.content={...serverContent,...draft,faqs:Array.isArray(serverContent.faqs)?serverContent.faqs:(draft.faqs||[])};
+  const localFaqs=Array.isArray(draft.faqs)?draft.faqs:[];
+  const mergedFaqs=localFaqs.slice();
+  const faqKey=item=>String(item?.question||'').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ـ/g,'').replace(/\\s+/g,' ').trim().toLocaleLowerCase('ar')+'|'+String(item?.audience||'client');
+  const knownFaqs=new Set(mergedFaqs.map(faqKey));
+  for(const faq of (Array.isArray(serverContent.faqs)?serverContent.faqs:[])){
+   const key=faqKey(faq);
+   if(!knownFaqs.has(key)){mergedFaqs.push(faq);knownFaqs.add(key);}
+  }
+  state.content={...serverContent,...draft,faqs:mergedFaqs};
   writeAdminContentDraft();
   showToast((data.message||'تم استيراد الأسئلة')+' — أضيف: '+Number(data.addedCount||0)+'، تم تجاوز المكرر: '+Number(data.skippedCount||0));
   render();
