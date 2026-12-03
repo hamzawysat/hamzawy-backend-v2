@@ -38,6 +38,7 @@ function verifyAdminDashboardSource() {
   }
   const adminContent = read('frontend/js/admin/support-render.js');
   const adminActions = read('frontend/js/admin/support-actions.js');
+  const adminNavigation = read('frontend/js/admin-navigation.js');
   const adminCss = read('frontend/css/admin-layout.css');
   const publicRoute = read('src/routes/public.js');
   const platformRoute = read('src/routes/admin/platform.js');
@@ -54,6 +55,17 @@ function verifyAdminDashboardSource() {
       !adminContent.includes('content-announcement-audience') ||
       !adminContent.includes('faq-audience')) {
     throw new Error('Admin buttons or content audience controls regression');
+  }
+  if (!adminNavigation.includes("'content']);") ||
+      !adminNavigation.includes("if(!silent){try{render();}catch(e){console.error(e);}}") ||
+      !adminActions.includes("const ADMIN_CONTENT_DRAFT_KEY='hamzawyAdminContentDraftV1'") ||
+      !adminActions.includes('function persistContentDraft()') ||
+      !adminActions.includes('function readAdminContentDraft()') ||
+      !adminActions.includes("state.content.draftQuestion=''") ||
+      !adminActions.includes("clearAdminContentDraft();") ||
+      !adminContent.includes('oninput="persistContentDraft()"') ||
+      !adminContent.includes('onchange="persistContentDraft()"')) {
+    throw new Error('Admin FAQ editor must retain drafts and must not be replaced by silent refreshes');
   }
   if (!adminActions.includes('announcementAudience') ||
       !adminActions.includes('audience,active:true') ||
