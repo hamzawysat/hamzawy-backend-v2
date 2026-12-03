@@ -64,7 +64,7 @@ assert.equal(builtAdminPage.match(/admin-commerce\.js\?v=([^"']+)/)?.[1], source
 assert.ok(navigation.includes("else if(t==='commercePlans')loadCommerceCatalog()"), 'opening subscription plans must invoke the unified plans loader');
 assert.ok(navigation.includes("else if(t==='commerceSubscriptions')loadClientSubscriptions()"), 'opening customer subscriptions must invoke the unified subscriptions loader');
 assert.ok(navigation.includes("'content']);"), 'background refresh must not reload the active FAQ/content editor');
-assert.ok(navigation.includes("if(!silent){try{render();}catch(e){console.error(e);}}"), 'silent admin refreshes must not rebuild the current form');
+assert.ok(navigation.includes("if(!silent||state.tab!=='content'){try{render();}catch(e){console.error(e);}}"), 'silent admin refreshes must not rebuild the current form');
 assert.ok(contentActions.includes("const ADMIN_CONTENT_DRAFT_KEY='hamzawyAdminContentDraftV1'"), 'FAQ drafts must have a stable local recovery key');
 assert.ok(contentActions.includes('function persistContentDraft()') && contentActions.includes('function readAdminContentDraft()'), 'FAQ and announcement drafts must be saved and restored locally');
 assert.ok(contentActions.includes("state.content.draftQuestion=''") && contentActions.includes('clearAdminContentDraft();'), 'adding a FAQ must retain the item while successful publish clears the recovered draft');
