@@ -56,6 +56,13 @@ function verifyAdminDashboardSource() {
       !adminContent.includes('faq-audience')) {
     throw new Error('Admin buttons or content audience controls regression');
   }
+  if (!adminContent.includes('import-default-faqs-btn') ||
+      !adminActions.includes('function importDefaultSatviewFaqs()') ||
+      !adminActions.includes('/api/admin/content/faqs/import-defaults') ||
+      !platformRoute.includes("router.post('/content/faqs/import-defaults'") ||
+      !platformRoute.includes('mergeDefaultSatviewFaqs')) {
+    throw new Error('Bulk SATVIEW FAQ import must be available in admin content and protected by the backend route');
+  }
   if (!adminNavigation.includes("'content']);") ||
       !adminNavigation.includes("if(!silent||state.tab!=='content'){try{render();}catch(e){console.error(e);}}") ||
       !adminActions.includes("const ADMIN_CONTENT_DRAFT_KEY='hamzawyAdminContentDraftV1'") ||
