@@ -40,6 +40,27 @@ async function loadContent(){
 }
 
 
+async function importDefaultSatviewFaqs(){
+ if(!confirm('إضافة 14 سؤالًا للعملاء و18 سؤالًا للفنيين؟ سيتم الاحتفاظ بكل الأسئلة الموجودة وتجاوز أي سؤال مكرر.'))return;
+ const btn=document.getElementById('import-default-faqs-btn');
+ if(btn)btn.disabled=true;
+ try{
+  const data=await tryApi(['/api/admin/content/faqs/import-defaults'],{method:'POST',body:JSON.stringify({})});
+  const draft=state.content||{announcement:'',faqs:[]};
+  const serverContent=data.content||{};
+  state.content={...serverContent,...draft,faqs:Array.isArray(serverContent.faqs)?serverContent.faqs:(draft.faqs||[])};
+  writeAdminContentDraft();
+  showToast((data.message||'تم استيراد الأسئلة')+' — أضيف: '+Number(data.addedCount||0)+'، تم تجاوز المكرر: '+Number(data.skippedCount||0));
+  render();
+ }catch(e){
+  showToast(e.message||'تعذر استيراد الأسئلة؛ لم يتم تغيير الأسئلة الموجودة','error');
+ }finally{
+  const currentBtn=document.getElementById('import-default-faqs-btn');
+  if(currentBtn)currentBtn.disabled=false;
+ }
+}
+
+
 function addFaq(){persistContentDraft();const question=String(state.content?.draftQuestion||'').trim();const answer=String(state.content?.draftAnswer||'').trim();if(question.length<2||question.length>250||answer.length<2||answer.length>1000)return showToast('اكتب سؤالًا وإجابة صالحين','error');state.content=state.content||{announcement:'',faqs:[]};state.content.faqs=Array.isArray(state.content.faqs)?state.content.faqs:[];if(state.content.faqs.length>=100)return showToast('الحد الأقصى 100 سؤال','error');const audience=String(state.content.draftAudience||'client');if(!['client','fanni','both'].includes(audience))return showToast('اختيار الجمهور غير صحيح','error');state.content.faqs.push({question,answer,audience,active:true});state.content.draftQuestion='';state.content.draftAnswer='';writeAdminContentDraft();render();}
 
 
