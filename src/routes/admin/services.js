@@ -345,6 +345,23 @@ function createAdminServicesRouter({
         if (!legacyCat) {
           return res.status(404).json({ message: 'الخدمة غير موجودة في قاعدة البيانات ولا في القائمة الأساسية' });
         }
+        if (pricingWasProvided && (!newNameRaw || !String(newNameRaw).trim())) {
+          const targetCategory = queryCategory || legacyCat.label;
+          const pricingRecord = await Service.create({
+            name: rawParam,
+            category: targetCategory,
+            emoji: legacyCat.emoji || '🔧',
+            sortOrder: 0,
+            isActive: true,
+            isPublic: true,
+            pricingType: normalizedPricingType || 'none',
+            priceMin: normalizedPriceMin ?? null,
+            priceMax: normalizedPriceMax ?? null,
+            pricingNote: String(pricingNote || '').trim()
+          });
+          await writeAdminAudit(req, 'تحديد تسعير خدمة أساسية', 'services', String(pricingRecord._id), JSON.stringify({ name: pricingRecord.name, category: pricingRecord.category, pricingType: pricingRecord.pricingType, priceMin: pricingRecord.priceMin, priceMax: pricingRecord.priceMax }));
+          return res.json({ ok: true, message: 'تم حفظ تسعير الخدمة', service: pricingRecord, data: pricingRecord });
+        }
         if (!newNameRaw || !String(newNameRaw).trim()) {
           return res.status(400).json({ message: 'خدمات القائمة الأساسية لا يمكن تعديلها مباشرة بدون اسم جديد. أضف خدمة جديدة ثم أخفِ القديمة عبر /hide' });
         }
