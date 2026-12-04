@@ -265,7 +265,7 @@ async function createOrder(){
       state.pendingOrderFingerprint=fingerprint;
       try{sessionStorage.setItem('sonaa_pending_order_request',JSON.stringify({fingerprint,key:state.pendingOrderKey}));}catch(_){}
     }
-    const data=await API.createOrder({...submission,idempotencyKey:state.pendingOrderKey});
+    const data=await API.createOrder({...submission,budget:'',idempotencyKey:state.pendingOrderKey});
     state.pendingOrderKey='';state.pendingOrderFingerprint='';
     try{sessionStorage.removeItem('sonaa_pending_order_request');}catch(_){}
     state.sn=data.sn;state.loading=false;showToast('تم إنشاء الطلب: '+state.sn,'success');render();
