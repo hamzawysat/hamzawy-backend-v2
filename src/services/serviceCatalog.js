@@ -20,7 +20,7 @@ function isPublicServiceRecord(item) {
 }
 
 async function getServiceRecords(Service) {
-  return Service.find({}).select('name category emoji isActive isPublic sortOrder categorySortOrder createdAt').lean();
+  return Service.find({}).select('name category emoji isActive isPublic sortOrder categorySortOrder createdAt pricingType priceMin priceMax pricingNote').lean();
 }
 
 function isBuiltInServiceRecord(item) {
