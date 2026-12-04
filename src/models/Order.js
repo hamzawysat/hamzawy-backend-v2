@@ -99,6 +99,12 @@ maxlength: 100,
 index: true
 },
 
+// Immutable service-fee snapshot captured when the order is created.
+servicePricingType: { type: String, enum: ['none', 'fixed', 'range'], default: 'none' },
+servicePriceMin: { type: Number, min: 0, default: null },
+servicePriceMax: { type: Number, min: 0, default: null },
+servicePricingNote: { type: String, trim: true, maxlength: 300, default: '' },
+
 // المنطقة العامة أو الحي.
 area: {
 type: String,
