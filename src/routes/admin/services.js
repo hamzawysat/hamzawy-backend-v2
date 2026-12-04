@@ -2,6 +2,8 @@
 
 const express = require('express');
 const { isPublicServiceRecord } = require('../../services/serviceCatalog');
+const Fanni = require('../../models/Fanni');
+const { migrateTechnicianCatalogValue } = require('../../services/technicianCatalogMigration');
 const {
   normalizeForCompare,
   isBrokenWallScreenService,
@@ -383,7 +385,9 @@ function createAdminServicesRouter({
           oldNameForRollback = rawParam;
           oldCategoryForRollback = legacyCat.label;
           await ensureHiddenLegacy(rawParam, legacyCat.label);
-          return res.json({ ok: true, message: 'تم إنشاء الخدمة الجديدة وإخفاء القديمة الأساسية حتى لا تظهر مرة أخرى', service: createdNewService });
+          const technicianMigration = await migrateTechnicianCatalogValue({ Fanni, field: 'specialties', from: rawParam, to: newName, normalize: normalizeForCompare });
+          await writeAdminAudit(req, 'نقل ارتباطات الفنيين بعد تعديل اسم خدمة أساسية', 'services', String(createdNewService._id), JSON.stringify({ from: rawParam, to: newName, updatedTechnicians: technicianMigration.updatedTechnicians }));
+          return res.json({ ok: true, message: 'تم تعديل اسم الخدمة مع الحفاظ على الفنيين المسجلين بها', service: createdNewService, updatedTechnicians: technicianMigration.updatedTechnicians });
         } catch (e) {
           if (createdNewService) {
             try { await Service.deleteOne({ _id: createdNewService._id }); } catch {}
@@ -455,6 +459,7 @@ function createAdminServicesRouter({
       }
   
       if (willRename) {
+        const technicianMigration = await migrateTechnicianCatalogValue({ Fanni, field: 'specialties', from: oldName, to: serviceDoc.name, normalize: normalizeForCompare });
         const oldLegacy = findCategoryByService(oldName);
         if (oldLegacy) {
           try {
@@ -480,8 +485,8 @@ function createAdminServicesRouter({
         }
       }
   
-      await writeAdminAudit(req, 'تعديل خدمة', 'services', String(serviceDoc._id), JSON.stringify({ before: { name: oldName, category: oldCategory }, after: { name: serviceDoc.name, category: serviceDoc.category, isActive: serviceDoc.isActive, sortOrder: serviceDoc.sortOrder } }));
-      return res.json({ ok: true, message: 'تم تعديل الخدمة', service: serviceDoc, data: serviceDoc });
+      await writeAdminAudit(req, 'تعديل خدمة', 'services', String(serviceDoc._id), JSON.stringify({ before: { name: oldName, category: oldCategory }, after: { name: serviceDoc.name, category: serviceDoc.category, isActive: serviceDoc.isActive, sortOrder: serviceDoc.sortOrder }, updatedTechnicians: willRename ? technicianMigration.updatedTechnicians : 0 }));
+      return res.json({ ok: true, message: 'تم تعديل الخدمة مع الحفاظ على الفنيين المسجلين بها', service: serviceDoc, data: serviceDoc, updatedTechnicians: willRename ? technicianMigration.updatedTechnicians : 0 });
     } catch (err) {
       if (createdNewService && oldNameForRollback) {
         try { await Service.deleteOne({ _id: createdNewService._id }); } catch {}
