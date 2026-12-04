@@ -241,8 +241,8 @@ function render(){
                             <span class="service-icon" aria-hidden="true">${serviceIconFor(s)}</span>
                             <span class="service-choice-name">${escHtml(s)}</span>
                             <span class="service-choice-availability">${Number(state.area?(selectedCategory.serviceTechnicianCountsByArea?.[s]?.[state.area]||0):(TECHNICIAN_COUNTS[s]||0))||0} فنيين ${state.area?'في المنطقة':'مسجلين'}</span>
-                            <span class="block mt-1 text-[10px] font-black text-indigo-700">${SERVICE_PRICING?.[s]?.pricingType==='fixed'?'أجرة الخدمة: '+SERVICE_PRICING[s].priceMin+' جنيه':SERVICE_PRICING?.[s]?.pricingType==='range'?'أجرة الخدمة: '+SERVICE_PRICING[s].priceMin+' - '+SERVICE_PRICING[s].priceMax+' جنيه':'السعر يحدد بعد المعاينة'}</span>
-                            ${SERVICE_PRICING?.[s]?.pricingNote?'<span class="block text-[9px] text-slate-500">'+escHtml(SERVICE_PRICING[s].pricingNote)+'</span>':''}
+                            <span class="block mt-1 text-[10px] font-black text-indigo-700">${selectedCategory.servicePricingByName?.[s]?.pricingType==='fixed'?'أجرة الخدمة: '+selectedCategory.servicePricingByName[s].priceMin+' جنيه':selectedCategory.servicePricingByName?.[s]?.pricingType==='range'?'أجرة الخدمة: '+selectedCategory.servicePricingByName[s].priceMin+' - '+selectedCategory.servicePricingByName[s].priceMax+' جنيه':'السعر يحدد بعد المعاينة'}</span>
+                            ${selectedCategory.servicePricingByName?.[s]?.pricingNote?'<span class="block text-[9px] text-slate-500">'+escHtml(selectedCategory.servicePricingByName[s].pricingNote)+'</span>':''}
                           </button>
                         `).join('')}
                       </div>
