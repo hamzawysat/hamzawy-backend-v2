@@ -113,6 +113,12 @@ function createOrderCreationRouter({
         String(value.clientName || 'عميل').trim()
       );
   
+      const configuredService = await Service.findOne({ name: value.service }).lean();
+      const servicePricingType = ['fixed', 'range'].includes(configuredService?.pricingType) ? configuredService.pricingType : 'none';
+      const servicePriceMin = servicePricingType !== 'none' && Number.isFinite(Number(configuredService?.priceMin)) ? Number(configuredService.priceMin) : null;
+      const servicePriceMax = servicePricingType !== 'none' && Number.isFinite(Number(configuredService?.priceMax)) ? Number(configuredService.priceMax) : null;
+      const servicePricingNote = String(configuredService?.pricingNote || '').trim();
+
       let order = value.idempotencyKey
         ? await Order.findOne({ clientAccount: req.clientId, requestKey: value.idempotencyKey })
         : null;
@@ -126,6 +132,10 @@ function createOrderCreationRouter({
             ...(value.idempotencyKey ? { requestKey: value.idempotencyKey } : {}),
             clientAccountLinkedAt: new Date(),
             service: value.service,
+            servicePricingType,
+            servicePriceMin,
+            servicePriceMax,
+            servicePricingNote,
             area,
             areaMatchingEnabled: true,
             address,

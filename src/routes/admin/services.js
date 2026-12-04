@@ -71,7 +71,18 @@ function createAdminServicesRouter({
   
   router.post('/services', auth('admin'), async (req, res, next) => {
     try {
-      let { name, category, emoji, sortOrder } = req.body;
+      let { name, category, emoji, sortOrder, pricingType, priceMin, priceMax, pricingNote } = req.body;
+      const normalizedPricingType = pricingType === undefined ? 'none' : String(pricingType);
+      if (!['none', 'fixed', 'range'].includes(normalizedPricingType)) return res.status(400).json({ message: 'نوع تسعير الخدمة غير صحيح' });
+      let normalizedPriceMin = null, normalizedPriceMax = null;
+      if (normalizedPricingType !== 'none') {
+        normalizedPriceMin = Number(priceMin);
+        normalizedPriceMax = normalizedPricingType === 'fixed' ? normalizedPriceMin : Number(priceMax);
+        if (!Number.isFinite(normalizedPriceMin) || !Number.isFinite(normalizedPriceMax) || normalizedPriceMin < 0 || normalizedPriceMax < normalizedPriceMin || normalizedPriceMax > 1000000) {
+          return res.status(400).json({ message: 'أدخل حدًا أدنى وأقصى صحيحين لسعر الخدمة' });
+        }
+      }
+      if (pricingNote !== undefined && (typeof pricingNote !== 'string' || pricingNote.trim().length > 300)) return res.status(400).json({ message: 'ملاحظة التسعير طويلة أو غير صحيحة' });
   
       const nameErr = validateNameField(name || '');
       if (nameErr) return res.status(400).json({ message: nameErr });
@@ -101,7 +112,11 @@ function createAdminServicesRouter({
         sortOrder: sortOrder !== undefined && sortOrder !== '' ? Number(sortOrder) : 0,
         categorySortOrder: (findCategoryByLabel(category) ? (CATEGORIES.findIndex(c => normalizeForCompare(c.label) === normalizeForCompare(category)) + 1) * 10 : 100000),
         isActive: true,
-        isPublic: true
+        isPublic: true,
+        pricingType: normalizedPricingType,
+        priceMin: normalizedPriceMin,
+        priceMax: normalizedPriceMax,
+        pricingNote: String(pricingNote || '').trim()
       };
   
       const existingInCategory = (await Service.find({ category }).select('+normalizedName')).find(item =>
@@ -116,6 +131,12 @@ function createAdminServicesRouter({
         existingInCategory.categorySortOrder = payload.categorySortOrder;
         existingInCategory.isActive = true;
         existingInCategory.isPublic = true;
+        if (pricingType !== undefined) {
+          existingInCategory.pricingType = payload.pricingType;
+          existingInCategory.priceMin = payload.priceMin;
+          existingInCategory.priceMax = payload.priceMax;
+          existingInCategory.pricingNote = payload.pricingNote;
+        }
         await existingInCategory.save();
         await writeAdminAudit(req, 'إعادة تفعيل خدمة', 'services', String(existingInCategory._id), JSON.stringify({ name: existingInCategory.name, category: existingInCategory.category }));
         return res.json({ ok: true, message: 'تمت إعادة إضافة الخدمة', service: existingInCategory, data: existingInCategory });
@@ -277,7 +298,18 @@ function createAdminServicesRouter({
       const rawParam = String(req.params.name || '').trim();
       if (!rawParam) return res.status(400).json({ message: 'اسم الخدمة الأصلي مطلوب' });
   
-      const { name: newNameRaw, category: newCategoryRaw, emoji, sortOrder, isActive } = req.body;
+      const { name: newNameRaw, category: newCategoryRaw, emoji, sortOrder, isActive, pricingType, priceMin, priceMax, pricingNote } = req.body;
+      const pricingWasProvided = pricingType !== undefined || priceMin !== undefined || priceMax !== undefined || pricingNote !== undefined;
+      let normalizedPricingType = pricingType === undefined ? undefined : String(pricingType);
+      let normalizedPriceMin, normalizedPriceMax;
+      if (normalizedPricingType !== undefined && !['none', 'fixed', 'range'].includes(normalizedPricingType)) return res.status(400).json({ message: 'نوع تسعير الخدمة غير صحيح' });
+      if (pricingWasProvided && normalizedPricingType !== 'none') {
+        normalizedPricingType = normalizedPricingType || 'range';
+        normalizedPriceMin = Number(priceMin);
+        normalizedPriceMax = normalizedPricingType === 'fixed' ? normalizedPriceMin : Number(priceMax);
+        if (!Number.isFinite(normalizedPriceMin) || !Number.isFinite(normalizedPriceMax) || normalizedPriceMin < 0 || normalizedPriceMax < normalizedPriceMin || normalizedPriceMax > 1000000) return res.status(400).json({ message: 'أدخل حدًا أدنى وأقصى صحيحين لسعر الخدمة' });
+      }
+      if (pricingNote !== undefined && (typeof pricingNote !== 'string' || pricingNote.trim().length > 300)) return res.status(400).json({ message: 'ملاحظة التسعير طويلة أو غير صحيحة' });
       const queryCategory = req.query.category ? String(req.query.category).trim() : null;
   
       if (newNameRaw !== undefined) {
@@ -315,6 +347,23 @@ function createAdminServicesRouter({
         if (!legacyCat) {
           return res.status(404).json({ message: 'الخدمة غير موجودة في قاعدة البيانات ولا في القائمة الأساسية' });
         }
+        if (pricingWasProvided && (!newNameRaw || !String(newNameRaw).trim())) {
+          const targetCategory = queryCategory || legacyCat.label;
+          const pricingRecord = await Service.create({
+            name: rawParam,
+            category: targetCategory,
+            emoji: legacyCat.emoji || '🔧',
+            sortOrder: 0,
+            isActive: true,
+            isPublic: true,
+            pricingType: normalizedPricingType || 'none',
+            priceMin: normalizedPriceMin ?? null,
+            priceMax: normalizedPriceMax ?? null,
+            pricingNote: String(pricingNote || '').trim()
+          });
+          await writeAdminAudit(req, 'تحديد تسعير خدمة أساسية', 'services', String(pricingRecord._id), JSON.stringify({ name: pricingRecord.name, category: pricingRecord.category, pricingType: pricingRecord.pricingType, priceMin: pricingRecord.priceMin, priceMax: pricingRecord.priceMax }));
+          return res.json({ ok: true, message: 'تم حفظ تسعير الخدمة', service: pricingRecord, data: pricingRecord });
+        }
         if (!newNameRaw || !String(newNameRaw).trim()) {
           return res.status(400).json({ message: 'خدمات القائمة الأساسية لا يمكن تعديلها مباشرة بدون اسم جديد. أضف خدمة جديدة ثم أخفِ القديمة عبر /hide' });
         }
@@ -328,7 +377,8 @@ function createAdminServicesRouter({
             emoji: emoji ? String(emoji).trim() : (findCategoryByLabel(targetCategory)?.emoji || legacyCat.emoji),
             sortOrder: sortOrder !== undefined ? Number(sortOrder) : 0,
             isActive: true,
-            isPublic: true
+            isPublic: true,
+            ...(pricingWasProvided ? { pricingType: normalizedPricingType || 'none', priceMin: normalizedPriceMin ?? null, priceMax: normalizedPriceMax ?? null, pricingNote: String(pricingNote || '').trim() } : {})
           });
           oldNameForRollback = rawParam;
           oldCategoryForRollback = legacyCat.label;
@@ -389,6 +439,12 @@ function createAdminServicesRouter({
       if (isActive !== undefined) {
         serviceDoc.isActive = isActive;
         serviceDoc.isPublic = isActive;
+      }
+      if (pricingWasProvided) {
+        serviceDoc.pricingType = normalizedPricingType || 'none';
+        serviceDoc.priceMin = normalizedPriceMin ?? null;
+        serviceDoc.priceMax = normalizedPriceMax ?? null;
+        serviceDoc.pricingNote = String(pricingNote || '').trim();
       }
   
       try {

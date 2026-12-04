@@ -240,7 +240,7 @@ function renderContent(){
        </div>
        <div class="rounded-xl border border-amber-100 bg-amber-50 p-3"><div class="text-[10px] font-extrabold text-amber-900 mb-2">تقييم العميل وسجل أعماله</div><div class="flex flex-wrap gap-2 text-[10px] font-extrabold"><span class="rounded-full border border-amber-200 bg-white px-2 py-1 text-amber-800">★ ${Number(o.clientRatingAverage||0).toFixed(1)} (${Number(o.clientRatingCount||0)} تقييم)</span><span class="rounded-full border border-emerald-200 bg-white px-2 py-1 text-emerald-800">✓ ${Number(o.clientCompletedJobs||0)} عمل مكتمل</span></div></div>
 
-       ${String(o.budget??'').trim()?`<div class="text-[11px] font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2 break-words">💰 ميزانية العميل: ${esc(String(o.budget).slice(0,50))}</div>`:''}
+       <div class="text-[11px] font-extrabold text-indigo-800 bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2 break-words">${o.servicePricingType==='fixed'?'أجرة الخدمة ثابتة: '+esc(o.servicePriceMin)+' جنيه':o.servicePricingType==='range'?'نطاق أجرة الخدمة: '+esc(o.servicePriceMin)+' - '+esc(o.servicePriceMax)+' جنيه':'لا يوجد تسعير إداري محدد لهذه الخدمة حاليًا.'}</div><p class="text-[10px] text-slate-500">السعر لأجرة الخدمة فقط؛ الخامات منفصلة وتُعرض على العميل قبل التنفيذ.</p>
 
        <div class="rounded-xl border border-slate-100 p-3">
         <div class="text-[10px] font-extrabold text-slate-500 mb-1">وصف الطلب</div>
@@ -406,7 +406,8 @@ function renderContent(){
    <div class="flex justify-between items-center pb-3 border-b"><div><h3 class="font-extrabold text-[15px]">تقديم عرض</h3><p class="text-[10px] text-slate-500 mt-1">كود الطلب: ${esc(state.offerModal.sn)}</p></div><button onclick="closeOffer()" class="h-9 w-9 rounded-xl bg-slate-100">✕</button></div>
 
    <div class="mt-4 space-y-4">
-    <div><label class="field-label">السعر بالجنيه *</label><input id="fanniOfferPrice" class="field" type="number" min="10" max="1000000" step="1" enterkeyhint="next" value="${esc(state.offerPrice)}" oninput="state.offerPrice=this.value.slice(0,7)" placeholder="150"></div>
+    ${state.offerModal.order?.servicePricingType==='fixed'?'<div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-[12px] font-extrabold text-indigo-800">السعر الثابت المحدد من الإدارة: '+esc(state.offerModal.order.servicePriceMin)+' جنيه</div>':state.offerModal.order?.servicePricingType==='range'?'<div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-[12px] font-extrabold text-indigo-800">النطاق المسموح: '+esc(state.offerModal.order.servicePriceMin)+' إلى '+esc(state.offerModal.order.servicePriceMax)+' جنيه</div>':''}
+    <div><label class="field-label">السعر بالجنيه *</label><input id="fanniOfferPrice" class="field" type="number" min="1" max="1000000" step="1" enterkeyhint="next" value="${esc(state.offerPrice)}" ${state.offerModal.order?.servicePricingType==='fixed'?'readonly':''} oninput="state.offerPrice=this.value.slice(0,7)" placeholder="150"></div>
 
     <div><label class="field-label">رسالتك للعميل *</label><textarea id="fanniOfferMessage" class="field min-h-[100px]" enterkeyhint="go" oninput="state.offerMessage=this.value.slice(0,500)" placeholder="اكتب تفاصيل العرض والوقت المتوقع للوصول">${esc(state.offerMessage)}</textarea><p class="text-[10px] text-slate-500 mt-1">من 5 إلى 500 حرف.</p></div>
 

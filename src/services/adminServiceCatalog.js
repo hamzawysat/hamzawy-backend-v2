@@ -126,6 +126,10 @@ function createAdminServiceCatalog({ Service, CATEGORIES, findCategoryByService,
         isCustom: !(findCategoryByService(saved.name) && normalizeForCompare(findCategoryByService(saved.name).label) === normalizeForCompare(saved.category)),
         dbId: String(saved._id),
         sortOrder: Number.isFinite(Number(saved.sortOrder)) ? Number(saved.sortOrder) : 0,
+        pricingType: ['fixed', 'range'].includes(saved.pricingType) ? saved.pricingType : 'none',
+        priceMin: saved.priceMin ?? null,
+        priceMax: saved.priceMax ?? null,
+        pricingNote: String(saved.pricingNote || ''),
         createdAt: saved.createdAt,
         updatedAt: saved.updatedAt
       };

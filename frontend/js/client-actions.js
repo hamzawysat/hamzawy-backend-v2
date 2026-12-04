@@ -214,7 +214,7 @@ async function loadServices(){
   try{
     const data=await API.getServices();
     try{const areas=await API.getAreas();AREA_OPTIONS=Array.isArray(areas)?areas:[];}catch(error){AREA_OPTIONS=[];log('تعذر تحميل المناطق:',error);}
-    CATEGORIES=data.categories;ALL_SERVICES=data.services;
+    const detailed=Array.isArray(data.servicesDetailed)?data.servicesDetailed:[];CATEGORIES=data.categories.map(category=>({...category,servicePricingByName:Object.fromEntries(detailed.filter(item=>String(item.category||'')===String(category.label||'')).map(item=>[String(item.name||''),item]))}));ALL_SERVICES=data.services;SERVICE_PRICING=Object.fromEntries(detailed.map(item=>[String(item.name||''),item]));
     TECHNICIAN_COUNTS=Object.fromEntries(CATEGORIES.flatMap(category=>Object.entries(category.serviceTechnicianCounts||{})));
     const flat=[...new Set(CATEGORIES.flatMap(c=>c.services))];
     if(flat.length!==ALL_SERVICES.length){ALL_SERVICES=[...new Set(ALL_SERVICES)];}
@@ -265,7 +265,7 @@ async function createOrder(){
       state.pendingOrderFingerprint=fingerprint;
       try{sessionStorage.setItem('sonaa_pending_order_request',JSON.stringify({fingerprint,key:state.pendingOrderKey}));}catch(_){}
     }
-    const data=await API.createOrder({...submission,idempotencyKey:state.pendingOrderKey});
+    const data=await API.createOrder({...submission,budget:'',idempotencyKey:state.pendingOrderKey});
     state.pendingOrderKey='';state.pendingOrderFingerprint='';
     try{sessionStorage.removeItem('sonaa_pending_order_request');}catch(_){}
     state.sn=data.sn;state.loading=false;showToast('تم إنشاء الطلب: '+state.sn,'success');render();

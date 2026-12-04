@@ -140,6 +140,9 @@ function createOrderChatRouter({
       if (order.status !== 'تم اختيار فني' || String(order.assignedFanni) !== String(req.userId) || !order.acceptedOfferPrice) return res.status(409).json({ message: 'لا يمكن طلب تعديل السعر إلا للطلب المسند إليك قبل إنهائه.' });
       const currentPrice = money(order.acceptedOfferPrice);
       if (newPrice <= currentPrice) return res.status(400).json({ message: 'السعر الجديد لازم يكون أعلى من السعر الحالي (' + currentPrice + ' جنيه). لا يمكن تخفيض السعر بعد قبول العرض.' });
+      if (['fixed', 'range'].includes(order.servicePricingType || 'none') && Number.isFinite(Number(order.servicePriceMax)) && newPrice > Number(order.servicePriceMax)) {
+        return res.status(400).json({ message: 'لا يمكن تجاوز الحد الأقصى المعتمد لأجرة هذه الخدمة (' + Number(order.servicePriceMax) + ' جنيه). أي خامات إضافية تُعرض على العميل منفصلة.' });
+      }
       if ((order.priceChangeRequests || []).some(r => r.status === 'قيد الموافقة')) return res.status(409).json({ message: 'يوجد طلب تعديل سعر ينتظر موافقة العميل بالفعل.' });
       order.priceChangeRequests.push({ fanniId: req.userId, oldPrice: order.acceptedOfferPrice, newPrice, reason, status: 'قيد الموافقة', requestedAt: new Date() }); await order.save();
       await createNotification({
@@ -183,6 +186,10 @@ function createOrderChatRouter({
       const paymentMethod = isLegacyPayment ? String(req.body?.paymentMethod || 'wallet') : order.paymentMethod;
       if (approved && !['wallet', 'cash'].includes(paymentMethod)) { await session.abortTransaction(); return res.status(400).json({ message: 'طريقة الدفع المسجلة للطلب غير صحيحة.' }); }
       if (approved) {
+        if (['fixed', 'range'].includes(order.servicePricingType || 'none') && Number.isFinite(Number(order.servicePriceMax)) && Number(request.newPrice) > Number(order.servicePriceMax)) {
+          await session.abortTransaction();
+          return res.status(409).json({ message: 'لا يمكن اعتماد زيادة تتجاوز الحد الأقصى المعتمد لأجرة هذه الخدمة.' });
+        }
         if (!order.commissionCharged || !order.acceptedOfferPrice || !request.fanniId) { await session.abortTransaction(); return res.status(409).json({ message: 'تعذر اعتماد تعديل السعر قبل تثبيت العرض والعمولة.' }); }
         const rate = Number.isFinite(Number(order.commissionRate)) ? Number(order.commissionRate) : DEFAULT_COMMISSION_RATE;
         const oldCommission = money(Number(order.commissionAmount || 0));

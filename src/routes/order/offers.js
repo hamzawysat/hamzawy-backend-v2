@@ -24,7 +24,7 @@ function createOrderOfferRouter({
         'offers.fanni': req.userId
       })
         .select(
-          'sn service area address clientName clientPhone description budget status offers assignedFanni acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
+          'sn service area address clientName clientPhone description budget servicePricingType servicePriceMin servicePriceMax servicePricingNote status offers assignedFanni acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
         )
         .lean();
   
@@ -77,6 +77,10 @@ function createOrderOfferRouter({
             orderStatus: order.status,
             chatMessages: (order.chatMessages || []).filter(m => isAcceptedByThisFanni ? String(m.targetOfferId || '') === String(order.acceptedOfferId || '') : String(m.targetOfferId || '') === String(offer._id)).map(m => ({ senderRole: m.senderRole, text: m.text, targetOfferId: m.targetOfferId || '', createdAt: m.createdAt })),
             service: order.service,
+            servicePricingType: order.servicePricingType || 'none',
+            servicePriceMin: order.servicePriceMin ?? null,
+            servicePriceMax: order.servicePriceMax ?? null,
+            servicePricingNote: order.servicePricingNote || '',
             hasVoiceRecording: Boolean(order.voiceRecordingData),
             accepted: isAcceptedByThisFanni,
             completed: isCompletedByThisFanni
@@ -180,6 +184,25 @@ function createOrderOfferRouter({
       }
   
       const price = money(result.value.price);
+      const order = await Order.findOne({ sn });
+
+      if (!order) {
+        return res.status(404).json({ message: 'الطلب غير موجود' });
+      }
+
+      const servicePricingType = order.servicePricingType || 'none';
+      if (servicePricingType === 'fixed' || servicePricingType === 'range') {
+        const minimum = Number(order.servicePriceMin);
+        const maximum = Number(order.servicePriceMax);
+        if (!Number.isFinite(minimum) || !Number.isFinite(maximum) || minimum < 0 || maximum < minimum) {
+          return res.status(409).json({ message: 'تسعير الخدمة لهذا الطلب غير صالح. راجع الإدارة.' });
+        }
+        if (price < minimum || price > maximum) {
+          const rule = minimum === maximum ? `السعر المحدد للخدمة هو ${minimum}` : `سعر العرض يجب أن يكون بين ${minimum} و${maximum}`;
+          return res.status(400).json({ message: rule + ' جنيه (أجرة الخدمة فقط، والخامات منفصلة).' });
+        }
+      }
+
       const pricing = await currentPricing();
       if (price < Number(pricing.minOffer || 1) || price > Number(pricing.maxOffer || 1000000)) {
         return res.status(400).json({ message: `سعر العرض يجب أن يكون بين ${Number(pricing.minOffer || 1)} و${Number(pricing.maxOffer || 1000000)} جنيه` });
@@ -195,14 +218,6 @@ function createOrderOfferRouter({
       ) {
         return res.status(400).json({
           message: 'سعر العرض غير صالح'
-        });
-      }
-  
-      const order = await Order.findOne({ sn });
-  
-      if (!order) {
-        return res.status(404).json({
-          message: 'الطلب غير موجود'
         });
       }
   
