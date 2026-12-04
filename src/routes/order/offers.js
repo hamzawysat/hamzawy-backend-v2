@@ -24,7 +24,7 @@ function createOrderOfferRouter({
         'offers.fanni': req.userId
       })
         .select(
-          'sn service area address clientName clientPhone description budget status offers assignedFanni acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
+          'sn service area address clientName clientPhone description budget servicePricingType servicePriceMin servicePriceMax servicePricingNote status offers assignedFanni acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
         )
         .lean();
   
@@ -77,6 +77,10 @@ function createOrderOfferRouter({
             orderStatus: order.status,
             chatMessages: (order.chatMessages || []).filter(m => isAcceptedByThisFanni ? String(m.targetOfferId || '') === String(order.acceptedOfferId || '') : String(m.targetOfferId || '') === String(offer._id)).map(m => ({ senderRole: m.senderRole, text: m.text, targetOfferId: m.targetOfferId || '', createdAt: m.createdAt })),
             service: order.service,
+            servicePricingType: order.servicePricingType || 'none',
+            servicePriceMin: order.servicePriceMin ?? null,
+            servicePriceMax: order.servicePriceMax ?? null,
+            servicePricingNote: order.servicePricingNote || '',
             hasVoiceRecording: Boolean(order.voiceRecordingData),
             accepted: isAcceptedByThisFanni,
             completed: isCompletedByThisFanni
