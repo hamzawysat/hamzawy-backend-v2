@@ -60,7 +60,7 @@ jobs:
           git status --short frontend-dist
 
       - name: Commit generated frontend-dist
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         env:
           TARGET_BRANCH: ${{ github.event.pull_request.head.ref || 'main' }}
         run: |
