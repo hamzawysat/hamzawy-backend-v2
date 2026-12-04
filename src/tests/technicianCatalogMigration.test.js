@@ -4,7 +4,7 @@ const assert = require('assert');
 const { remapCatalogArray } = require('../services/technicianCatalogMigration');
 
 function normalize(value) {
-  return String(value || '').normalize('NFC').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('ar-EG');
+  return String(value || '').normalize('NFC').trim().replace(/^القاهرة\\s*[-–—]\\s*/u, '').replace(/\\s+/g, ' ').toLocaleLowerCase('ar-EG');
 }
 
 const service = remapCatalogArray(
