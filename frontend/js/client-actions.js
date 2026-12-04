@@ -214,7 +214,7 @@ async function loadServices(){
   try{
     const data=await API.getServices();
     try{const areas=await API.getAreas();AREA_OPTIONS=Array.isArray(areas)?areas:[];}catch(error){AREA_OPTIONS=[];log('تعذر تحميل المناطق:',error);}
-    CATEGORIES=data.categories;ALL_SERVICES=data.services;SERVICE_PRICING=Object.fromEntries((Array.isArray(data.servicesDetailed)?data.servicesDetailed:[]).map(item=>[String(item.name||''),item]));
+    const detailed=Array.isArray(data.servicesDetailed)?data.servicesDetailed:[];CATEGORIES=data.categories.map(category=>({...category,servicePricingByName:Object.fromEntries(detailed.filter(item=>String(item.category||'')===String(category.label||'')).map(item=>[String(item.name||''),item]))}));ALL_SERVICES=data.services;SERVICE_PRICING=Object.fromEntries(detailed.map(item=>[String(item.name||''),item]));
     TECHNICIAN_COUNTS=Object.fromEntries(CATEGORIES.flatMap(category=>Object.entries(category.serviceTechnicianCounts||{})));
     const flat=[...new Set(CATEGORIES.flatMap(c=>c.services))];
     if(flat.length!==ALL_SERVICES.length){ALL_SERVICES=[...new Set(ALL_SERVICES)];}
