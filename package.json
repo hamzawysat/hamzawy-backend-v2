@@ -4,7 +4,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node src/tests/faqBulkImport.test.js && node src/tests/accountActivity.test.js && node src/tests/securityFixes.test.js && node src/tests/runTests.js && node src/tests/adminSubscriptionsUi.test.js && node src/tests/subscriptionReminders.test.js",
+    "test": "node src/tests/technicianCatalogMigration.test.js && node src/tests/faqBulkImport.test.js && node src/tests/accountActivity.test.js && node src/tests/securityFixes.test.js && node src/tests/runTests.js && node src/tests/adminSubscriptionsUi.test.js && node src/tests/subscriptionReminders.test.js",
     "test:registration-ui": "node src/tests/fanniRegistrationScroll.test.js && node src/tests/fanniRegistrationPrivacy.test.js && node src/tests/referral-download.test.js",
     "build": "node scripts/build-frontend.js",
     "cleanup:legacy-order-notifications": "node scripts/cleanup-legacy-order-notifications.js",
@@ -23,7 +23,7 @@
     "joi": "^17.13.9",
     "jsonwebtoken": "^9.0.2",
     "mongodb-memory-server": "^9.1.3",
-    "mongoose": "8.24.8",
+    "mongoose": "8.24.12",
     "nanoid": "^3.3.6",
     "supertest": "^6.3.3"
   }
