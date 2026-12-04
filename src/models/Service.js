@@ -84,6 +84,12 @@ const serviceSchema = new mongoose.Schema(
       default: true
     },
 
+    // Service fee configured by the owner; materials are excluded.
+    pricingType: { type: String, enum: ['none', 'fixed', 'range'], default: 'none' },
+    priceMin: { type: Number, min: 0, max: 1000000, default: null },
+    priceMax: { type: Number, min: 0, max: 1000000, default: null },
+    pricingNote: { type: String, trim: true, maxlength: 300, default: '' },
+
     // Explicit owner opt-in for services outside the current SATVIEW core catalog.
     isPublic: { type: Boolean, default: false, index: true },
 
