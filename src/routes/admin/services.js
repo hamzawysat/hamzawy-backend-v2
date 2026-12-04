@@ -131,10 +131,12 @@ function createAdminServicesRouter({
         existingInCategory.categorySortOrder = payload.categorySortOrder;
         existingInCategory.isActive = true;
         existingInCategory.isPublic = true;
-        existingInCategory.pricingType = payload.pricingType;
-        existingInCategory.priceMin = payload.priceMin;
-        existingInCategory.priceMax = payload.priceMax;
-        existingInCategory.pricingNote = payload.pricingNote;
+        if (pricingType !== undefined) {
+          existingInCategory.pricingType = payload.pricingType;
+          existingInCategory.priceMin = payload.priceMin;
+          existingInCategory.priceMax = payload.priceMax;
+          existingInCategory.pricingNote = payload.pricingNote;
+        }
         await existingInCategory.save();
         await writeAdminAudit(req, 'إعادة تفعيل خدمة', 'services', String(existingInCategory._id), JSON.stringify({ name: existingInCategory.name, category: existingInCategory.category }));
         return res.json({ ok: true, message: 'تمت إعادة إضافة الخدمة', service: existingInCategory, data: existingInCategory });
