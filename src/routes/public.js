@@ -174,7 +174,21 @@ router.get('/services', async (req, res, next) => {
         };
       });
     const services = [...new Set(categories.flatMap(category => category.services))];
-    return res.set('Cache-Control', 'no-store').json({ ok: true, categories, services });
+    const servicesDetailed = [];
+    for (const category of categories) {
+      for (const name of category.services) {
+        const saved = savedServices.find(item => normalize(item.name) === normalize(name) && normalize(item.category) === normalize(category.label));
+        servicesDetailed.push({
+          name,
+          category: category.label,
+          pricingType: ['fixed', 'range'].includes(saved?.pricingType) ? saved.pricingType : 'none',
+          priceMin: Number.isFinite(Number(saved?.priceMin)) && saved?.priceMin !== null ? Number(saved.priceMin) : null,
+          priceMax: Number.isFinite(Number(saved?.priceMax)) && saved?.priceMax !== null ? Number(saved.priceMax) : null,
+          pricingNote: String(saved?.pricingNote || '')
+        });
+      }
+    }
+    return res.set('Cache-Control', 'no-store').json({ ok: true, categories, services, servicesDetailed });
   } catch (err) { next(err); }
 });
 
