@@ -217,14 +217,6 @@ function createOrderOfferRouter({
         });
       }
   
-      const order = await Order.findOne({ sn });
-  
-      if (!order) {
-        return res.status(404).json({
-          message: 'الطلب غير موجود'
-        });
-      }
-  
       if (!(await isActiveService(Service, order.service))) {
         return res.status(409).json({ message: 'الخدمة المرتبطة بهذا الطلب من الخدمات القديمة، ولم يعد استقبال عروض جديدة عليها متاحًا. بيانات الطلب محفوظة.' });
       }
