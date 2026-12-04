@@ -2,7 +2,7 @@
 
 const selectedRegionIds = new Set();
 
-async function addService(){const name=document.getElementById('new-service-name')?.value; const emoji=document.getElementById('new-service-emoji')?.value||'🔧'; const catInput=document.getElementById('new-service-category')?.value||''; if(!name){showToast('اكتب اسم الخدمة','error');return;} try{await tryApi(['/api/admin/services'],{method:'POST',body:JSON.stringify({name,emoji,category:catInput||undefined})}); showToast('تمت إضافة الخدمة'); await loadServices();}catch(e){showToast(e.message);}}
+async function addService(){const name=document.getElementById('new-service-name')?.value;const emoji=document.getElementById('new-service-emoji')?.value||'🔧';const category=document.getElementById('new-service-category')?.value||'';const pricingType=document.getElementById('new-service-pricing-type')?.value||'none';const priceMin=document.getElementById('new-service-price-min')?.value;const priceMax=document.getElementById('new-service-price-max')?.value;const pricingNote=document.getElementById('new-service-pricing-note')?.value||'';if(!name){showToast('اكتب اسم الخدمة','error');return;}if(pricingType!=='none'&&(priceMin===''||(pricingType==='range'&&priceMax===''))){showToast('أدخل سعر الخدمة أو حدود النطاق','error');return;}try{await tryApi(['/api/admin/services'],{method:'POST',body:JSON.stringify({name,emoji,category:category||undefined,pricingType,priceMin:pricingType==='none'?undefined:Number(priceMin),priceMax:pricingType==='range'?Number(priceMax):undefined,pricingNote})});showToast('تمت إضافة الخدمة');await loadServices();}catch(e){showToast(e.message);}}
 
 
 async function editService(cat,serviceKey,currentName){const oldName=currentName||serviceKey;const newName=prompt('تعديل اسم الخدمة:',oldName);if(newName===null||!newName.trim())return;try{await tryApi([`/api/admin/services/${encodeURIComponent(serviceKey)}?category=${encodeURIComponent(cat)}`],{method:'PATCH',body:JSON.stringify({name:newName.trim(),category:cat})});showToast('تم التعديل');await loadServices();}catch(e){showToast(e.message||'تعذر تعديل الخدمة','error');}}
@@ -111,4 +111,24 @@ async function bulkRestoreRegions(){
   if(!ids.length)return showToast('لا توجد مناطق محذوفة ضمن التحديد');
   if(!confirm('استعادة '+ids.length+' منطقة؟'))return;
   await runBulkRegionUpdates(ids,id=>tryApi(['/api/admin/regions/'+encodeURIComponent(id)],{method:'PATCH',body:JSON.stringify({isDeleted:false})}),'تم تنفيذ الاستعادة الجماعية');
+}
+
+
+async function editServicePricing(serviceKey,serviceName,category){
+  const current=(state.services||[]).flatMap(cat=>cat._detailed||[]).find(item=>String(item.dbId||item._id||item.name)===String(serviceKey)||String(item.name)===String(serviceName)&&String(item.category)===String(category))||{};
+  const type=prompt('نوع التسعير: none بدون تسعير، fixed سعر ثابت، range نطاق سعر',current.pricingType||'none');
+  if(type===null)return;
+  const pricingType=String(type).trim().toLowerCase();
+  if(!['none','fixed','range'].includes(pricingType))return showToast('اكتب none أو fixed أو range','error');
+  let priceMin=null,priceMax=null;
+  if(pricingType!=='none'){
+    const min=prompt('السعر أو الحد الأدنى بالجنيه:',String(current.priceMin??''));
+    if(min===null)return;priceMin=Number(min);
+    if(!Number.isFinite(priceMin)||priceMin<0)return showToast('السعر غير صحيح','error');
+    if(pricingType==='range'){const max=prompt('الحد الأقصى بالجنيه:',String(current.priceMax??''));if(max===null)return;priceMax=Number(max);if(!Number.isFinite(priceMax)||priceMax<priceMin)return showToast('الحد الأقصى يجب ألا يقل عن الأدنى','error');}
+    else priceMax=priceMin;
+  }
+  const pricingNote=prompt('ملاحظة السعر (الخامات منفصلة):',String(current.pricingNote||''));
+  if(pricingNote===null)return;
+  try{await tryApi(['/api/admin/services/'+encodeURIComponent(serviceKey)+'?category='+encodeURIComponent(category)],{method:'PATCH',body:JSON.stringify({pricingType,priceMin,priceMax,pricingNote})});showToast('تم حفظ تسعير الخدمة');await loadServices();}catch(e){showToast(e.message||'تعذر حفظ التسعير','error');}
 }
