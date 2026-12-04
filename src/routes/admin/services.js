@@ -426,6 +426,7 @@ function createAdminServicesRouter({
   
       let willRename = false;
       let newNameForHideCheck = null;
+      let technicianMigration = { updatedTechnicians: 0 };
   
       if (newNameRaw !== undefined) {
         const nn = String(newNameRaw).trim().replace(/\s+/g, ' ');
@@ -459,7 +460,6 @@ function createAdminServicesRouter({
       }
   
       if (willRename) {
-        const technicianMigration = await migrateTechnicianCatalogValue({ Fanni, field: 'specialties', from: oldName, to: serviceDoc.name, normalize: normalizeForCompare });
         const oldLegacy = findCategoryByService(oldName);
         if (oldLegacy) {
           try {
@@ -483,6 +483,7 @@ function createAdminServicesRouter({
             });
           }
         }
+        technicianMigration = await migrateTechnicianCatalogValue({ Fanni, field: 'specialties', from: oldName, to: serviceDoc.name, normalize: normalizeForCompare });
       }
   
       await writeAdminAudit(req, 'تعديل خدمة', 'services', String(serviceDoc._id), JSON.stringify({ before: { name: oldName, category: oldCategory }, after: { name: serviceDoc.name, category: serviceDoc.category, isActive: serviceDoc.isActive, sortOrder: serviceDoc.sortOrder }, updatedTechnicians: willRename ? technicianMigration.updatedTechnicians : 0 }));
