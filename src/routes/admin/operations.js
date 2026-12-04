@@ -30,7 +30,7 @@ function createAdminOperationsRouter({
       const canonical=canonicalAreaName(group.find(x=>canonicalAreaName(x.name)===x.name)?.name||group[0].name),keeper=group.find(x=>x.name===canonical)||group[0],oldNames=[...new Set(group.map(x=>x.name))],deleted=group.some(x=>x.isDeleted===true),active=group.every(x=>x.isActive!==false)&&!deleted,isBase=group.some(x=>x.isBase===true)||AREA_OPTIONS.some(x=>normalizeArea(x)===key);
       for(const duplicate of group)if(String(duplicate._id)!==String(keeper._id)){await Region.deleteOne({_id:duplicate._id});merged++;}
       const oldName=keeper.name;keeper.name=canonical;keeper.normalizedName=key;keeper.isActive=active;keeper.isDeleted=deleted;keeper.isBase=isBase;await keeper.save();if(oldName!==canonical)renamed++;
-      for(const old of oldNames)if(old!==canonical)await Fanni.updateMany({role:'fanni',areas:old},{$set:{'areas.$[matchedArea]':canonical}},{arrayFilters:[{matchedArea:old}]});
+      for(const old of oldNames)if(old!==canonical)await migrateTechnicianCatalogValue({Fanni,field:'areas',from:old,to:canonical,normalize:normalizeArea});
     }
     const seeds=AREA_OPTIONS.map(name=>({updateOne:{filter:{normalizedName:normalizeArea(name)},update:{$setOnInsert:{name,normalizedName:normalizeArea(name),isActive:true,isBase:true,isDeleted:false,createdBy:'القائمة الأساسية'}},upsert:true}}));
     if(seeds.length)await Region.bulkWrite(seeds,{ordered:false});
