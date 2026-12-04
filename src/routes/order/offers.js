@@ -180,6 +180,25 @@ function createOrderOfferRouter({
       }
   
       const price = money(result.value.price);
+      const order = await Order.findOne({ sn });
+
+      if (!order) {
+        return res.status(404).json({ message: 'الطلب غير موجود' });
+      }
+
+      const servicePricingType = order.servicePricingType || 'none';
+      if (servicePricingType === 'fixed' || servicePricingType === 'range') {
+        const minimum = Number(order.servicePriceMin);
+        const maximum = Number(order.servicePriceMax);
+        if (!Number.isFinite(minimum) || !Number.isFinite(maximum) || minimum < 0 || maximum < minimum) {
+          return res.status(409).json({ message: 'تسعير الخدمة لهذا الطلب غير صالح. راجع الإدارة.' });
+        }
+        if (price < minimum || price > maximum) {
+          const rule = minimum === maximum ? `السعر المحدد للخدمة هو ${minimum}` : `سعر العرض يجب أن يكون بين ${minimum} و${maximum}`;
+          return res.status(400).json({ message: rule + ' جنيه (أجرة الخدمة فقط، والخامات منفصلة).' });
+        }
+      }
+
       const pricing = await currentPricing();
       if (price < Number(pricing.minOffer || 1) || price > Number(pricing.maxOffer || 1000000)) {
         return res.status(400).json({ message: `سعر العرض يجب أن يكون بين ${Number(pricing.minOffer || 1)} و${Number(pricing.maxOffer || 1000000)} جنيه` });
