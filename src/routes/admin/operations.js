@@ -3,6 +3,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const { AREA_OPTIONS, ALL_AREAS_LABEL, normalizeArea, canonicalAreaName } = require('../../config/areas');
+const { migrateTechnicianCatalogValue } = require('../../services/technicianCatalogMigration');
 const { createNotification } = require('../../utils/notifications');
 
 function createAdminOperationsRouter({
@@ -50,7 +51,7 @@ function createAdminOperationsRouter({
     if(checked.value.name!==undefined){const name=canonicalAreaName(checked.value.name),normalizedName=normalizeArea(name),duplicate=await Region.findOne({normalizedName,_id:{$ne:region._id}}).select('_id name').lean();if(duplicate)return res.status(409).json({message:'اسم المنطقة مستخدم بالفعل',region:duplicate});region.name=name;region.normalizedName=normalizedName;if(region.isBase)region.isBase=false;}
     if(checked.value.isDeleted!==undefined){region.isDeleted=checked.value.isDeleted;region.isActive=!checked.value.isDeleted;}if(checked.value.isActive!==undefined&&region.isDeleted!==true)region.isActive=checked.value.isActive;await region.save();
     if(restoreBaseName)await Region.create({name:restoreBaseName,normalizedName:normalizeArea(restoreBaseName),isActive:false,isBase:true,isDeleted:true,createdBy:'القائمة الأساسية'});
-    let updatedTechnicians=0;if(before.name!==region.name){const result=await Fanni.updateMany({role:'fanni',areas:before.name},{$set:{'areas.$[matchedArea]':region.name}},{arrayFilters:[{matchedArea:before.name}]});updatedTechnicians=Number(result.modifiedCount||result.nModified||0);}
+    let updatedTechnicians=0;if(before.name!==region.name){const migration=await migrateTechnicianCatalogValue({Fanni,field:'areas',from:before.name,to:region.name,normalize:normalizeArea});updatedTechnicians=migration.updatedTechnicians;}
     await writeAdminAudit(req,'تعديل منطقة خدمة','regions',String(region._id),JSON.stringify({before,after:{name:region.name,isActive:region.isActive,isDeleted:region.isDeleted},updatedTechnicians}));return res.json({message:region.isDeleted?'تم حذف المنطقة من الاختيارات':region.isActive?'تم حفظ المنطقة وهي متاحة في الاختيارات':'تم إخفاء المنطقة من الاختيارات الجديدة',region,updatedTechnicians});
   }catch(error){return next(error);}});
   router.delete('/regions/:id',auth('admin'),async(req,res,next)=>{try{if(!validId(req.params.id))return sendBadId(res);const region=await Region.findById(req.params.id);if(!region)return res.status(404).json({message:'المنطقة غير موجودة أو حُذفت بالفعل'});region.isActive=false;region.isDeleted=true;await region.save();await writeAdminAudit(req,'حذف منطقة خدمة','regions',String(region._id),JSON.stringify({name:region.name,isBase:region.isBase}));return res.json({message:'تم حذف المنطقة من الاختيارات الجديدة مع الاحتفاظ بالبيانات التاريخية. ويمكن استعادتها من القائمة.'});}catch(error){return next(error);}});
