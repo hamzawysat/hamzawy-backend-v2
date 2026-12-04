@@ -29,8 +29,9 @@ function openOffer(sn){
  if(!isApproved()){toast('لا يمكن إرسال عرض قبل اعتماد الحساب','error');return}
  if(!V.sn(sn)){toast('كود الطلب غير صحيح','error');return}
 
- state.offerModal={sn};
- state.offerPrice='';
+ const order=(state.orders||[]).find(item=>String(item.sn||item.orderSn||'').toUpperCase()===String(sn).toUpperCase())||null;
+ state.offerModal={sn,order};
+ state.offerPrice=order?.servicePricingType==='fixed'?String(order.servicePriceMin):'';
  state.offerMessage='';
  state.offerError='';
  state.error='';
@@ -60,8 +61,11 @@ async function submitOffer(){
 
  if(state.myOffers.some(o=>o?.accepted===true&&['تم اختيار فني','بانتظار تأكيد العميل'].includes(o?.orderStatus||o?.status))){toast('لديك مهمة جارية حاليًا. برجاء إنهاء المهمة الحالية أولًا قبل التقدم لأي طلب جديد.','error');return;}
 
- if(!V.money(price,10,1000000)){
-  state.offerError='السعر يجب أن يكون عددًا صحيحًا من 10 إلى مليون جنيه.';
+ const rule=state.offerModal.order||{};
+ const min=Number(rule.servicePriceMin),max=Number(rule.servicePriceMax);
+ const limited=['fixed','range'].includes(rule.servicePricingType||'none');
+ if(!V.money(price,1,1000000)||(limited&&(!Number.isFinite(min)||!Number.isFinite(max)||price<min||price>max))){
+  state.offerError=limited?(min===max?'السعر المحدد لهذه الخدمة هو '+min+' جنيه.':'السعر يجب أن يكون بين '+min+' و'+max+' جنيه.'):'السعر يجب أن يكون عددًا صحيحًا من 1 إلى مليون جنيه.';
   render();
   return;
  }
@@ -97,5 +101,5 @@ async function submitOffer(){
  }
 }
 
-async function requestFanniPriceChange(sn){const price=Number(document.getElementById('price-change-'+sn)?.value);const reason=String(document.getElementById('price-reason-'+sn)?.value||'').trim();const offer=[...state.myOffers,...state.completedOffers].find(o=>String(o.orderSn||o.sn||o.order?.sn||'').toUpperCase()===String(sn||'').toUpperCase());const currentPrice=Number(offer?.client?.acceptedOfferPrice??offer?.acceptedOfferPrice??offer?.priceNum??offer?.price);if(!Number.isFinite(currentPrice))return toast('تعذر تحديد السعر الحالي؛ حدّث البيانات وحاول مرة أخرى.','error');if(!Number.isFinite(price)||price<=currentPrice||price<=0)return toast('السعر الجديد لازم يكون أعلى من السعر الحالي ('+currentPrice+' جنيه).','error');if(reason.length<5)return toast('اكتب سببًا واضحًا للتعديل.','error');try{const r=await API.requestPriceChange(sn,price,reason);toast(r.message||'تم إرسال طلب تعديل السعر.');await loadMyOffers();}catch(e){toast(e.message||'تعذر طلب تعديل السعر.','error');}}
+async function requestFanniPriceChange(sn){const price=Number(document.getElementById('price-change-'+sn)?.value);const reason=String(document.getElementById('price-reason-'+sn)?.value||'').trim();const offer=[...state.myOffers,...state.completedOffers].find(o=>String(o.orderSn||o.sn||o.order?.sn||'').toUpperCase()===String(sn||'').toUpperCase());const currentPrice=Number(offer?.client?.acceptedOfferPrice??offer?.acceptedOfferPrice??offer?.priceNum??offer?.price);if(!Number.isFinite(currentPrice))return toast('تعذر تحديد السعر الحالي؛ حدّث البيانات وحاول مرة أخرى.','error');if(!Number.isFinite(price)||price<=currentPrice||price<=0)return toast('السعر الجديد لازم يكون أعلى من السعر الحالي ('+currentPrice+' جنيه).','error');if(['fixed','range'].includes(offer?.servicePricingType||'none')&&Number.isFinite(Number(offer?.servicePriceMax))&&price>Number(offer.servicePriceMax))return toast('لا يمكن تجاوز الحد الأقصى المعتمد لأجرة الخدمة ('+offer.servicePriceMax+' جنيه).','error');if(reason.length<5)return toast('اكتب سببًا واضحًا للتعديل.','error');try{const r=await API.requestPriceChange(sn,price,reason);toast(r.message||'تم إرسال طلب تعديل السعر.');await loadMyOffers();}catch(e){toast(e.message||'تعذر طلب تعديل السعر.','error');}}
 
