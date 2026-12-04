@@ -241,6 +241,8 @@ function render(){
                             <span class="service-icon" aria-hidden="true">${serviceIconFor(s)}</span>
                             <span class="service-choice-name">${escHtml(s)}</span>
                             <span class="service-choice-availability">${Number(state.area?(selectedCategory.serviceTechnicianCountsByArea?.[s]?.[state.area]||0):(TECHNICIAN_COUNTS[s]||0))||0} فنيين ${state.area?'في المنطقة':'مسجلين'}</span>
+                            <span class="block mt-1 text-[10px] font-black text-indigo-700">${SERVICE_PRICING?.[s]?.pricingType==='fixed'?'أجرة الخدمة: '+SERVICE_PRICING[s].priceMin+' جنيه':SERVICE_PRICING?.[s]?.pricingType==='range'?'أجرة الخدمة: '+SERVICE_PRICING[s].priceMin+' - '+SERVICE_PRICING[s].priceMax+' جنيه':'السعر يحدد بعد المعاينة'}</span>
+                            ${SERVICE_PRICING?.[s]?.pricingNote?'<span class="block text-[9px] text-slate-500">'+escHtml(SERVICE_PRICING[s].pricingNote)+'</span>':''}
                           </button>
                         `).join('')}
                       </div>
@@ -271,14 +273,10 @@ function render(){
                 <span>📞 رقم تليفونك</span>
                 <span id="phoneStatus" class="text-[10px] font-bold ${VALIDATORS.phone(state.phone)?'text-emerald-600':'text-slate-400'}">${VALIDATORS.phone(state.phone)?'✓ صحيح':'11 رقم يبدأ بـ 01'}</span>
               </label>
-              <input id="phoneInput" value="${escAttr(state.phone)}" oninput="onPhoneInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('budgetInput')?.focus()}" inputmode="numeric" type="tel" maxlength="11" placeholder="01012345678" class="field h-[50px] px-4 text-[15px] font-bold tracking-widest" dir="ltr" autocomplete="tel">
+              <input id="phoneInput" value="${escAttr(state.phone)}" oninput="onPhoneInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('descInput')?.focus()}" inputmode="numeric" type="tel" maxlength="11" placeholder="01012345678" class="field h-[50px] px-4 text-[15px] font-bold tracking-widest" dir="ltr" autocomplete="tel">
               <p class="mt-1 text-[10px] text-slate-500">دي الخانة الوحيدة المخصصة لرقم تليفونك.</p>
             </div>
-            <div>
-              <label for="budgetInput" class="text-[12px] font-extrabold mb-1.5 block">💰 الميزانية المتوقعة (اختياري)</label>
-              <input id="budgetInput" value="${escAttr(state.budget)}" oninput="onBudgetInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('descInput')?.focus()}" maxlength="50" placeholder="مثال: من 300 إلى 500 جنيه" class="field h-[50px] px-4 text-[13px] font-bold">
-              <p class="mt-1 text-[10px] text-slate-500">اكتب ميزانيتك التقريبية أو اترك الخانة فارغة، من غير أرقام تليفونات.</p>
-            </div>
+            <p class="text-[11px] text-slate-600">السعر المعروض أجرة الخدمة فقط؛ وأي خامات لازمة سيتم توضيح تكلفتها وموافقتك عليها قبل استخدامها.</p>
             <div>
               <div class="mb-3 rounded-2xl border-2 border-blue-200 bg-gradient-to-l from-blue-50 to-white p-3 space-y-2">
                 <div class="text-[13px] font-black text-slate-900">📝 وضّح المشكلة بالطريقة اللي تريحك</div>
