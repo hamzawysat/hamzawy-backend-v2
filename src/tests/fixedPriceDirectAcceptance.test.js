@@ -25,7 +25,7 @@ assert.match(orderRoutes, /createOrderLifecycleRouter\(\{[\s\S]*?Rating,[\s\S]*?
 assert.match(createRoute, /servicePricingType === 'fixed'/);
 assert.match(createRoute, /ORDER_PAYMENT_METHOD_REQUIRED/);
 assert.match(createRoute, /CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER/);
-assert.match(createRoute, /walletBalance: \{ \$gte: servicePriceMin \}/);
+assert.match(createRoute, /balance < servicePriceMin/);
 assert.match(createRoute, /paymentMethod,/);
 
 assert.match(offers, /FIXED_PRICE_DIRECT_ACCEPT_ONLY/);
