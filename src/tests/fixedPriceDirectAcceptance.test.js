@@ -27,7 +27,7 @@ assert.match(orderRoutes, /createOrderLifecycleRouter\(\{[\s\S]*?Rating,[\s\S]*?
 assert.match(createRoute, /servicePricingType === 'fixed'/);
 assert.match(createRoute, /const paymentMethod = String\(value\.paymentMethod/);
 assert.match(lifecycle, /order\.paymentMethod \|\| req\.body\?\.paymentMethod/);
-assert.match(clientActions, /paymentMethod\}\);/);
+assert.match(clientActions, /voiceRecordingData,paymentMethod/);
 assert.match(clientRender, /\$\{true\?/);
 assert.match(createRoute, /ORDER_PAYMENT_METHOD_REQUIRED/);
 assert.match(createRoute, /CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER/);
