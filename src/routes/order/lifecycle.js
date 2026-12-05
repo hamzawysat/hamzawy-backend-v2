@@ -48,11 +48,6 @@ router.post('/:sn/accept', async (req, res, next) => {
 
     const sn = String(req.params.sn || '').toUpperCase();
     const offerId = String(req.body.offerId || '');
-    const paymentMethod = String(req.body?.paymentMethod || '').trim();
-
-    if (!['wallet', 'cash'].includes(paymentMethod)) {
-      return res.status(428).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'اختر طريقة الدفع أولًا: محفظة ساتڤيو أو الدفع كاش بعد انتهاء الخدمة.' });
-    }
 
     if (!validSN(sn) || !mongoose.isValidObjectId(offerId)) {
       return res.status(400).json({
@@ -82,6 +77,14 @@ router.post('/:sn/accept', async (req, res, next) => {
       return res.status(403).json({
         message: 'لازم تستخدم رابط أو جلسة العميل صاحب الطلب لقبول العرض'
       });
+    }
+
+    // New orders carry the customer's payment choice from creation; request-body
+    // fallback is retained only for legacy orders created before this requirement.
+    const paymentMethod = String(order.paymentMethod || req.body?.paymentMethod || '').trim();
+    if (!['wallet', 'cash'].includes(paymentMethod)) {
+      await session.abortTransaction();
+      return res.status(428).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'طريقة الدفع غير محددة لهذا الطلب. حدّث الطلب أو تواصل مع الدعم.' });
     }
 
     if (order.servicePricingType === 'fixed') {
