@@ -105,6 +105,19 @@ servicePriceMin: { type: Number, min: 0, default: null },
 servicePriceMax: { type: Number, min: 0, default: null },
 servicePricingNote: { type: String, trim: true, maxlength: 300, default: '' },
 
+// Per-service quantity and immutable pricing snapshot for multi-service requests.
+serviceItems: [{
+  name: { type: String, required: true, trim: true, maxlength: 100 },
+  quantity: { type: Number, required: true, min: 1, max: 100, default: 1 },
+  pricingType: { type: String, enum: ['none', 'fixed', 'range'], default: 'none' },
+  priceMin: { type: Number, min: 0, default: null },
+  priceMax: { type: Number, min: 0, default: null },
+  pricingNote: { type: String, trim: true, maxlength: 300, default: '' },
+  linePriceMin: { type: Number, min: 0, default: null },
+  linePriceMax: { type: Number, min: 0, default: null }
+}],
+serviceFixedTotal: { type: Number, min: 0, default: null },
+
 // المنطقة العامة أو الحي.
 area: {
 type: String,
