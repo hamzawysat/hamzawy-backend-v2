@@ -53,7 +53,7 @@ function issueToken(client) {
   );
 }
 
-function safeOrder(order, clientRating = null, ratingsByFanni = new Map(), completedByFanni = new Map()) {
+function safeOrder(order, clientRating = null, ratingsByFanni = new Map(), completedByFanni = new Map(), assignedFanniPhones = new Map()) {
   const data = typeof order.toObject === 'function' ? order.toObject() : { ...order };
   const acceptedOffer = Array.isArray(data.offers)
     ? data.offers.find(offer => String(offer._id) === String(data.acceptedOfferId))
@@ -70,7 +70,7 @@ function safeOrder(order, clientRating = null, ratingsByFanni = new Map(), compl
     createdAt: data.createdAt,
     expiresAt: data.expiresAt,
     assignedFanniName: data.status === 'تم اختيار فني' ? (data.assignedFanniName || '') : '',
-    assignedFanniPhone: data.status === 'تم اختيار فني' && acceptedOffer ? (acceptedOffer.fanniPhone || '') : '',
+    assignedFanniPhone: data.status === 'تم اختيار فني' ? (acceptedOffer?.fanniPhone || assignedFanniPhones.get(String(data.assignedFanni || '')) || '') : '',
     acceptedOfferId: data.acceptedOfferId || null,
     acceptedOfferPrice: data.acceptedOfferPrice ?? null,
     paymentMethod: data.paymentMethod || '',
@@ -414,9 +414,9 @@ router.get('/orders', clientAuth, async (req, res, next) => {
         }).select('orderId reviewerRole stars comment createdAt').lean()
       : [];
     const ratingsByOrderId = new Map(ratings.map(rating => [String(rating.orderId), rating]));
-    const fanniIds = [...new Set(orders.flatMap(order => (order.offers || []).map(offer => String(offer.fanni || '')).filter(Boolean)))];
+    const fanniIds = [...new Set([...orders.flatMap(order => (order.offers || []).map(offer => String(offer.fanni || '')).filter(Boolean)), ...orders.filter(order => order.assignedFanni && !order.acceptedOfferId).map(order => String(order.assignedFanni))])];
     const objectIds = fanniIds.filter(id => /^[a-f0-9]{24}$/i.test(id));
-    const [fanniRatingStats, fanniCompletedStats] = objectIds.length ? await Promise.all([
+    const [fanniRatingStats, fanniCompletedStats, assignedFannis] = objectIds.length ? await Promise.all([
       Rating.aggregate([
         { $match: { fanniId: { $in: objectIds.map(id => new mongoose.Types.ObjectId(id)) }, reviewerRole: 'client' } },
         { $group: { _id: '$fanniId', average: { $avg: '$stars' }, count: { $sum: 1 } } }
@@ -424,12 +424,14 @@ router.get('/orders', clientAuth, async (req, res, next) => {
       Order.aggregate([
         { $match: { assignedFanni: { $in: objectIds.map(id => new mongoose.Types.ObjectId(id)) }, status: 'تم الانتهاء' } },
         { $group: { _id: '$assignedFanni', count: { $sum: 1 } } }
-      ])
-    ]) : [[], []];
+      ]),
+      Fanni.find({ _id: { $in: objectIds.map(id => new mongoose.Types.ObjectId(id)) } }).select('_id phone').lean()
+    ]) : [[], [], []];
     const ratingsByFanni = new Map(fanniRatingStats.map(item => [String(item._id), item]));
     const completedByFanni = new Map(fanniCompletedStats.map(item => [String(item._id), item.count]));
+    const assignedFanniPhones = new Map(assignedFannis.map(item => [String(item._id), item.phone || '']));
     return res.set('Cache-Control', 'no-store').json({
-      orders: orders.map(order => safeOrder(order, ratingsByOrderId.get(String(order._id)) || null, ratingsByFanni, completedByFanni)),
+      orders: orders.map(order => safeOrder(order, ratingsByOrderId.get(String(order._id)) || null, ratingsByFanni, completedByFanni, assignedFanniPhones)),
       count: orders.length
     });
   } catch (error) {
