@@ -501,7 +501,8 @@ router.post('/:sn/direct-accept', auth(), async (req, res, next) => {
     await acceptedOrder.save({ session });
     await session.commitTransaction();
 
-    await createNotification({
+    try {
+      await createNotification({
       recipientRole: 'fanni', recipientId: fanni._id, type: 'fixed_order_accepted', title: 'تم قبول الطلب بنجاح',
       message: 'تم إسناد الطلب ' + order.sn + ' إليك وخصم عمولة المنصة ' + commissionAmount + ' جنيه. طريقة الدفع: ' + (paymentMethod === 'wallet' ? 'محفظة ساتڤيو — المبلغ محجوز' : 'كاش — التحصيل من العميل بعد الخدمة') + '.',
       link: '/fanni', dedupeKey: 'fixed-order-accepted:' + String(order._id)
@@ -515,7 +516,10 @@ router.post('/:sn/direct-accept', auth(), async (req, res, next) => {
       type: 'admin_fixed_order_accepted', title: 'تم قبول طلب بسعر ثابت',
       message: 'قبل الفني ' + acceptedOrder.assignedFanniName + ' الطلب ' + order.sn + ' بسعر ' + price + ' جنيه.',
       link: '/admin?tab=orders', dedupeKey: 'admin-fixed-order-accepted:' + String(order._id)
-    });
+      });
+    } catch (notificationError) {
+      console.error('Could not send fixed-order acceptance notifications:', notificationError.message);
+    }
     return res.json({ message: 'تم قبول الطلب وإسناده إليك. ' + (paymentMethod === 'wallet' ? 'قيمة الخدمة محجوزة في محفظة العميل.' : 'طريقة الدفع كاش بعد انتهاء الخدمة.'), order: publicOrder(acceptedOrder, { includeAddress: true }) });
   } catch (err) {
     if (session && session.inTransaction()) await session.abortTransaction().catch(() => {});
