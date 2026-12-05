@@ -119,6 +119,10 @@ function createOrderCreationRouter({
       const servicePriceMin = servicePricingType !== 'none' && Number.isFinite(Number(configuredService?.priceMin)) ? Number(configuredService.priceMin) : null;
       const servicePriceMax = servicePricingType !== 'none' && Number.isFinite(Number(configuredService?.priceMax)) ? Number(configuredService.priceMax) : null;
       const servicePricingNote = String(configuredService?.pricingNote || '').trim();
+      let order = value.idempotencyKey
+        ? await Order.findOne({ clientAccount: req.clientId, requestKey: value.idempotencyKey })
+        : null;
+      let duplicateRequest = Boolean(order);
       const paymentMethod = servicePricingType === 'fixed' ? String(value.paymentMethod || '').trim() : '';
       if (servicePricingType === 'fixed') {
         if (!['wallet', 'cash'].includes(paymentMethod)) {
@@ -143,11 +147,6 @@ function createOrderCreationRouter({
         }
       }
 
-      let order = value.idempotencyKey
-        ? await Order.findOne({ clientAccount: req.clientId, requestKey: value.idempotencyKey })
-        : null;
-      let duplicateRequest = Boolean(order);
-  
       for (let attempt = 0; !order && attempt < 3; attempt++) {
         try {
           order = await Order.create({
