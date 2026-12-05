@@ -199,7 +199,7 @@ function onComplaintText(value){
 function resetForm(){
   state.pendingOrderKey='';state.pendingOrderFingerprint='';
   try{sessionStorage.removeItem('sonaa_pending_order_request');}catch(_){}
-  state.sn=null;state.clientName='';state.area='';state.address='';state.phone='';state.budget='';state.desc='';state.service='';state.showService=false;state.openCategory='';state.searchService='';state.tab='new';state.loading=false;render();
+  state.sn=null;state.clientName='';state.area='';state.address='';state.phone='';state.budget='';state.paymentMethod='cash';state.desc='';state.service='';state.showService=false;state.openCategory='';state.searchService='';state.tab='new';state.loading=false;render();
 }
 function trackNow(){setTab('orders');loadMyOrders();}
 function copySn(){
