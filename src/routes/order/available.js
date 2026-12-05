@@ -88,10 +88,10 @@ router.get('/available', auth(), async (req, res, next) => {
 
     const query = { status: { $in: ACTIVE_STATUSES }, expiresAt: { $gt: new Date() } };
     if (req.user.role !== 'admin') {
-      query.$or = [{ service: { $in: matchingServices } }, { 'serviceItems.name': { $in: matchingServices } }];
-      query.$or = technicianAreas.length
-        ? [{ areaMatchingEnabled: { $ne: true } }, { area: { $in: technicianAreas } }]
-        : [{ areaMatchingEnabled: { $ne: true } }];
+      query.$and = [
+        { $or: [{ service: { $in: matchingServices } }, { 'serviceItems.name': { $in: matchingServices } }] },
+        { $or: technicianAreas.length ? [{ areaMatchingEnabled: { $ne: true } }, { area: { $in: technicianAreas } }] : [{ areaMatchingEnabled: { $ne: true } }] }
+      ];
       if (blockedPhones.length) query.clientPhone = { $nin: blockedPhones };
     }
     const [total, orders] = await Promise.all([
