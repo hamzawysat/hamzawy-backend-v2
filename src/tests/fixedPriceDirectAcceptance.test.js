@@ -10,6 +10,7 @@ const createRoute = read('src/routes/order/create.js');
 const lifecycle = read('src/routes/order/lifecycle.js');
 const offers = read('src/routes/order/offers.js');
 const chat = read('src/routes/order/chat.js');
+const clientRoutes = read('src/routes/client.js');
 const orderModel = read('src/models/Order.js');
 const presentation = read('src/utils/orderPresentation.js');
 const fanniCore = read('frontend/js/fanni-core.js');
@@ -28,6 +29,9 @@ assert.match(createRoute, /ORDER_PAYMENT_METHOD_REQUIRED/);
 assert.match(createRoute, /CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER/);
 assert.match(createRoute, /balance < servicePriceMin/);
 assert.match(createRoute, /paymentMethod,/);
+
+assert.match(clientRoutes, /assignedFanniPhones/);
+assert.match(clientRoutes, /servicePricingType: data\\.servicePricingType/);
 
 assert.match(offers, /FIXED_PRICE_DIRECT_ACCEPT_ONLY/);
 assert.match(lifecycle, /router\.post\('\/:sn\/direct-accept', auth\(\)/);
