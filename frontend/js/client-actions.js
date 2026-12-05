@@ -3,7 +3,7 @@
 const CLIENT_TAB_HISTORY=[];
 if(window.history&&window.history.replaceState)window.history.replaceState({...window.history.state,sonaaClientTab:state.tab},'',window.location.href);
 function rememberClientTab(nextTab,fromBack=false){if(!fromBack&&state.tab!==nextTab){CLIENT_TAB_HISTORY.push(state.tab);if(CLIENT_TAB_HISTORY.length>50)CLIENT_TAB_HISTORY.shift();if(window.history&&window.history.pushState)window.history.pushState({sonaaClientTab:nextTab},'','#'+encodeURIComponent(nextTab));}}
-function setTab(tab,fromBack=false,subscriptionView='current'){if(!['home','new','orders','track','wallet','subscriptions','store','complaint','profile'].includes(tab))return;rememberClientTab(tab,fromBack);if(tab==='new')state.clientNewRequestChoice='';state.tab=tab;if(tab==='subscriptions')state.commerceView=subscriptionView==='available'?'available':'current';render();if((tab==='home'||tab==='orders')&&state.accountToken&&typeof loadMyOrders==='function')loadMyOrders(false);if(tab==='wallet'&&state.accountToken&&typeof loadClientWallet==='function')loadClientWallet();if(tab==='subscriptions'&&state.accountToken&&typeof loadClientCommerce==='function')loadClientCommerce();if(tab==='store'&&state.accountToken&&typeof loadStoreForRole==='function')loadStoreForRole('client');}
+function setTab(tab,fromBack=false,subscriptionView='current'){if(!['home','new','orders','track','wallet','subscriptions','store','complaint','profile'].includes(tab))return;rememberClientTab(tab,fromBack);if(tab==='new')state.clientNewRequestChoice='technician';state.tab=tab;if(tab==='subscriptions')state.commerceView=subscriptionView==='available'?'available':'current';render();if((tab==='home'||tab==='orders')&&state.accountToken&&typeof loadMyOrders==='function')loadMyOrders(false);if(tab==='wallet'&&state.accountToken&&typeof loadClientWallet==='function')loadClientWallet();if(tab==='subscriptions'&&state.accountToken&&typeof loadClientCommerce==='function')loadClientCommerce();if(tab==='store'&&state.accountToken&&typeof loadStoreForRole==='function')loadStoreForRole('client');}
 function chooseClientNewRequest(choice){if(choice==='store'){setTab('store');return;}if(choice==='technician'){state.clientNewRequestChoice='technician';render();}}
 function backToClientNewRequestChooser(){state.clientNewRequestChoice='';render();}
 function goBack(fromPopState=false,targetState=null){
@@ -93,6 +93,12 @@ function selectServiceByIndex(index){
   const service=ALL_SERVICES[index];
   if(!service)return selectService(service);
   return selectService(service);
+}
+function changeServiceQuantity(service,delta){
+  if(!ALL_SERVICES.includes(service))return;
+  const current=Number(state.serviceQuantities?.[service]||0),next=Math.max(0,Math.min(100,current+Number(delta||0)));
+  state.serviceQuantities={...(state.serviceQuantities||{})};if(next)state.serviceQuantities[service]=next;else delete state.serviceQuantities[service];
+  state.service=Object.keys(state.serviceQuantities)[0]||'';render();
 }
 function rejectPhoneInField(value,label){
   if(!containsPhoneNumber(value))return false;
@@ -252,10 +258,11 @@ async function createOrder(){
   }catch(error){showToast(error.message);return;}
   state.loading=true;render();
   try{
-    const selectedServicePricing=CATEGORIES.find(category=>category.services.includes(state.service))?.servicePricingByName?.[state.service]||{};
-    const isFixedPrice=selectedServicePricing.pricingType==='fixed';
+    const services=Object.entries(state.serviceQuantities||{}).filter(([,quantity])=>Number(quantity)>0).map(([service,quantity])=>({service,quantity:Number(quantity)}));
+    if(!services.length){showToast('اختار خدمة واحدة على الأقل وحدد كميتها.');state.loading=false;render();return;}
+    const isFixedPrice=services.every(item=>CATEGORIES.find(category=>category.services.includes(item.service))?.servicePricingByName?.[item.service]?.pricingType==='fixed');
     const paymentMethod=state.paymentMethod||'cash';
-    const submission={clientName:state.clientName,service:state.service,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,paymentMethod};
+    const submission={clientName:state.clientName,service:services[0].service,services,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,paymentMethod};
     const fingerprint=JSON.stringify(submission);
     if(state.pendingOrderFingerprint!==fingerprint){
       let saved=null;
