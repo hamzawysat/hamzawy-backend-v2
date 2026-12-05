@@ -3355,15 +3355,7 @@ async function run() {
       assert.ok(serviceDoc, 'built-in service fixture must exist');
       const originalPricing = { pricingType: serviceDoc.pricingType, priceMin: serviceDoc.priceMin, priceMax: serviceDoc.priceMax };
       const clientBefore = await Client.findById(clientId).lean();
-      const fanni = await Fanni.findOne({ phone: '01012345680', role: 'fanni' });
-      assert.ok(fanni, 'approved technician fixture must exist');
-      const fanniBefore = {
-        status: fanni.status, specialties: [...(fanni.specialties || [])], areas: [...(fanni.areas || [])],
-        walletBalance: fanni.walletBalance, acceptingOrders: fanni.acceptingOrders,
-        technicianGuidelinesAcceptedAt: fanni.technicianGuidelinesAcceptedAt,
-        technicianGuidelinesVersion: fanni.technicianGuidelinesVersion,
-        stats: fanni.stats?.toObject ? fanni.stats.toObject() : { ...(fanni.stats || {}) }
-      };
+      let fanni = null;
       let secondFanni = null;
       const testOrderIds = [];
       const tokenFor = user => jwt.sign({
@@ -3403,6 +3395,12 @@ async function run() {
         assert.equal(created.body.order.paymentMethod, 'wallet');
         assert.equal(Number((await Client.findById(clientId).lean()).walletBalance), 1000, 'wallet funds must not be held at order creation');
         const walletOrder = await publish(created.body.sn);
+        fanni = await Fanni.create({
+          name: 'فني اختبار السعر الثابت', phone: '01019999993', passwordHash: 'test-hash',
+          role: 'fanni', status: 'معتمد', specialties: [service], areas: ['المعادي'],
+          walletBalance: 1000, acceptingOrders: true,
+          technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
+        });
         const fanniToken = tokenFor(fanni);
 
         await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 200 } });
@@ -3416,15 +3414,6 @@ async function run() {
           .send({ price: 300, message: 'عرض غير مسموح على السعر الثابت' });
         assert.equal(rejectedOffer.status, 409);
         assert.equal(rejectedOffer.body.code, 'FIXED_PRICE_DIRECT_ACCEPT_ONLY');
-
-        fanni.status = 'معتمد';
-        fanni.specialties = [service];
-        fanni.areas = ['المعادي'];
-        fanni.walletBalance = 1000;
-        fanni.acceptingOrders = true;
-        fanni.technicianGuidelinesAcceptedAt = new Date();
-        fanni.technicianGuidelinesVersion = '2026-10-20-v1';
-        await fanni.save();
 
         const accepted = await request(app).post('/api/orders/' + walletOrder.sn + '/direct-accept')
           .set('Authorization', 'Bearer ' + fanniToken).send({});
@@ -3519,12 +3508,7 @@ async function run() {
       } finally {
         await Service.updateOne({ _id: serviceDoc._id }, { $set: originalPricing });
         await Client.updateOne({ _id: clientId }, { $set: { walletBalance: Number(clientBefore.walletBalance || 0), walletFrozen: Boolean(clientBefore.walletFrozen) } });
-        if (fanni) await Fanni.updateOne({ _id: fanni._id }, { $set: {
-          status: fanniBefore.status, specialties: fanniBefore.specialties, areas: fanniBefore.areas,
-          walletBalance: fanniBefore.walletBalance, acceptingOrders: fanniBefore.acceptingOrders,
-          technicianGuidelinesAcceptedAt: fanniBefore.technicianGuidelinesAcceptedAt,
-          technicianGuidelinesVersion: fanniBefore.technicianGuidelinesVersion, stats: fanniBefore.stats
-        } });
+        if (fanni) await Fanni.deleteOne({ _id: fanni._id });
         if (testOrderIds.length) {
           await WalletTransaction.deleteMany({ order: { $in: testOrderIds } });
           await Order.deleteMany({ _id: { $in: testOrderIds } });
