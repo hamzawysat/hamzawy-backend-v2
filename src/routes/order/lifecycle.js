@@ -24,7 +24,10 @@ function createOrderLifecycleRouter({
   dismissOrderNotifications,
   hasAcceptedGuidelines,
   autoPromoteFanni,
-  sanitizeText
+  sanitizeText,
+  fanniCanHandleService,
+  fanniWorksInArea,
+  hasRatingBlock
 }) {
   const router = express.Router();
 
@@ -382,6 +385,162 @@ router.post('/:sn/accept', async (req, res, next) => {
   return res.status(500).json({
     message: 'تعذر إكمال عملية قبول العرض'
   });
+});
+
+router.post('/:sn/direct-accept', auth(), async (req, res, next) => {
+  let session;
+  let acceptedOrder = null;
+  let commissionAmount = 0;
+  let commissionRate = 0;
+  let holdAmount = 0;
+  try {
+    if (req.user?.role !== 'fanni' || req.user?.status !== 'معتمد') return res.status(403).json({ message: 'قبول الطلبات متاح للفنيين المعتمدين فقط.' });
+    if (!(await hasAcceptedGuidelines(req.userId))) return res.status(428).json({ code: 'TECHNICIAN_GUIDELINES_REQUIRED', message: 'يجب الموافقة على ميثاق التعامل المهني أولًا.' });
+    const sn = String(req.params.sn || '').toUpperCase();
+    if (!validSN(sn)) return res.status(400).json({ message: 'كود الطلب غير صحيح.' });
+
+    session = await mongoose.startSession();
+    await session.startTransaction();
+    const now = new Date();
+    const order = await Order.findOne({ sn }).session(session);
+    if (!order) { await session.abortTransaction(); return res.status(404).json({ message: 'الطلب غير موجود.' }); }
+    if (order.servicePricingType !== 'fixed') { await session.abortTransaction(); return res.status(409).json({ code: 'FIXED_PRICE_ONLY', message: 'القبول المباشر متاح للطلبات ذات السعر الثابت فقط.' }); }
+    if (!ACTIVE_STATUSES.includes(order.status) || order.assignedFanni || order.commissionCharged === true || (order.expiresAt && order.expiresAt <= now)) {
+      await session.abortTransaction(); return res.status(409).json({ message: 'الطلب لم يعد متاحًا؛ ربما قبله فني آخر أو انتهت صلاحيته.' });
+    }
+    const price = Number(order.servicePriceMin);
+    if (!Number.isFinite(price) || price <= 0 || Number(order.servicePriceMax) !== price) {
+      await session.abortTransaction(); return res.status(409).json({ message: 'السعر الثابت لهذا الطلب غير صالح. راجع الإدارة.' });
+    }
+    const paymentMethod = String(order.paymentMethod || '');
+    if (!['wallet', 'cash'].includes(paymentMethod)) {
+      await session.abortTransaction(); return res.status(409).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'طريقة الدفع غير محددة في الطلب. اطلب من العميل تحديث الطلب.' });
+    }
+
+    const activeTask = await Order.exists({ assignedFanni: req.userId, status: { $in: ['تم اختيار فني', 'بانتظار تأكيد العميل'] } }).session(session);
+    if (activeTask) { await session.abortTransaction(); return res.status(409).json({ message: 'لديك مهمة جارية حاليًا. أنهِ المهمة الحالية أولًا.' }); }
+    const fanni = await Fanni.findOne({
+      _id: req.userId, role: 'fanni', archivedAt: null, status: 'معتمد',
+      isFrozen: { $ne: true }, acceptingOrders: { $ne: false }
+    }).session(session);
+    if (!fanni) { await session.abortTransaction(); return res.status(403).json({ message: 'حساب الفني غير متاح لاستقبال الطلبات حاليًا.' }); }
+    if (fanni.limits?.isLimited === true) { await session.abortTransaction(); return res.status(403).json({ message: 'حسابك عليه حدود تمنع قبول طلبات جديدة حاليًا.' }); }
+    if (!fanniCanHandleService(fanni.specialties, order.service)) { await session.abortTransaction(); return res.status(403).json({ message: 'هذا الطلب خارج تخصصات حسابك المعتمدة.' }); }
+    if (order.areaMatchingEnabled === true && !fanniWorksInArea(fanni.areas, order.area)) { await session.abortTransaction(); return res.status(403).json({ message: 'هذا الطلب خارج مناطق العمل المسجلة في حسابك.' }); }
+    if (await hasRatingBlock({ clientPhone: order.clientPhone, fanniId: req.userId })) {
+      await session.abortTransaction(); return res.status(403).json({ message: 'لا يمكنك قبول هذا الطلب بناءً على إعدادات التقييم السابقة.' });
+    }
+
+    if (paymentMethod === 'wallet') {
+      const clientQuery = order.clientAccount ? { _id: order.clientAccount } : { phone: normalizePhone(order.clientPhone || '') };
+      const client = await Client.findOne({ ...clientQuery, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true } }).session(session);
+      const balance = Number(client?.walletBalance || 0);
+      if (!client || !Number.isFinite(balance) || balance < price) {
+        await session.abortTransaction();
+        return res.status(409).json({ code: 'CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER', message: 'رصيد محفظة العميل لم يعد كافيًا لحجز السعر الثابت. اطلب منه تغيير طريقة الدفع إلى كاش.', required: price, balance: Number.isFinite(balance) ? balance : 0 });
+      }
+      const updatedClient = await Client.findOneAndUpdate(
+        { _id: client._id, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true }, walletBalance: { $gte: price } },
+        { $inc: { walletBalance: -price } }, { new: true, session, runValidators: true }
+      );
+      if (!updatedClient) {
+        await session.abortTransaction();
+        return res.status(409).json({ code: 'CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER', message: 'رصيد محفظة العميل تغير ولم يعد كافيًا. اطلب منه تغيير طريقة الدفع إلى كاش.', required: price, balance });
+      }
+      holdAmount = price;
+      const hold = new WalletTransaction({
+        client: client._id, order: order._id, orderSN: order.sn, type: 'client_escrow_hold', amount: -price,
+        balanceBefore: balance, balanceAfter: Number(updatedClient.walletBalance),
+        description: 'حجز قيمة الخدمة الثابتة للطلب ' + order.sn + ' لحين تأكيد العميل استلام الخدمة',
+        idempotencyKey: 'client-order-base-hold:' + String(order._id)
+      });
+      await hold.save({ session });
+      order.clientPaymentTransactionNumber = hold.transactionNumber;
+    }
+
+    const pricing = await currentPricing();
+    commissionRate = Number.isFinite(Number(pricing.commission)) ? Number(pricing.commission) : DEFAULT_COMMISSION_RATE;
+    commissionAmount = money(price * commissionRate / 100);
+    if (!Number.isFinite(commissionAmount) || commissionAmount < 0) { await session.abortTransaction(); return res.status(400).json({ message: 'تعذر حساب عمولة الطلب.' }); }
+    const fanniBalance = Number(fanni.walletBalance || 0);
+    if (!Number.isFinite(fanniBalance) || fanniBalance < commissionAmount) {
+      await session.abortTransaction();
+      return res.status(409).json({ code: 'TECHNICIAN_WALLET_INSUFFICIENT_FOR_COMMISSION', message: 'رصيد محفظتك غير كافٍ لسداد عمولة المنصة لقبول هذا الطلب.', requiredCommission: commissionAmount, walletBalance: Number.isFinite(fanniBalance) ? fanniBalance : 0 });
+    }
+    const updatedFanni = await Fanni.findOneAndUpdate(
+      { _id: fanni._id, role: 'fanni', status: 'معتمد', archivedAt: null, isFrozen: { $ne: true }, walletBalance: { $gte: commissionAmount } },
+      { $inc: { walletBalance: -commissionAmount } }, { new: true, session, runValidators: true }
+    );
+    if (!updatedFanni) { await session.abortTransaction(); return res.status(409).json({ message: 'رصيد محفظتك تغير ولم يعد كافيًا؛ لم يتم قبول الطلب.' }); }
+
+    const update = await Order.updateOne({
+      _id: order._id, status: { $in: ACTIVE_STATUSES }, assignedFanni: null, commissionCharged: { $ne: true },
+      $or: [{ expiresAt: { $exists: false } }, { expiresAt: null }, { expiresAt: { $gt: now } }]
+    }, { $set: {
+      assignedFanni: fanni._id,
+      assignedFanniName: String(req.user.name || fanni.name || 'فني').slice(0, 50),
+      acceptedOfferId: null, acceptedOfferPrice: price,
+      baseWalletAmount: holdAmount, cashDueAmount: paymentMethod === 'cash' ? price : 0,
+      clientPaymentAmount: holdAmount, clientPaymentStatus: paymentMethod === 'wallet' ? 'held' : 'unpaid',
+      clientPaymentAt: paymentMethod === 'wallet' ? now : null,
+      commissionRate, commissionAmount, commissionCharged: true, commissionChargedAt: now,
+      status: 'تم اختيار فني'
+    } }, { session, runValidators: true });
+    if (update.modifiedCount !== 1) { await session.abortTransaction(); return res.status(409).json({ message: 'سبق فني آخر إلى قبول الطلب؛ لم يتم تثبيت أي خصم.' }); }
+
+    const commission = new WalletTransaction({
+      fanni: fanni._id, order: order._id, orderSN: order.sn, type: 'commission', amount: -commissionAmount,
+      balanceBefore: fanniBalance, balanceAfter: Number(updatedFanni.walletBalance),
+      description: 'عمولة منصة ساتڤيو بنسبة ' + commissionRate + '% للطلب ' + order.sn,
+      idempotencyKey: 'commission:' + String(order._id)
+    });
+    await commission.save({ session });
+    acceptedOrder = await Order.findById(order._id).session(session);
+    acceptedOrder.commissionTransactionNumber = commission.transactionNumber;
+    await acceptedOrder.save({ session });
+    await session.commitTransaction();
+
+    await createNotification({
+      recipientRole: 'fanni', recipientId: fanni._id, type: 'fixed_order_accepted', title: 'تم قبول الطلب بنجاح',
+      message: 'تم إسناد الطلب ' + order.sn + ' إليك وخصم عمولة المنصة ' + commissionAmount + ' جنيه. طريقة الدفع: ' + (paymentMethod === 'wallet' ? 'محفظة ساتڤيو — المبلغ محجوز' : 'كاش — التحصيل من العميل بعد الخدمة') + '.',
+      link: '/fanni', dedupeKey: 'fixed-order-accepted:' + String(order._id)
+    });
+    if (acceptedOrder.clientAccount) await createNotification({
+      recipientRole: 'client', recipientId: acceptedOrder.clientAccount, type: 'fixed_order_accepted', title: 'تم قبول طلبك',
+      message: 'قبل الفني طلبك ' + order.sn + '. ' + (paymentMethod === 'wallet' ? 'تم حجز ' + price + ' جنيه من محفظتك وسيتم تحويلها للفني بعد تأكيد الاستلام.' : 'ستدفع ' + price + ' جنيه كاش للفني بعد انتهاء الخدمة.'),
+      link: '/?tab=orders', dedupeKey: 'client-fixed-order-accepted:' + String(order._id)
+    });
+    await notifyAdmins({
+      type: 'admin_fixed_order_accepted', title: 'تم قبول طلب بسعر ثابت',
+      message: 'قبل الفني ' + acceptedOrder.assignedFanniName + ' الطلب ' + order.sn + ' بسعر ' + price + ' جنيه.',
+      link: '/admin?tab=orders', dedupeKey: 'admin-fixed-order-accepted:' + String(order._id)
+    });
+    return res.json({ message: 'تم قبول الطلب وإسناده إليك. ' + (paymentMethod === 'wallet' ? 'قيمة الخدمة محجوزة في محفظة العميل.' : 'طريقة الدفع كاش بعد انتهاء الخدمة.'), order: publicOrder(acceptedOrder, { includeAddress: true }) });
+  } catch (err) {
+    if (session && session.inTransaction()) await session.abortTransaction().catch(() => {});
+    if (err?.code === 11000) return res.status(409).json({ message: 'تم تسجيل حركة مالية لهذا الطلب بالفعل؛ لم يتم تكرار الخصم.' });
+    return next(err);
+  } finally {
+    if (session) await session.endSession();
+  }
+});
+
+router.post('/:sn/payment-method', async (req, res, next) => {
+  try {
+    const sn = String(req.params.sn || '').toUpperCase();
+    const paymentMethod = String(req.body?.paymentMethod || '').trim();
+    if (!validSN(sn) || paymentMethod !== 'cash') return res.status(400).json({ message: 'طريقة الدفع المطلوبة غير صحيحة.' });
+    const order = await Order.findOne({ sn });
+    if (!order) return res.status(404).json({ message: 'الطلب غير موجود.' });
+    if (!(await verifyClientToken(req, order))) return res.status(403).json({ message: 'لا يمكن تعديل طريقة دفع طلب لا يخص حسابك.' });
+    if (order.servicePricingType !== 'fixed' || order.assignedFanni || !ACTIVE_STATUSES.includes(order.status)) return res.status(409).json({ message: 'لا يمكن تغيير طريقة الدفع بعد قبول الفني أو إغلاق الطلب.' });
+    const updated = await Order.findOneAndUpdate(
+      { _id: order._id, servicePricingType: 'fixed', assignedFanni: null, status: { $in: ACTIVE_STATUSES }, paymentMethod: { $in: ['wallet', 'cash'] } },
+      { $set: { paymentMethod: 'cash' } }, { new: true, runValidators: true }
+    );
+    if (!updated) return res.status(409).json({ message: 'الطلب لم يعد متاحًا لتغيير طريقة الدفع.' });
+    return res.json({ message: 'تم تغيير طريقة الدفع إلى كاش.', order: publicOrder(updated) });
+  } catch (err) { next(err); }
 });
 
 router.post('/:sn/cancel', async (req, res, next) => {
