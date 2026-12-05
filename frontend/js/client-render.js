@@ -304,6 +304,7 @@ function render(){
           <p class="text-[10px] text-slate-500 font-bold">الخدمة المطلوبة</p>
           <p class="font-extrabold mt-1 leading-5">${escHtml(state.tracked.service||'-')}</p>
         </div>
+        ${Array.isArray(state.tracked.serviceItems)&&state.tracked.serviceItems.length?'<div class="mt-3 soft-card rounded-xl p-3"><p class="text-[10px] text-slate-500 font-bold">الخدمات والكميات المطلوبة</p>'+state.tracked.serviceItems.map(item=>'<div class="flex justify-between gap-2 mt-2 text-[12px]"><span>'+escHtml(item.name)+'</span><strong>× '+Number(item.quantity||1)+'</strong></div>').join('')+'</div>':''}
         <div class="mt-3 soft-card rounded-xl p-3">
           <p class="text-[10px] text-slate-500 font-bold">تفاصيل الشغل</p>
           <p class="mt-1 text-[13px] font-semibold leading-6 whitespace-pre-wrap break-words">${escHtml(maskPhoneNumbers(state.tracked.description||state.tracked.details||'لا توجد تفاصيل مسجلة.'))}</p>
