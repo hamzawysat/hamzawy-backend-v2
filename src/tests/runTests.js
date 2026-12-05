@@ -3351,9 +3351,11 @@ async function run() {
       const WalletTransaction = require('../models/WalletTransaction');
       const jwt = require('jsonwebtoken');
       const service = ALL_SERVICES[0];
-      const serviceDoc = await Service.findOne({ name: service });
-      assert.ok(serviceDoc, 'built-in service fixture must exist');
-      const originalPricing = { pricingType: serviceDoc.pricingType, priceMin: serviceDoc.priceMin, priceMax: serviceDoc.priceMax };
+      let serviceDoc = await Service.findOne({ name: service });
+      const originalService = serviceDoc ? {
+        pricingType: serviceDoc.pricingType, priceMin: serviceDoc.priceMin, priceMax: serviceDoc.priceMax,
+        category: serviceDoc.category, isActive: serviceDoc.isActive
+      } : null;
       const clientBefore = await Client.findById(clientId).lean();
       let fanni = null;
       let secondFanni = null;
@@ -3378,10 +3380,17 @@ async function run() {
           paymentMethod, idempotencyKey
         });
       try {
-        serviceDoc.pricingType = 'fixed';
-        serviceDoc.priceMin = 300;
-        serviceDoc.priceMax = 300;
-        await serviceDoc.save();
+        if (!serviceDoc) {
+          serviceDoc = await Service.create({
+            name: service, category: 'اختبار السعر الثابت', isActive: true,
+            pricingType: 'fixed', priceMin: 300, priceMax: 300
+          });
+        } else {
+          serviceDoc.pricingType = 'fixed';
+          serviceDoc.priceMin = 300;
+          serviceDoc.priceMax = 300;
+          await serviceDoc.save();
+        }
 
         await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 100, walletFrozen: false } });
         const insufficient = await createFixed('wallet', 'fixed-wallet-insufficient-test-20261205', 'رصيد غير كاف');
@@ -3506,7 +3515,8 @@ async function run() {
         assert.equal([firstAccept, secondAccept].filter(response => response.status === 409).length, 1, 'the losing technician must receive a conflict response');
         assert.equal(await WalletTransaction.countDocuments({ order: raceOrder._id, type: 'commission' }), 1, 'simultaneous acceptance must never deduct commission twice');
       } finally {
-        await Service.updateOne({ _id: serviceDoc._id }, { $set: originalPricing });
+        if (originalService) await Service.updateOne({ _id: serviceDoc._id }, { $set: originalService });
+        else if (serviceDoc) await Service.deleteOne({ _id: serviceDoc._id });
         await Client.updateOne({ _id: clientId }, { $set: { walletBalance: Number(clientBefore.walletBalance || 0), walletFrozen: Boolean(clientBefore.walletFrozen) } });
         if (fanni) await Fanni.deleteOne({ _id: fanni._id });
         if (testOrderIds.length) {
