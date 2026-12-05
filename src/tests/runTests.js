@@ -2674,7 +2674,7 @@ async function run() {
         .set('Authorization', 'Bearer ' + clientToken)
         .send({
           service, area: 'المعادي', address: 'شارع الاختبار 12',
-          description: 'طلب مستقل لاختبار العرض والقبول والمحادثة', paymentMethod: 'cash'
+          description: 'طلب مستقل لاختبار العرض والقبول والمحادثة', paymentMethod: 'wallet'
         });
       assert.equal(created.status, 201);
       const order = await Order.findOne({ sn: created.body.sn });
@@ -2716,7 +2716,7 @@ async function run() {
 
       const Client = require('../models/Client');
       await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 1000 } });
-      assert.equal(savedOrder.paymentMethod, 'cash', 'the customer payment choice must already be stored when the order is created');
+      assert.equal(savedOrder.paymentMethod, 'wallet', 'the customer payment choice must already be stored when the order is created');
       assert.equal((await Fanni.findById(fanni._id).lean()).walletBalance, 1000, 'creating an order must not deduct technician commission');
       const preAcceptMessage = await request(app).post('/api/orders/' + order.sn + '/chat')
         .set('Authorization', 'Bearer ' + clientToken)
