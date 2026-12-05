@@ -6,6 +6,7 @@ const { refreshReferralProgress } = require('../../services/referralRewards');
 function createOrderLifecycleRouter({
   mongoose,
   Order,
+  Rating,
   WalletTransaction,
   Fanni,
   Client,
@@ -429,6 +430,12 @@ router.post('/:sn/direct-accept', auth(), async (req, res, next) => {
     if (order.areaMatchingEnabled === true && !fanniWorksInArea(fanni.areas, order.area)) { await session.abortTransaction(); return res.status(403).json({ message: 'هذا الطلب خارج مناطق العمل المسجلة في حسابك.' }); }
     if (await hasRatingBlock({ clientPhone: order.clientPhone, fanniId: req.userId })) {
       await session.abortTransaction(); return res.status(403).json({ message: 'لا يمكنك قبول هذا الطلب بناءً على إعدادات التقييم السابقة.' });
+    }
+    if (Rating && await Rating.exists({
+      reviewerRole: 'client', fanniId: req.userId,
+      clientPhone: normalizePhone(order.clientPhone || ''), blockFuture: true
+    }).session(session)) {
+      await session.abortTransaction(); return res.status(403).json({ message: 'هذا العميل طلب عدم إظهار طلباته لك.' });
     }
 
     if (paymentMethod === 'wallet') {
