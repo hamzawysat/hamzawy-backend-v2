@@ -553,7 +553,7 @@ router.post('/:sn/payment-method', async (req, res, next) => {
     if (!(await verifyClientToken(req, order))) return res.status(403).json({ message: 'لا يمكن تعديل طريقة دفع طلب لا يخص حسابك.' });
     if (order.servicePricingType !== 'fixed' || order.assignedFanni || ![...ACTIVE_STATUSES, 'قيد المراجعة'].includes(order.status)) return res.status(409).json({ message: 'لا يمكن تغيير طريقة الدفع بعد قبول الفني أو إغلاق الطلب.' });
     const updated = await Order.findOneAndUpdate(
-      { _id: order._id, servicePricingType: 'fixed', assignedFanni: null, status: { $in: [...ACTIVE_STATUSES, 'قيد المراجعة'] }, paymentMethod: { $in: ['wallet', 'cash'] } },
+      { _id: order._id, servicePricingType: 'fixed', assignedFanni: null, status: { $in: [...ACTIVE_STATUSES, 'قيد المراجعة'] }, paymentMethod: { $in: ['', 'wallet', 'cash', null] } },
       { $set: { paymentMethod: 'cash' } }, { new: true, runValidators: true }
     );
     if (!updated) return res.status(409).json({ message: 'الطلب لم يعد متاحًا لتغيير طريقة الدفع.' });
