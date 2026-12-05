@@ -191,7 +191,7 @@ function renderPublicContent(section='top'){
     '</section>';
 }
 async function loadPublicContent(){
-  try{const data=await API.request('/api/content?role=client',{method:'GET'});state.publicContent={siteName:String(data.siteName||'ساتڤيو'),maintenance:!!data.maintenance,maintenanceMessage:String(data.maintenanceMessage||''),announcement:String(data.announcement||''),faqs:Array.isArray(data.faqs)?data.faqs:[]};document.title=state.account?'SATVIEW | لوحة العميل':(state.accountAuthMode==='register'?'SATVIEW | إنشاء حساب عميل':'SATVIEW | تسجيل دخول العميل');render();}catch(error){log('تعذر تحميل محتوى الواجهة:',error);}
+  try{const data=await API.request('/api/content?role=client',{method:'GET'});state.publicContent={siteName:String(data.siteName||'ساتڤيو'),maintenance:!!data.maintenance,maintenanceMessage:String(data.maintenanceMessage||''),announcement:String(data.announcement||''),faqs:Array.isArray(data.faqs)?data.faqs:[]};document.title=state.account?'SATVIEW | حسابي':(state.accountAuthMode==='register'?'SATVIEW | إنشاء حساب عميل':'SATVIEW | تسجيل دخول العميل');render();}catch(error){log('تعذر تحميل محتوى الواجهة:',error);}
 }
 function setAccountAuthMode(mode){state.accountAuthMode=mode==='register'?'register':'login';state.accountError='';render();}
 async function submitClientAccount(e){
