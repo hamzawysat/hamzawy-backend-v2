@@ -496,6 +496,7 @@ router.post('/:sn/direct-accept', auth(), async (req, res, next) => {
     });
     await commission.save({ session });
     acceptedOrder = await Order.findById(order._id).session(session);
+    acceptedOrder.clientPaymentTransactionNumber = order.clientPaymentTransactionNumber || '';
     acceptedOrder.commissionTransactionNumber = commission.transactionNumber;
     await acceptedOrder.save({ session });
     await session.commitTransaction();
@@ -861,6 +862,11 @@ router.get('/:sn/assigned-details', auth(), async (req, res, next) => {
         budget: order.budget || '',
         status: order.status,
         acceptedOfferPrice: order.acceptedOfferPrice,
+        paymentMethod: order.paymentMethod || '',
+        baseWalletAmount: Number(order.baseWalletAmount || 0),
+        clientPaymentAmount: Number(order.clientPaymentAmount || 0),
+        cashDueAmount: Number(order.cashDueAmount || 0),
+        clientPaymentStatus: order.clientPaymentStatus || 'unpaid',
         commissionAmount: order.commissionAmount,
         commissionCharged: order.commissionCharged
       }
