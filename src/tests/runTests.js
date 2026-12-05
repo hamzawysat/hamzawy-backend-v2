@@ -4485,7 +4485,8 @@ async function run() {
 
   await test('client service request shows clear prices, live quantity calculator, and visibly selected short payment options', async () => {
     const clientRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-render.js'), 'utf8');
-    assert.ok(clientRender.includes('سعر الوحدة:'), 'service unit prices must be visually labeled and prominent');
+    assert.ok(clientRender.includes('تكلفة الخدمة:'), 'service request cards must label the amount as service cost');
+    assert.ok(!clientRender.includes('سعر الوحدة:'), 'service request cards must not use product unit-price terminology');
     assert.ok(clientRender.includes('حاسبة تكلفة الخدمات'), 'client request must show a live total calculator');
     assert.ok(clientRender.includes('aria-live="polite"'), 'calculator changes must be announced accessibly');
     assert.ok(clientRender.includes('aria-pressed'), 'payment buttons must expose their selected state');
