@@ -434,7 +434,8 @@ router.post('/:sn/direct-accept', auth(), async (req, res, next) => {
     }).session(session);
     if (!fanni) { await session.abortTransaction(); return res.status(403).json({ message: 'حساب الفني غير متاح لاستقبال الطلبات حاليًا.' }); }
     if (fanni.limits?.isLimited === true) { await session.abortTransaction(); return res.status(403).json({ message: 'حسابك عليه حدود تمنع قبول طلبات جديدة حاليًا.' }); }
-    if (!fanniCanHandleService(fanni.specialties, order.service)) { await session.abortTransaction(); return res.status(403).json({ message: 'هذا الطلب خارج تخصصات حسابك المعتمدة.' }); }
+    const requiredServices = Array.isArray(order.serviceItems) && order.serviceItems.length ? order.serviceItems.map(item => item.name) : [order.service];
+    if (!requiredServices.every(name => fanniCanHandleService(fanni.specialties, name))) { await session.abortTransaction(); return res.status(403).json({ message: 'هذا الطلب يحتوي على خدمات خارج تخصصات حسابك المعتمدة.' }); }
     if (order.areaMatchingEnabled === true && !fanniWorksInArea(fanni.areas, order.area)) { await session.abortTransaction(); return res.status(403).json({ message: 'هذا الطلب خارج مناطق العمل المسجلة في حسابك.' }); }
     if (await hasRatingBlock({ clientPhone: order.clientPhone, fanniId: req.userId })) {
       await session.abortTransaction(); return res.status(403).json({ message: 'لا يمكنك قبول هذا الطلب بناءً على إعدادات التقييم السابقة.' });
