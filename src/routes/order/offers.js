@@ -276,9 +276,9 @@ function createOrderOfferRouter({
         });
       }
   
-      if (!(await isActiveService(Service, order.service))) {
-        return res.status(409).json({ message: 'الخدمة المرتبطة بهذا الطلب من الخدمات القديمة، ولم يعد استقبال عروض جديدة عليها متاحًا. بيانات الطلب محفوظة.' });
-      }
+      const activeServiceNames = Array.isArray(order.serviceItems) && order.serviceItems.length ? order.serviceItems.map(item => item.name) : [order.service];
+      const activeServiceChecks = await Promise.all(activeServiceNames.map(name => isActiveService(Service, name)));
+      if (activeServiceChecks.some(active => !active)) return res.status(409).json({ message: 'يحتوي الطلب على خدمة قديمة أو غير مفعّلة، ولم يعد استقبال عروض جديدة عليه متاحًا.' });
 
       if (!ACTIVE_STATUSES.includes(order.status)) {
         return res.status(409).json({
