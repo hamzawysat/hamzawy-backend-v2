@@ -77,7 +77,7 @@ function createOrderTrackingRouter({
         includeAssignedFanniPhone: isOrderOwner
       });
       safe.acceptedOfferId = order.acceptedOfferId ? String(order.acceptedOfferId) : null;
-      if (isOrderOwner && order.assignedFanni && !order.acceptedOfferId && ['تم اختيار فني', 'بانتظار تأكيد العميل', 'تم الانتهاء'].includes(order.status)) {
+      if (isOrderOwner && order.assignedFanni && !order.acceptedOfferId && order.status === 'تم اختيار فني') {
         const assignedTechnician = await Fanni.findById(order.assignedFanni).select('phone').lean();
         safe.assignedFanniPhone = assignedTechnician?.phone || '';
       }
