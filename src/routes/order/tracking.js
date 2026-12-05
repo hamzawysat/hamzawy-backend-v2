@@ -77,6 +77,10 @@ function createOrderTrackingRouter({
         includeAssignedFanniPhone: isOrderOwner
       });
       safe.acceptedOfferId = order.acceptedOfferId ? String(order.acceptedOfferId) : null;
+      if (isOrderOwner && order.assignedFanni && !order.acceptedOfferId && ['تم اختيار فني', 'بانتظار تأكيد العميل', 'تم الانتهاء'].includes(order.status)) {
+        const assignedTechnician = await Fanni.findById(order.assignedFanni).select('phone').lean();
+        safe.assignedFanniPhone = assignedTechnician?.phone || '';
+      }
       safe.acceptedOfferPrice = order.acceptedOfferPrice ?? null;
       safe.paymentMethod = order.paymentMethod || '';
       safe.baseWalletAmount = Number(order.baseWalletAmount || 0);
