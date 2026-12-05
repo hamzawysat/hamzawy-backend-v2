@@ -25,6 +25,27 @@ async function loadMyOffers(){
  }
 }
  
+async function acceptFixedOrder(sn){
+ if(!isApproved()){toast('لا يمكن قبول الطلب قبل اعتماد الحساب','error');return;}
+ const code=String(sn||'').trim().toUpperCase();
+ const order=(state.orders||[]).find(item=>String(item.sn||item.orderSn||'').toUpperCase()===code);
+ if(!V.sn(code)||!order||order.servicePricingType!=='fixed'){toast('بيانات الطلب الثابت غير متاحة. حدّث قائمة الطلبات.','error');return;}
+ if(state.acceptingFixedOrder)return;
+ const price=Number(order.servicePriceMin);
+ if(!Number.isFinite(price)||price<=0||Number(order.servicePriceMax)!==price){toast('السعر الثابت لهذا الطلب غير صالح.','error');return;}
+ if(!confirm('تأكيد قبول الطلب '+code+' بسعر ثابت '+price+' جنيه؟ سيتم خصم عمولة المنصة من محفظتك عند القبول.'))return;
+ state.acceptingFixedOrder=code;render();
+ try{
+  const result=await API.directAccept(code);
+  toast(result?.message||'تم قبول الطلب وإسناده إليك.');
+  state.tab='myOrders';state.myOrdersView='active';
+  await Promise.allSettled([loadMyOffers(),loadOrders()]);
+ }catch(error){
+  toast(error?.message||'تعذر قبول الطلب. ربما قبله فني آخر.','error');
+  await loadOrders();
+ }finally{state.acceptingFixedOrder='';render();}
+}
+
 function openOffer(sn){
  if(!isApproved()){toast('لا يمكن إرسال عرض قبل اعتماد الحساب','error');return}
  if(!V.sn(sn)){toast('كود الطلب غير صحيح','error');return}
