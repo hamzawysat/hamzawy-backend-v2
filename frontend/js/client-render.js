@@ -166,8 +166,8 @@ function render(){
         </div>
       </section>`;
     })():''}
-    ${state.tab==='new'&&!state.clientNewRequestChoice?renderClientNewRequestChooser():''}
-    ${state.tab==='new'&&state.clientNewRequestChoice==='technician'?`
+    
+    ${state.tab==='new'?`
       ${!state.sn?`
       <button type="button" onclick="backToClientNewRequestChooser()" class="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[12px] font-extrabold text-slate-700">→ رجوع لاختيار نوع الطلب</button>
       <div class="mt-4 space-y-3 animate-fade client-new-order">
@@ -186,74 +186,15 @@ function render(){
               <p class="mt-1 text-[10px] text-slate-400">من حرفين إلى 50 حرفًا. ممنوع كتابة رقم تليفون في هذه الخانة.</p>
             </div>
             <div>
-              <label class="text-[12px] font-extrabold mb-1.5 block">نوع الخدمة ${state.servicesLoading?'<span class="text-blue-600 font-bold">(جاري التحميل...)</span>':state.servicesError?'<span class="text-red-600">(فشل التحميل)</span>':''}</label>
-              <button type="button" onclick="toggleService()" aria-expanded="${state.showService?'true':'false'}" ${state.servicesLoading?'disabled':''} class="field h-[60px] px-3.5 text-right flex items-center justify-between ${state.servicesLoading?'opacity-70':''}">
-                <span class="flex items-center gap-2.5 min-w-0">
-                  <span class="h-10 w-10 rounded-xl bg-[#E8EDFF] border border-[#D5DDFE] flex items-center justify-center shrink-0 text-xl">${cat?escHtml(cat.emoji):'🛠️'}</span>
-                  <span class="min-w-0">
-                    <span class="block text-[13px] font-extrabold truncate">${state.servicesLoading?'جاري تحميل الخدمات...':state.servicesError?'تعذر تحميل الخدمات':cat?escHtml(state.service):'اختار الخدمة'}</span>
-                    <span class="block text-[10px] text-slate-500 mt-0.5">${state.servicesLoading?'انتظر لحظة':state.servicesError?'اضغط لإعادة المحاولة':cat?escHtml(cat.label):'اضغط هنا لعرض الأقسام والخدمات'}</span>
-                  </span>
-                </span>
-                <span class="text-slate-500 text-[12px]">${state.showService?'▲':'▼'}</span>
-              </button>
-              ${state.showService?`
-              <div id="servicePanel" class="service-picker-dialog border border-slate-200">
-                ${state.servicesLoading?`
-                  <div class="p-6 text-center">
-                    <div class="inline-block h-6 w-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-                    <p class="mt-2 text-[12px] font-bold text-slate-600">جاري تحميل الخدمات...</p>
-                  </div>
-                `:state.servicesError?`
-                  <div class="p-4 text-center">
-                    <p class="text-[12px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">${escHtml(state.servicesError)}</p>
-                    <button type="button" onclick="loadServices()" class="mt-3 h-10 px-4 rounded-xl blue-btn text-[12px] font-extrabold">إعادة المحاولة</button>
-                    <p class="mt-2 text-[10px] text-slate-500">إذا لم تظهر الخدمات، اضغط على إعادة المحاولة.</p>
-                  </div>
-                `:`
-                <div class="p-2 bg-slate-50 border-b border-slate-100 service-search-intro">
-                  <input id="svcSearch" value="${escAttr(state.searchService)}" oninput="searchService(this.value)" placeholder="ابحث عن خدمة أو قسم..." class="field h-10 px-3 text-[12px] font-bold">
-                  <p class="text-[12px] text-slate-700 font-bold mt-2 px-1 leading-6">اختار القسم اللي يناسبك، وبعدها افتحه واختار خدمة واحدة من جواه.</p>
-                </div>
-                <div id="serviceList" class="max-h-[390px] overflow-y-auto overscroll-contain p-2">
-                  <div class="category-tile-grid">
-                    ${visibleCategories.map(c=>`
-                      <button type="button" onclick='toggleCategory(${escAttr(JSON.stringify(c.label))})' aria-expanded="${state.openCategory===c.label?'true':'false'}" aria-pressed="${state.openCategory===c.label?'true':'false'}" class="category-tile ${state.openCategory===c.label?'active':''}">
-                        <span class="category-tile-availability">${Number(state.area?(c.technicianCountByArea?.[state.area]||0):c.technicianCount)||0} فنيين ${state.area?'في المنطقة':'مسجلين'}</span>
-                        <span class="category-tile-icon" aria-hidden="true">${escHtml(c.emoji)}</span>
-                        <span class="category-tile-label">${escHtml(c.label)}</span>
-                        <span class="category-tile-count">${c.services.length} خدمة</span>
-                      </button>
-                    `).join('')||'<p class="p-4 text-[12px] text-slate-500 text-center">مفيش نتائج مطابقة.</p>'}
-                  </div>
-                  ${selectedCategory?`
-                    <section id="selectedCategoryDetails" class="category-details mt-3 border border-slate-200 rounded-2xl overflow-hidden">
-                      <div class="flex items-center gap-2 px-3 py-3 bg-slate-50 border-b border-slate-100">
-                        <span class="text-xl" aria-hidden="true">${escHtml(selectedCategory.emoji)}</span>
-                        <div class="min-w-0 flex-1">
-                          <h3 class="font-extrabold text-[13px] text-slate-900">${escHtml(selectedCategory.label)}</h3>
-                          <p class="text-[11px] text-slate-500 font-bold mt-0.5">اختار الخدمة التفصيلية</p>
-                        </div>
-                        <button type="button" onclick="toggleCategory('')" class="text-[11px] font-extrabold text-blue-700 px-2 py-1" aria-label="الرجوع للمهن الرئيسية">رجوع</button>
-                      </div>
-                      <div class="service-choice-grid">
-                        ${selectedCategory.services.map(s=>`
-                          <button type="button" onclick="selectServiceByIndex(${ALL_SERVICES.indexOf(s)})" class="service-choice ${state.service===s?'selected':'hover:bg-[#E8EDFF]'}">
-                            <span class="service-icon" aria-hidden="true">${serviceIconFor(s)}</span>
-                            <span class="service-choice-name">${escHtml(s)}</span>
-                            <span class="service-choice-availability">${Number(state.area?(selectedCategory.serviceTechnicianCountsByArea?.[s]?.[state.area]||0):(TECHNICIAN_COUNTS[s]||0))||0} فنيين ${state.area?'في المنطقة':'مسجلين'}</span>
-                            <span class="block mt-1 text-[10px] font-black text-indigo-700">${selectedCategory.servicePricingByName?.[s]?.pricingType==='fixed'?'أجرة الخدمة: '+selectedCategory.servicePricingByName[s].priceMin+' جنيه':selectedCategory.servicePricingByName?.[s]?.pricingType==='range'?'أجرة الخدمة: '+selectedCategory.servicePricingByName[s].priceMin+' - '+selectedCategory.servicePricingByName[s].priceMax+' جنيه':'السعر يحدد بعد المعاينة'}</span>
-                            ${selectedCategory.servicePricingByName?.[s]?.pricingNote?'<span class="block text-[9px] text-slate-500">'+escHtml(selectedCategory.servicePricingByName[s].pricingNote)+'</span>':''}
-                          </button>
-                        `).join('')}
-                      </div>
-                    </section>`:''}
-                </div>`}
-              </div>`:''}
-              <p class="mt-1 text-[11px] text-slate-600 font-semibold">${state.servicesError?'تعذر تحميل الخدمات - اضغط لإعادة المحاولة':'لازم تختار الخدمة قبل إرسال الطلب.'}</p>
+              <label class="text-[12px] font-extrabold mb-2 block">اختار خدمة أو أكثر</label>
+              ${state.servicesLoading?'<p class="text-xs text-blue-700">جاري تحميل الخدمات...</p>':state.servicesError?'<button type="button" onclick="loadServices()" class="text-xs text-red-700">تعذر تحميل الخدمات — إعادة المحاولة</button>':`
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${ALL_SERVICES.map(s=>{const q=Number(state.serviceQuantities?.[s]||0),cat=getCat(s),pricing=cat?.servicePricingByName?.[s]||{};return '<div class="rounded-xl border '+(q?'border-blue-500 bg-blue-50':'border-slate-200 bg-white')+' p-3"><div class="flex items-center gap-2"><span class="text-xl">'+serviceIconFor(s)+'</span><strong class="text-[12px] flex-1">'+escHtml(s)+'</strong></div><p class="mt-1 text-[10px] text-slate-500">'+(pricing.pricingType==='fixed'?'أجرة الوحدة: '+pricing.priceMin+' جنيه':pricing.pricingType==='range'?'أجرة الوحدة: '+pricing.priceMin+' - '+pricing.priceMax+' جنيه':'السعر يحدد بعد المعاينة')+'</p><div class="mt-2 flex items-center justify-between"><span class="text-[11px] font-bold">'+(q?'الكمية':'اضغط + للاختيار')+'</span><div class="flex items-center gap-3"><button type="button" onclick="changeServiceQuantity(\''+escAttr(s)+'\',-1)" class="h-8 w-8 rounded-lg border bg-white font-black" aria-label="تقليل الكمية">−</button><strong class="min-w-4 text-center">'+q+'</strong><button type="button" onclick="changeServiceQuantity(\''+escAttr(s)+'\',1)" class="h-8 w-8 rounded-lg bg-blue-700 text-white font-black" aria-label="زيادة الكمية">+</button></div></div></div>';}).join('')}
+              </div>`}
+              <p class="mt-2 text-[11px] font-bold text-slate-600">${Object.values(state.serviceQuantities||{}).reduce((sum,q)=>sum+Number(q||0),0)} وحدة مختارة — سيتم إرسالها في طلب واحد لفني مؤهل لكل الخدمات.</p>
             </div>
-
             <div>
+              <div>
               <label for="areaInput" class="text-[12px] font-extrabold mb-1.5 block">المنطقة أو الحي *</label>
               <input id="areaSearchInput" type="search" value="${escAttr(state.areaSearch||'')}" oninput="onAreaSearch(this.value)" placeholder="🔎 ابحث باسم المنطقة أو الحي..." class="field h-[48px] px-4 text-[13px] font-bold mb-2" autocomplete="off" aria-controls="areaSearchResults" aria-expanded="${!!String(state.areaSearch||'').trim()}">
               ${state.area?'<div class="mb-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12px] font-extrabold text-emerald-800"><span class="block">المنطقة المختارة: '+escHtml(state.area)+'</span>'+(state.service?'<span class="mt-1 block">عدد الفنيين اللي بيقدموا الخدمة دي في المنطقة: '+(selectedServiceAreaCount??0)+'</span>':'')+'</div>':''}
