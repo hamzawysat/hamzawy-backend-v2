@@ -254,8 +254,8 @@ async function createOrder(){
   try{
     const selectedServicePricing=CATEGORIES.find(category=>category.services.includes(state.service))?.servicePricingByName?.[state.service]||{};
     const isFixedPrice=selectedServicePricing.pricingType==='fixed';
-    const paymentMethod=isFixedPrice?(state.paymentMethod||'cash'):'';
-    const submission={clientName:state.clientName,service:state.service,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,...(isFixedPrice?{paymentMethod}:{})};
+    const paymentMethod=state.paymentMethod||'cash';
+    const submission={clientName:state.clientName,service:state.service,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,paymentMethod};
     const fingerprint=JSON.stringify(submission);
     if(state.pendingOrderFingerprint!==fingerprint){
       let saved=null;
@@ -466,7 +466,8 @@ async function acceptOffer(sn,offerId){
   if(state.acceptingOffer)return;
   state.acceptingOffer=offerId;render();
   try{
-    const paymentMethod=await chooseClientOrderPayment(sn,offerId);
+    const savedOrder=(state.myOrders||[]).find(order=>String(order.sn||'').toUpperCase()===String(sn||'').toUpperCase());
+    const paymentMethod=String(savedOrder?.paymentMethod||state.tracked?.paymentMethod||'').trim()||await chooseClientOrderPayment(sn,offerId);
     if(!paymentMethod)return;
     try{
       await API.acceptOffer(sn,offerId,paymentMethod);
