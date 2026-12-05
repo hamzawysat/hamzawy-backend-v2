@@ -71,6 +71,7 @@ assert.match(clientActions, /CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER/);
 assert.match(clientRender, /طريقة الدفع \*/);
 assert.match(clientRender, /محفظة ساتڤيو/);
 
+const adminOrdersRender = read('frontend/js/admin/orders-render.js');
 const available = read('src/routes/order/available.js');
 const adminPublication = read('src/routes/order/adminPublication.js');
 assert.match(orderRoutes, /services: Joi\.array\(\)/);
@@ -85,4 +86,7 @@ assert.match(lifecycle, /requiredServices\.every\(name => fanniCanHandleService/
 assert.match(clientCore, /services:services\.map/);
 assert.match(clientActions, /changeServiceQuantity/);
 assert.match(clientRender, /اختار خدمة أو أكثر/);
+assert.match(adminOrdersRender, /الخدمات والكميات في الطلب المجمّع/);
+assert.match(adminOrdersRender, /serviceItems\.map/);
+assert.match(adminOrdersRender, /!serviceItems\.length/);
 console.log('Fixed-price direct acceptance source checks passed.');
