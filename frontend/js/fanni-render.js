@@ -241,6 +241,7 @@ function renderContent(){
        <div class="rounded-xl border border-amber-100 bg-amber-50 p-3"><div class="text-[10px] font-extrabold text-amber-900 mb-2">تقييم العميل وسجل أعماله</div><div class="flex flex-wrap gap-2 text-[10px] font-extrabold"><span class="rounded-full border border-amber-200 bg-white px-2 py-1 text-amber-800">★ ${Number(o.clientRatingAverage||0).toFixed(1)} (${Number(o.clientRatingCount||0)} تقييم)</span><span class="rounded-full border border-emerald-200 bg-white px-2 py-1 text-emerald-800">✓ ${Number(o.clientCompletedJobs||0)} عمل مكتمل</span></div></div>
 
        <div class="text-[11px] font-extrabold text-indigo-800 bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2 break-words">${o.servicePricingType==='fixed'?'أجرة الخدمة ثابتة: '+esc(o.servicePriceMin)+' جنيه':o.servicePricingType==='range'?'نطاق أجرة الخدمة: '+esc(o.servicePriceMin)+' - '+esc(o.servicePriceMax)+' جنيه':'لا يوجد تسعير إداري محدد لهذه الخدمة حاليًا.'}</div><p class="text-[10px] text-slate-500">السعر لأجرة الخدمة فقط؛ الخامات منفصلة وتُعرض على العميل قبل التنفيذ.</p>
+       ${o.servicePricingType==='fixed'?'<div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-extrabold text-slate-700">طريقة الدفع: '+(o.paymentMethod==='wallet'?'محفظة ساتڤيو — سيتم حجز قيمة الخدمة عند قبولك':'كاش للفني بعد انتهاء الخدمة')+'</div>':''}
 
        <div class="rounded-xl border border-slate-100 p-3">
         <div class="text-[10px] font-extrabold text-slate-500 mb-1">وصف الطلب</div>
