@@ -224,7 +224,7 @@ min: 0,
 default: null
 },
 
-// One payment choice is fixed when the customer accepts an offer.
+// Fixed-price orders store payment choice at creation; variable-price orders keep the offer-acceptance flow.
 paymentMethod: { type: String, enum: ['', 'wallet', 'cash'], default: '', index: true },
 baseWalletAmount: { type: Number, min: 0, default: 0 },
 cashDueAmount: { type: Number, min: 0, default: 0 },
