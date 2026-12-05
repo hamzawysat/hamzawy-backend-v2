@@ -440,7 +440,7 @@ async function run() {
       );
     });
 
-    await test('client and technician dashboards load the shared native area search before rendering', async () => {
+    await test('client dashboard uses the approved-area dropdown while technician dashboard retains shared area search', async () => {
       const clientPage = fs.readFileSync(path.join(__dirname, '../../frontend/client.html'), 'utf8');
       const technicianPage = fs.readFileSync(path.join(__dirname, '../../frontend/fanni.html'), 'utf8');
       const clientRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-render.js'), 'utf8');
@@ -449,7 +449,9 @@ async function run() {
       assert.ok(clientPage.indexOf('/js/area-search.js') < clientPage.indexOf('/js/client-render.js'));
       assert.ok(technicianPage.indexOf('/js/area-search.js') !== -1);
       assert.ok(technicianPage.indexOf('/js/area-search.js') < technicianPage.indexOf('/js/fanni-core.js'));
-      assert.ok(clientRender.includes('filterAreaOptions(AREA_OPTIONS,state.areaSearch)'));
+      assert.ok(clientRender.includes('filterAreaOptions(AREA_OPTIONS,\'\')'));
+      assert.ok(clientRender.includes('id="areaSelect"'));
+      assert.ok(clientRender.includes('اختر المنطقة'));
       assert.ok(technicianCore.includes('matchesAreaSearch(value, normalizedQuery)'));
     });
 
