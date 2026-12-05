@@ -252,7 +252,10 @@ async function createOrder(){
   }catch(error){showToast(error.message);return;}
   state.loading=true;render();
   try{
-    const submission={clientName:state.clientName,service:state.service,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData};
+    const selectedServicePricing=CATEGORIES.find(category=>category.services.includes(state.service))?.servicePricingByName?.[state.service]||{};
+    const isFixedPrice=selectedServicePricing.pricingType==='fixed';
+    const paymentMethod=isFixedPrice?(state.paymentMethod||'cash'):'';
+    const submission={clientName:state.clientName,service:state.service,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,...(isFixedPrice?{paymentMethod}:{})};
     const fingerprint=JSON.stringify(submission);
     if(state.pendingOrderFingerprint!==fingerprint){
       let saved=null;
@@ -265,7 +268,15 @@ async function createOrder(){
       state.pendingOrderFingerprint=fingerprint;
       try{sessionStorage.setItem('sonaa_pending_order_request',JSON.stringify({fingerprint,key:state.pendingOrderKey}));}catch(_){}
     }
-    const data=await API.createOrder({...submission,budget:'',idempotencyKey:state.pendingOrderKey});
+    let data;
+    try{
+      data=await API.createOrder({...submission,budget:'',idempotencyKey:state.pendingOrderKey});
+    }catch(error){
+      if(!isFixedPrice||paymentMethod!=='wallet'||error.code!=='CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER')throw error;
+      if(!confirm('رصيد محفظتك غير كافٍ لسعر الخدمة الثابت. هل تريد تغيير طريقة الدفع إلى كاش؟'))throw error;
+      state.paymentMethod='cash';
+      data=await API.createOrder({...submission,paymentMethod:'cash',budget:'',idempotencyKey:state.pendingOrderKey});
+    }
     state.pendingOrderKey='';state.pendingOrderFingerprint='';
     try{sessionStorage.removeItem('sonaa_pending_order_request');}catch(_){}
     state.sn=data.sn;state.loading=false;showToast('تم إنشاء الطلب: '+state.sn,'success');render();
