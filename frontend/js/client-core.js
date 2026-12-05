@@ -163,6 +163,8 @@ const API={
       const serverMessage=isMaintenance?(typeof data.message==='string'&&data.message.trim()?data.message.trim():'الموقع تحت الصيانة مؤقتًا. سنعود للعمل قريبًا.'):(response.status===404||response.status>=500?'تعذر تنفيذ طلبك حاليًا. حاول مرة أخرى.':(typeof data.message==='string'&&data.message.trim()?data.message.trim():''));
       const error=new Error(serverMessage||(response.status===404?'لم نتمكن من العثور على البيانات المطلوبة.':'حصلت مشكلة أثناء تنفيذ الطلب. حاول مرة أخرى.'));
       error.status=response.status;
+      error.code=data.code||'';
+      error.data=data;
       error.details=Array.isArray(data.details)?data.details:[];
       throw error;
     }
@@ -230,6 +232,7 @@ const API={
         description:sanitizeInput(payload.description||'',1000),
         ...(voiceRecordingData?{voiceRecordingData}:{}),
         budget:sanitizeInput(payload.budget||'',50),
+        ...(payload.paymentMethod?{paymentMethod:String(payload.paymentMethod)}:{}),
         ...(payload.idempotencyKey?{idempotencyKey:String(payload.idempotencyKey)}:{})
       })
     });
@@ -259,6 +262,17 @@ const API={
       method:'POST',
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
       body:JSON.stringify({offerId,paymentMethod,clientToken:token})
+    });
+  },
+  async changePaymentMethod(sn,paymentMethod){
+    const cleanSN=sanitizeInput(sn,20).toUpperCase();
+    if(!VALIDATORS.sn(cleanSN))throw new Error('كود الطلب غير صحيح.');
+    const token=this.getClientToken(cleanSN)||state.accountToken;
+    if(!token)throw new Error('سجّل الدخول أو افتح الطلب من الجهاز الذي حُفظت عليه بيانات المتابعة.');
+    return this.request('/api/orders/'+encodeURIComponent(cleanSN)+'/payment-method',{
+      method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify({paymentMethod,clientToken:token})
     });
   },
   async confirmCompletion(sn){
