@@ -245,8 +245,8 @@ function render(){
             <div class="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-center shadow-sm" role="status" aria-live="polite">
               <div class="text-2xl mb-1" aria-hidden="true">👆</div>
               <p class="text-[13px] font-extrabold text-amber-950 leading-6">لسه ما اخترتش أي خدمة!</p>
-              <p class="mt-1 text-[12px] font-semibold text-amber-900 leading-6">اختار قسم الخدمة من الأيقونات اللي فوق، علشان تظهر لك الخدمات التفصيلية وتقدر تحدد الخدمة المناسبة لطلبك.</p>
-              <button type="button" onclick="toggleService()" class="mt-3 h-10 px-5 rounded-xl bg-amber-600 text-white text-[12px] font-extrabold shadow-md">اختيار الخدمة المطلوبة</button>
+              <p class="mt-1 text-[12px] font-semibold text-amber-900 leading-6">اختار خدمة أو أكثر من الكروت الظاهرة فوق، وحدد كمية كل خدمة بعلامتي الزائد والناقص.</p>
+              
             </div>` : ''}
             <button type="button" onclick="createOrder()" ${state.loading||state.servicesLoading?'disabled':''} class="client-submit-order-btn w-full h-[52px] rounded-xl blue-btn font-extrabold text-[14px] flex items-center justify-center gap-2">
               ${state.loading?'جاري الإرسال...':state.servicesLoading?'جاري تحميل الخدمات...':'إرسال الطلب'}
