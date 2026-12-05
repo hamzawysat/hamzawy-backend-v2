@@ -194,7 +194,6 @@ function render(){
               <p class="mt-2 text-[11px] font-bold text-slate-600">${Object.values(state.serviceQuantities||{}).reduce((sum,q)=>sum+Number(q||0),0)} وحدة مختارة — سيتم إرسالها في طلب واحد لفني مؤهل لكل الخدمات.</p>
             </div>
             <div>
-              <div>
               <label for="areaInput" class="text-[12px] font-extrabold mb-1.5 block">المنطقة أو الحي *</label>
               <input id="areaSearchInput" type="search" value="${escAttr(state.areaSearch||'')}" oninput="onAreaSearch(this.value)" placeholder="🔎 ابحث باسم المنطقة أو الحي..." class="field h-[48px] px-4 text-[13px] font-bold mb-2" autocomplete="off" aria-controls="areaSearchResults" aria-expanded="${!!String(state.areaSearch||'').trim()}">
               ${state.area?'<div class="mb-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12px] font-extrabold text-emerald-800"><span class="block">المنطقة المختارة: '+escHtml(state.area)+'</span>'+(state.service?'<span class="mt-1 block">عدد الفنيين اللي بيقدموا الخدمة دي في المنطقة: '+(selectedServiceAreaCount??0)+'</span>':'')+'</div>':''}
