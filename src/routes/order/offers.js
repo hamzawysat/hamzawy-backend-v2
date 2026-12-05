@@ -52,7 +52,7 @@ function createOrderOfferRouter({
       const completedJobsByPhone = new Map(completedJobStats.map(item => [normalizePhone(item._id || ''), Number(item.count || 0)]));
   
       for (const order of orders) {
-        for (const offer of order.offers || []) {
+        for (const offer of (order.servicePricingType === 'fixed' ? [] : (order.offers || []))) {
           if (String(offer.fanni) !== String(req.userId)) continue;
   
           const isAssignedToThisFanni =
