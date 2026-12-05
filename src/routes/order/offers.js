@@ -21,7 +21,7 @@ function createOrderOfferRouter({
       if (!(await hasAcceptedGuidelines(req.userId))) return res.status(428).json({ code: 'TECHNICIAN_GUIDELINES_REQUIRED', message: 'يجب الموافقة على ميثاق التعامل المهني أولًا.' });
   
       const orders = await Order.find({
-        'offers.fanni': req.userId
+        $or: [{ 'offers.fanni': req.userId }, { assignedFanni: req.userId }]
       })
         .select(
           'sn service area address clientName clientPhone description budget servicePricingType servicePriceMin servicePriceMax servicePricingNote status offers assignedFanni acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
@@ -119,6 +119,56 @@ function createOrderOfferRouter({
   
           offers.push(safeOffer);
         }
+      }
+
+      // Fixed-price jobs are accepted directly and therefore have no offer subdocument.
+      // Include the assigned job in the same technician work feed as accepted offers.
+      for (const order of orders) {
+        if (order.servicePricingType !== 'fixed' || String(order.assignedFanni || '') !== String(req.userId) || order.acceptedOfferId) continue;
+        const isCompletedByThisFanni = order.status === 'تم الانتهاء';
+        const clientPhone = normalizePhone(order.clientPhone || '');
+        const clientRating = ratingStatsByPhone.get(clientPhone) || { average: 0, count: 0 };
+        const directJob = {
+          _id: String(order._id),
+          orderSn: order.sn,
+          orderStatus: order.status,
+          price: String(order.acceptedOfferPrice || order.servicePriceMin || ''),
+          priceNum: Number(order.acceptedOfferPrice || order.servicePriceMin || 0),
+          fanniName: order.assignedFanniName || '',
+          message: 'تم قبول الطلب مباشرة بالسعر الثابت المحدد من ساتڤيو.',
+          service: order.service,
+          servicePricingType: order.servicePricingType,
+          servicePriceMin: order.servicePriceMin,
+          servicePriceMax: order.servicePriceMax,
+          accepted: ['تم اختيار فني', 'بانتظار تأكيد العميل', 'تم الانتهاء'].includes(order.status),
+          completed: isCompletedByThisFanni,
+          chatMessages: [],
+          client: {
+            name: sanitizeText(order.clientName || ''),
+            area: order.area || '',
+            address: order.address || '',
+            description: sanitizeText(order.description || ''),
+            budget: order.budget || '',
+            acceptedOfferPrice: Number(order.acceptedOfferPrice || order.servicePriceMin || 0),
+            paymentMethod: order.paymentMethod || '',
+            baseWalletAmount: Number(order.baseWalletAmount || 0),
+            walletHeldAmount: Number(order.clientPaymentAmount || 0),
+            cashDueAmount: Number(order.cashDueAmount || 0),
+            clientPaymentStatus: order.clientPaymentStatus || 'unpaid',
+            commissionAmount: Number(order.commissionAmount || 0),
+            commissionCharged: Boolean(order.commissionCharged),
+            ratingAverage: Math.round(Number(clientRating.average || 0) * 100) / 100,
+            ratingCount: Number(clientRating.count || 0),
+            completedJobs: completedJobsByPhone.get(clientPhone) || 0
+          }
+        };
+        if (!isCompletedByThisFanni) directJob.client.phone = order.clientPhone || '';
+        if (isCompletedByThisFanni) {
+          const ratings = ratingsByOrderId.get(String(order._id)) || [];
+          directJob.ratings = publicRatings(ratings);
+          directJob.myRating = publicRatings(ratings.filter(rating => rating.reviewerRole === 'fanni'))[0] || null;
+        }
+        offers.push(directJob);
       }
   
       return res.json({
