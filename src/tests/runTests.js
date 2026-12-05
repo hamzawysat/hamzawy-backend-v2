@@ -3446,6 +3446,11 @@ async function run() {
         assert.ok(directJob, 'directly accepted job must appear in the technician work feed');
         assert.equal(directJob.client.paymentMethod, 'wallet');
         assert.equal(directJob.client.walletHeldAmount, 300);
+        const clientOrders = await request(app).get('/api/client/orders').set('Authorization', 'Bearer ' + clientToken);
+        assert.equal(clientOrders.status, 200, JSON.stringify(clientOrders.body));
+        const clientDirectOrder = clientOrders.body.orders.find(item => item.sn === walletOrder.sn);
+        assert.ok(clientDirectOrder);
+        assert.equal(clientDirectOrder.assignedFanniPhone, fanni.phone, 'customer must retain technician contact details after direct acceptance');
 
         const assignedDetails = await request(app).get('/api/orders/' + walletOrder.sn + '/assigned-details')
           .set('Authorization', 'Bearer ' + fanniToken);
