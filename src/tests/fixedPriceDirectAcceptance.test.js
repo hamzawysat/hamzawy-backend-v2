@@ -31,6 +31,8 @@ assert.match(createRoute, /balance < servicePriceMin/);
 assert.match(createRoute, /paymentMethod,/);
 
 assert.match(clientRoutes, /assignedFanniPhones/);
+assert.match(clientRoutes, /data\.servicePricingType === 'fixed' \? \[\] :/);
+assert.match(presentation, /data\.servicePricingType === 'fixed'/);
 assert.match(clientRoutes, /servicePricingType: data/);
 
 assert.match(offers, /FIXED_PRICE_DIRECT_ACCEPT_ONLY/);
