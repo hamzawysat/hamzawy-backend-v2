@@ -78,6 +78,7 @@ assert.match(createRoute, /requestedItems/);
 assert.match(createRoute, /serviceItems/);
 assert.match(createRoute, /linePriceMin/);
 assert.match(orderModel, /serviceItems:/);
+assert.match(clientRoutes, /serviceItems: Array\.isArray\(data\.serviceItems\)/);
 assert.match(available, /serviceItems\.every\(item => fanniCanHandleService/);
 assert.match(adminPublication, /allRequestedServices\.every\(name => fanniCanHandleService/);
 assert.match(lifecycle, /requiredServices\.every\(name => fanniCanHandleService/);
