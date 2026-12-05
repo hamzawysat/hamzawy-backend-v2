@@ -2716,11 +2716,8 @@ async function run() {
 
       const Client = require('../models/Client');
       await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 1000 } });
-      const missingPaymentChoice = await request(app).post('/api/orders/' + order.sn + '/accept')
-        .set('Authorization', 'Bearer ' + clientToken).send({ offerId });
-      assert.equal(missingPaymentChoice.status, 428, 'acceptance must require the customer payment choice');
-      assert.equal(missingPaymentChoice.body.code, 'ORDER_PAYMENT_METHOD_REQUIRED');
-      assert.equal((await Fanni.findById(fanni._id).lean()).walletBalance, 1000, 'missing payment choice must not deduct technician commission');
+      assert.equal(savedOrder.paymentMethod, 'cash', 'the customer payment choice must already be stored when the order is created');
+      assert.equal((await Fanni.findById(fanni._id).lean()).walletBalance, 1000, 'creating an order must not deduct technician commission');
       const preAcceptMessage = await request(app).post('/api/orders/' + order.sn + '/chat')
         .set('Authorization', 'Bearer ' + clientToken)
         .send({ text: 'هل السعر شامل؟', offerId });
