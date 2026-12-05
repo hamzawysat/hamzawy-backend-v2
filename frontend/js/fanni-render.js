@@ -233,6 +233,7 @@ function renderContent(){
         <span class="text-[10px] rounded-full bg-emerald-50 px-2 py-1">${esc(o.status||'جديد')}</span>
        </div>
 
+       ${Array.isArray(o.serviceItems)&&o.serviceItems.length?'<div class="rounded-xl border border-blue-100 bg-blue-50 p-3"><div class="text-[11px] font-extrabold text-blue-900 mb-2">الخدمات والكميات المطلوبة</div>'+o.serviceItems.map(item=>'<div class="flex justify-between gap-2 text-[11px] py-1"><span>'+esc(item.name)+'</span><strong>× '+Number(item.quantity||1)+'</strong></div>').join('')+'</div>':''}
        <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
         <div class="text-[10px] font-extrabold text-slate-500 mb-1">منطقة الخدمة</div>
         <p class="text-[12px] font-bold text-slate-800">📍 ${esc(o.area||'غير محددة')}</p>
