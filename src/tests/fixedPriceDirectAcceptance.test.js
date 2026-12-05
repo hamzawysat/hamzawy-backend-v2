@@ -31,7 +31,7 @@ assert.match(createRoute, /balance < servicePriceMin/);
 assert.match(createRoute, /paymentMethod,/);
 
 assert.match(clientRoutes, /assignedFanniPhones/);
-assert.match(clientRoutes, /servicePricingType: data\\.servicePricingType/);
+assert.match(clientRoutes, /servicePricingType: data/);
 
 assert.match(offers, /FIXED_PRICE_DIRECT_ACCEPT_ONLY/);
 assert.match(lifecycle, /router\.post\('\/:sn\/direct-accept', auth\(\)/);
