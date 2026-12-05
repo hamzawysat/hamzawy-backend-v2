@@ -61,7 +61,8 @@ function createOrderChatRouter({
       const isClient = await verifyClientToken(req, order);
       const fanniId = await verifiedFanniId(req);
       const technicianOffer = fanniId && (order.offers || []).find(o => String(o.fanni) === String(fanniId));
-      if (!isClient && !technicianOffer) return res.status(403).json({ message: 'غير مسموح بعرض محادثة هذا الطلب.' });
+      const directAssignedTechnician = Boolean(fanniId && order.servicePricingType === 'fixed' && !order.acceptedOfferId && String(order.assignedFanni || '') === String(fanniId));
+      if (!isClient && !technicianOffer && !directAssignedTechnician) return res.status(403).json({ message: 'غير مسموح بعرض محادثة هذا الطلب.' });
       if (!isClient && !(await hasAcceptedGuidelines(fanniId))) return res.status(428).json({ code: 'TECHNICIAN_GUIDELINES_REQUIRED', message: 'يجب الموافقة على ميثاق التعامل المهني أولًا.' });
       const accepted = ['تم اختيار فني', 'بانتظار تأكيد العميل', 'تم الانتهاء'].includes(order.status);
       if (!isClient && accepted && String(order.assignedFanni || '') !== String(fanniId)) return res.status(403).json({ message: 'المحادثة بعد القبول متاحة للفني المعيّن فقط.' });
@@ -89,14 +90,20 @@ function createOrderChatRouter({
       const isClient = await verifyClientToken(req, order);
       const fanniId = await verifiedFanniId(req);
       const ownOffer = fanniId && (order.offers || []).find(o => String(o.fanni) === String(fanniId));
-      if (!isClient && !ownOffer) return res.status(403).json({ message: 'غير مسموح بإرسال رسالة لهذا الطلب.' });
+      const directAssignedTechnician = Boolean(fanniId && order.servicePricingType === 'fixed' && !order.acceptedOfferId && String(order.assignedFanni || '') === String(fanniId));
+      if (!isClient && !ownOffer && !directAssignedTechnician) return res.status(403).json({ message: 'غير مسموح بإرسال رسالة لهذا الطلب.' });
       if (!isClient && !(await hasAcceptedGuidelines(fanniId))) return res.status(428).json({ code: 'TECHNICIAN_GUIDELINES_REQUIRED', message: 'يجب الموافقة على ميثاق التعامل المهني أولًا.' });
       if (order.status === 'تم الانتهاء') return res.status(409).json({ message: 'المهمة مكتملة؛ المحادثة للقراءة فقط.' });
       const accepted = ['تم اختيار فني', 'بانتظار تأكيد العميل'].includes(order.status);
-      const targetOfferId = String(req.body?.offerId || (accepted ? order.acceptedOfferId || '' : '')).trim();
+      const directFixedAcceptance = accepted && order.servicePricingType === 'fixed' && !order.acceptedOfferId && Boolean(order.assignedFanni);
+      const targetOfferId = directFixedAcceptance ? '' : String(req.body?.offerId || (accepted ? order.acceptedOfferId || '' : '')).trim();
       if (accepted) {
-        if (!order.acceptedOfferId || targetOfferId !== String(order.acceptedOfferId)) return res.status(409).json({ message: 'المحادثة متاحة للعرض المقبول فقط.' });
-        if (!isClient && String(order.assignedFanni || '') !== String(fanniId || '')) return res.status(403).json({ message: 'المحادثة بعد القبول متاحة للفني المعيّن فقط.' });
+        if (directFixedAcceptance) {
+          if (!isClient && String(order.assignedFanni || '') !== String(fanniId || '')) return res.status(403).json({ message: 'المحادثة بعد القبول متاحة للفني المعيّن فقط.' });
+        } else {
+          if (!order.acceptedOfferId || targetOfferId !== String(order.acceptedOfferId)) return res.status(409).json({ message: 'المحادثة متاحة للعرض المقبول فقط.' });
+          if (!isClient && String(order.assignedFanni || '') !== String(fanniId || '')) return res.status(403).json({ message: 'المحادثة بعد القبول متاحة للفني المعيّن فقط.' });
+        }
       } else {
         if (!ACTIVE_STATUSES.includes(order.status)) return res.status(409).json({ message: 'المحادثة غير متاحة في حالة الطلب الحالية.' });
         if (!mongoose.isValidObjectId(targetOfferId)) return res.status(400).json({ message: 'حدد العرض الذي تخصه المحادثة.' });
