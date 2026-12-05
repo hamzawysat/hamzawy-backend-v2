@@ -411,6 +411,18 @@ async function doTrack(){
   state.trackLoading=true;state.trackError='';state.tracked=null;render();
   try{const order=await API.getOrder(input);state.tracked=order;}catch(error){state.trackError=error.message||'تعذر عرض الطلب حاليًا. حاول مرة أخرى.';}finally{state.trackLoading=false;render();focusClientPostAction();}
 }
+async function changeFixedOrderToCash(sn){
+ const code=String(sn||'').trim().toUpperCase();
+ if(!VALIDATORS.sn(code))return showToast('كود الطلب غير صحيح.');
+ if(!confirm('هل تريد تغيير طريقة الدفع إلى كاش للفني بعد انتهاء الخدمة؟'))return;
+ try{
+  const result=await API.changePaymentMethod(code,'cash');
+  state.trackInput=code;
+  await doTrack();
+  if(state.accountToken&&state.account)await loadMyOrders(false);
+  showToast(result?.message||'تم تغيير طريقة الدفع إلى كاش.','success');
+ }catch(error){showToast(error?.message||'تعذر تغيير طريقة الدفع.','error');}
+}
 async function confirmClientCompletion(sn){
   const code=String(sn||'').trim().toUpperCase();
   if(!VALIDATORS.sn(code))return showToast('كود الطلب غير صحيح.');
