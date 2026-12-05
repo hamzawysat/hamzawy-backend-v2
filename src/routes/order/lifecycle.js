@@ -51,7 +51,7 @@ router.post('/:sn/accept', async (req, res, next) => {
     const paymentMethod = String(req.body?.paymentMethod || '').trim();
 
     if (!['wallet', 'cash'].includes(paymentMethod)) {
-      return res.status(428).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'اختر طريقة الدفع أولًا: محفظة حمزاوي سات أو الدفع كاش بعد انتهاء الخدمة.' });
+      return res.status(428).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'اختر طريقة الدفع أولًا: محفظة ساتڤيو أو الدفع كاش بعد انتهاء الخدمة.' });
     }
 
     if (!validSN(sn) || !mongoose.isValidObjectId(offerId)) {
@@ -531,6 +531,7 @@ router.post('/:sn/direct-accept', auth(), async (req, res, next) => {
   } catch (err) {
     if (session && session.inTransaction()) await session.abortTransaction().catch(() => {});
     if (err?.code === 11000) return res.status(409).json({ message: 'تم تسجيل حركة مالية لهذا الطلب بالفعل؛ لم يتم تكرار الخصم.' });
+    if (err?.code === 112 || err?.hasErrorLabel?.('TransientTransactionError')) return res.status(409).json({ message: 'سبق فني آخر إلى قبول الطلب؛ لم يتم تثبيت أي خصم.' });
     return next(err);
   } finally {
     if (session) await session.endSession();
@@ -855,7 +856,7 @@ router.get('/:sn/assigned-details', auth(), async (req, res, next) => {
       req.user.role !== 'fanni'
     ) {
       return res.status(403).json({
-        message: 'تفاصيل العميل متاحة للفني المعيّن لهذا الطلب بعد قبول العرض فقط'
+        message: 'تفاصيل العميل متاحة للفني المعيّن لهذا الطلب بعد إسناده إليه'
       });
     }
 
