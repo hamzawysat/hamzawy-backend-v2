@@ -228,7 +228,7 @@ router.use(createOrderLifecycleRouter({
   mongoose, Order, WalletTransaction, Fanni, Client, normalizePhone, auth, validSN, verifyClientToken,
   ACTIVE_STATUSES, currentPricing, DEFAULT_COMMISSION_RATE, money, getAcceptedOffer,
   publicOrder, createNotification, notifyAdmins, dismissOrderNotifications, hasAcceptedGuidelines, autoPromoteFanni, sanitizeText,
-  fanniCanHandleService, fanniWorksInArea
+  fanniCanHandleService, fanniWorksInArea, hasRatingBlock
 }));
 router.use(createOrderRatingRouter({
   Joi, Order, validSN, verifyClientToken, jwt, Fanni, Rating, normalizePhone,
