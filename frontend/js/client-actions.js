@@ -450,7 +450,7 @@ function chooseClientOrderPayment(sn,offerId){
    '<h3 id="client-order-payment-title" class="text-[15px] font-black text-slate-900">اختيار طريقة الدفع</h3>'+
    '<p class="mt-2 text-[12px] leading-6 text-slate-600">بعد قبول العرض بسعر '+escHtml(amount.toLocaleString('ar-EG'))+' جنيه، اختر طريقة الدفع للطلب بالكامل. هذا الاختيار سيُطبق على أي زيادة لاحقة.</p>'+
    '<div class="mt-4 grid gap-2">'+
-    '<button type="button" data-choice="wallet" class="w-full rounded-xl bg-blue-700 p-3 text-[12px] font-extrabold text-white">محفظة حمزاوي سات — حجز السعر الأساسي</button>'+
+    '<button type="button" data-choice="wallet" class="w-full rounded-xl bg-blue-700 p-3 text-[12px] font-extrabold text-white">محفظة ساتڤيو — حجز السعر الأساسي</button>'+
     '<button type="button" data-choice="cash" class="w-full rounded-xl bg-emerald-600 p-3 text-[12px] font-extrabold text-white">كاش بعد انتهاء الخدمة — بدون خصم من المحفظة</button>'+
     '<button type="button" data-choice="back" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-[12px] font-extrabold text-slate-700">رجوع</button>'+
    '</div></div>';
