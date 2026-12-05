@@ -77,6 +77,7 @@ function render(){
   const selectedServiceAreaCount=state.service&&state.area
     ?Number(CATEGORIES.find(category=>category.services.includes(state.service))?.serviceTechnicianCountsByArea?.[state.service]?.[state.area]||0)
     :null;
+  const selectedServicePricing=CATEGORIES.find(category=>category.services.includes(state.service))?.servicePricingByName?.[state.service]||{};
   document.getElementById('app').innerHTML=`
   
   
@@ -277,6 +278,7 @@ function render(){
               <p class="mt-1 text-[10px] text-slate-500">دي الخانة الوحيدة المخصصة لرقم تليفونك.</p>
             </div>
             <p class="text-[11px] text-slate-600">السعر المعروض أجرة الخدمة فقط؛ وأي خامات لازمة سيتم توضيح تكلفتها وموافقتك عليها قبل استخدامها.</p>
+            ${selectedServicePricing.pricingType==='fixed'?'<section class="rounded-2xl border border-blue-200 bg-blue-50/60 p-3 space-y-2"><h3 class="text-[12px] font-extrabold text-slate-900">طريقة الدفع *</h3><button type="button" onclick="state.paymentMethod=\'wallet\';render()" class="w-full rounded-xl border p-3 text-right text-[12px] font-extrabold '+((state.paymentMethod||'cash')==='wallet'?'border-blue-600 bg-blue-100 text-blue-900':'border-slate-200 bg-white text-slate-700')+'">💳 محفظة ساتڤيو — حجز قيمة الخدمة عند قبول الفني</button><button type="button" onclick="state.paymentMethod=\'cash\';render()" class="w-full rounded-xl border p-3 text-right text-[12px] font-extrabold '+((state.paymentMethod||'cash')==='cash'?'border-emerald-600 bg-emerald-50 text-emerald-900':'border-slate-200 bg-white text-slate-700')+'">💵 كاش للفني بعد انتهاء الخدمة — بدون خصم من المحفظة</button></section>':''}
             <div>
               <div class="mb-3 rounded-2xl border-2 border-blue-200 bg-gradient-to-l from-blue-50 to-white p-3 space-y-2">
                 <div class="text-[13px] font-black text-slate-900">📝 وضّح المشكلة بالطريقة اللي تريحك</div>
