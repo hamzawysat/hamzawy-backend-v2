@@ -2612,7 +2612,7 @@ async function run() {
         .set('Authorization', 'Bearer ' + clientToken)
         .send({
           service: ALL_SERVICES[0], area: 'المعادي', address: 'شارع التحرير 10',
-          description: 'أحتاج فني لصيانة الخدمة في المنزل'
+          description: 'أحتاج فني لصيانة الخدمة في المنزل', paymentMethod: 'cash'
         });
       assert.equal(r.status, 201);
       assert.match(r.body.sn, /^SN\d{6}$/);
@@ -2630,7 +2630,7 @@ async function run() {
       const idempotencyKey = 'order-create-retry-test-0001';
       const payload = {
         service: ALL_SERVICES[0], area: 'المعادي', address: 'شارع اختبار التكرار 15',
-        description: 'اختبار منع إنشاء طلبين عند إعادة إرسال نفس الطلب', idempotencyKey
+        description: 'اختبار منع إنشاء طلبين عند إعادة إرسال نفس الطلب', idempotencyKey, paymentMethod: 'cash'
       };
       const before = await Order.countDocuments({ clientAccount: clientId });
       const first = await request(app).post('/api/orders')
@@ -2674,7 +2674,7 @@ async function run() {
         .set('Authorization', 'Bearer ' + clientToken)
         .send({
           service, area: 'المعادي', address: 'شارع الاختبار 12',
-          description: 'طلب مستقل لاختبار العرض والقبول والمحادثة'
+          description: 'طلب مستقل لاختبار العرض والقبول والمحادثة', paymentMethod: 'cash'
         });
       assert.equal(created.status, 201);
       const order = await Order.findOne({ sn: created.body.sn });
@@ -3560,7 +3560,7 @@ async function run() {
       }, process.env.JWT_SECRET, { expiresIn: '30d' });
       await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 321 } });
       const created = await request(app).post('/api/orders').set('Authorization', 'Bearer ' + clientToken)
-        .send({ service, area: 'المعادي', address: 'شارع اختبار الدفع النقدي', description: 'اختبار الدفع النقدي بالكامل' });
+        .send({ service, area: 'المعادي', address: 'شارع اختبار الدفع النقدي', description: 'اختبار الدفع النقدي بالكامل', paymentMethod: 'cash' });
       assert.equal(created.status, 201, JSON.stringify(created.body));
       const order = await Order.findOne({ sn: created.body.sn });
       order.status = 'تم النشر';
@@ -3699,7 +3699,7 @@ async function run() {
         .set('Authorization', 'Bearer ' + clientToken)
         .send({
           service: ALL_SERVICES[0], area: 'المعادي', address: 'شارع التحرير 10',
-          description: 'أحتاج فني لاختبار منع تكرار العروض'
+          description: 'أحتاج فني لاختبار منع تكرار العروض', paymentMethod: 'cash'
         });
       assert.equal(created.status, 201);
       const Order = require('../models/Order');
