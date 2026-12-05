@@ -24,7 +24,7 @@ function createOrderOfferRouter({
         $or: [{ 'offers.fanni': req.userId }, { assignedFanni: req.userId }]
       })
         .select(
-          'sn service area address clientName clientPhone description budget servicePricingType servicePriceMin servicePriceMax servicePricingNote status offers assignedFanni assignedFanniName acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
+          'sn service serviceItems serviceFixedTotal area address clientName clientPhone description budget servicePricingType servicePriceMin servicePriceMax servicePricingNote status offers assignedFanni assignedFanniName acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
         )
         .lean();
   
@@ -77,6 +77,8 @@ function createOrderOfferRouter({
             orderStatus: order.status,
             chatMessages: (order.chatMessages || []).filter(m => isAcceptedByThisFanni ? String(m.targetOfferId || '') === String(order.acceptedOfferId || '') : String(m.targetOfferId || '') === String(offer._id)).map(m => ({ senderRole: m.senderRole, text: m.text, targetOfferId: m.targetOfferId || '', createdAt: m.createdAt })),
             service: order.service,
+            serviceItems: order.serviceItems || [],
+            serviceFixedTotal: order.serviceFixedTotal ?? null,
             servicePricingType: order.servicePricingType || 'none',
             servicePriceMin: order.servicePriceMin ?? null,
             servicePriceMax: order.servicePriceMax ?? null,
@@ -137,6 +139,8 @@ function createOrderOfferRouter({
           fanniName: order.assignedFanniName || '',
           message: 'تم قبول الطلب مباشرة بالسعر الثابت المحدد من ساتڤيو.',
           service: order.service,
+          serviceItems: order.serviceItems || [],
+          serviceFixedTotal: order.serviceFixedTotal ?? null,
           servicePricingType: order.servicePricingType,
           servicePriceMin: order.servicePriceMin,
           servicePriceMax: order.servicePriceMax,
@@ -272,9 +276,9 @@ function createOrderOfferRouter({
         });
       }
   
-      if (!(await isActiveService(Service, order.service))) {
-        return res.status(409).json({ message: 'الخدمة المرتبطة بهذا الطلب من الخدمات القديمة، ولم يعد استقبال عروض جديدة عليها متاحًا. بيانات الطلب محفوظة.' });
-      }
+      const activeServiceNames = Array.isArray(order.serviceItems) && order.serviceItems.length ? order.serviceItems.map(item => item.name) : [order.service];
+      const activeServiceChecks = await Promise.all(activeServiceNames.map(name => isActiveService(Service, name)));
+      if (activeServiceChecks.some(active => !active)) return res.status(409).json({ message: 'يحتوي الطلب على خدمة قديمة أو غير مفعّلة، ولم يعد استقبال عروض جديدة عليه متاحًا.' });
 
       if (!ACTIVE_STATUSES.includes(order.status)) {
         return res.status(409).json({
@@ -320,7 +324,8 @@ function createOrderOfferRouter({
         return res.status(403).json({ message: 'حسابك عليه حدود استقبال تمنع تقديم عروض جديدة حاليًا' });
       }
   
-      if (!fanniCanHandleService(fanni.specialties, order.service)) {
+      const requestedServices = Array.isArray(order.serviceItems) && order.serviceItems.length ? order.serviceItems.map(item => item.name) : [order.service];
+      if (!requestedServices.every(name => fanniCanHandleService(fanni.specialties, name))) {
         return res.status(403).json({
           message: 'هذا الطلب خارج تخصصات حسابك المعتمدة'
         });

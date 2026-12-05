@@ -233,6 +233,7 @@ function renderContent(){
         <span class="text-[10px] rounded-full bg-emerald-50 px-2 py-1">${esc(o.status||'جديد')}</span>
        </div>
 
+       ${Array.isArray(o.serviceItems)&&o.serviceItems.length?'<div class="rounded-xl border border-blue-100 bg-blue-50 p-3"><div class="text-[11px] font-extrabold text-blue-900 mb-2">الخدمات والكميات المطلوبة</div>'+o.serviceItems.map(item=>'<div class="flex justify-between gap-2 text-[11px] py-1"><span>'+esc(item.name)+'</span><strong>× '+Number(item.quantity||1)+'</strong></div>').join('')+'</div>':''}
        <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
         <div class="text-[10px] font-extrabold text-slate-500 mb-1">منطقة الخدمة</div>
         <p class="text-[12px] font-bold text-slate-800">📍 ${esc(o.area||'غير محددة')}</p>
@@ -405,6 +406,7 @@ function renderContent(){
    <div class="flex justify-between items-center pb-3 border-b"><div><h3 class="font-extrabold text-[15px]">تقديم عرض</h3><p class="text-[10px] text-slate-500 mt-1">كود الطلب: ${esc(state.offerModal.sn)}</p></div><button onclick="closeOffer()" class="h-9 w-9 rounded-xl bg-slate-100">✕</button></div>
 
    <div class="mt-4 space-y-4">
+    ${Array.isArray(state.offerModal.order?.serviceItems)&&state.offerModal.order.serviceItems.length?'<div class="rounded-xl border border-blue-100 bg-blue-50 p-3 text-[12px]"><strong>الخدمات والكميات المطلوبة</strong>'+state.offerModal.order.serviceItems.map(item=>'<div class="flex justify-between gap-2 mt-2"><span>'+esc(item.name)+'</span><b>× '+Number(item.quantity||1)+'</b></div>').join('')+'</div>':''}
     ${state.offerModal.order?.servicePricingType==='fixed'?'<div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-[12px] font-extrabold text-indigo-800">السعر الثابت المحدد من الإدارة: '+esc(state.offerModal.order.servicePriceMin)+' جنيه</div>':state.offerModal.order?.servicePricingType==='range'?'<div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-[12px] font-extrabold text-indigo-800">النطاق المسموح: '+esc(state.offerModal.order.servicePriceMin)+' إلى '+esc(state.offerModal.order.servicePriceMax)+' جنيه</div>':''}
     <div><label class="field-label">السعر بالجنيه *</label><input id="fanniOfferPrice" class="field" type="number" min="1" max="1000000" step="1" enterkeyhint="next" value="${esc(state.offerPrice)}" ${state.offerModal.order?.servicePricingType==='fixed'?'readonly':''} oninput="state.offerPrice=this.value.slice(0,7)" placeholder="150"></div>
 

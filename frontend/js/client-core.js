@@ -210,38 +210,21 @@ const API={
     return data;
   },
   async createOrder(payload){
-    if(state.servicesLoading){throw new Error('جاري تحميل قائمة الخدمات، انتظر لحظة وحاول مرة أخرى.');}
-    if(state.servicesError){throw new Error('تعذر تحميل قائمة الخدمات. حدّث الصفحة أو حاول مرة أخرى: '+state.servicesError);}
-    if(!ALL_SERVICES.length){throw new Error('قائمة الخدمات غير متاحة حاليًا. حدّث الصفحة وحاول مرة أخرى.');}
+    if(state.servicesLoading)throw new Error('جاري تحميل قائمة الخدمات، انتظر لحظة وحاول مرة أخرى.');
+    if(state.servicesError)throw new Error('تعذر تحميل قائمة الخدمات. حدّث الصفحة وحاول مرة أخرى: '+state.servicesError);
+    if(!ALL_SERVICES.length)throw new Error('قائمة الخدمات غير متاحة حاليًا. حدّث الصفحة وحاول مرة أخرى.');
     if(!VALIDATORS.name(payload.clientName))throw new Error('اكتب اسمك بشكل صحيح، من حرفين إلى 50 حرفًا.');
-    if(!payload.service||!ALL_SERVICES.includes(payload.service))throw new Error('اختار الخدمة المطلوبة من القائمة الرسمية.');
+    const services=Array.isArray(payload.services)?payload.services:[];
+    if(!services.length||services.some(item=>!ALL_SERVICES.includes(item.service)||!Number.isInteger(Number(item.quantity))||Number(item.quantity)<1||Number(item.quantity)>100))throw new Error('اختار خدمة واحدة على الأقل وحدد كمية صحيحة لكل خدمة.');
     if(!AREA_OPTIONS.includes(String(payload.area||'').trim()))throw new Error('اختار المنطقة أو الحي من قائمة المناطق المعتمدة.');
     if(!VALIDATORS.text(payload.address,5,250))throw new Error('اكتب العنوان التفصيلي بشكل صحيح.');
     if(!VALIDATORS.phone(payload.phone))throw new Error('رقم التليفون غير صحيح؛ لازم يكون 11 رقم ويبدأ بـ 01.');
     const description=String(payload.description||'').trim(),voiceRecordingData=String(payload.voiceRecordingData||'');if(description.length<10&&!voiceRecordingData)throw new Error('اكتب وصف المشكلة أو سجّل فويس يوضح المشكلة قبل إرسال الطلب.');
     validateNoPhoneInCustomerFields({...payload,description});
-    const data=await this.request('/api/orders',{
-      method:'POST',
-      headers:{'Content-Type':'application/json',Authorization:'Bearer '+state.accountToken},
-      body:JSON.stringify({
-        clientName:sanitizeInput(payload.clientName,50),
-        service:sanitizeInput(payload.service,100),
-        area:sanitizeInput(payload.area,100),
-        address:sanitizeInput(payload.address,250),
-        phone:normalizeDigits(String(payload.phone)).replace(/\D/g,''),
-        description:sanitizeInput(payload.description||'',1000),
-        ...(voiceRecordingData?{voiceRecordingData}:{}),
-        budget:sanitizeInput(payload.budget||'',50),
-        ...(payload.paymentMethod?{paymentMethod:String(payload.paymentMethod)}:{}),
-        ...(payload.idempotencyKey?{idempotencyKey:String(payload.idempotencyKey)}:{})
-      })
-    });
-    const order=data.order||data.data||{};
-    const sn=String(data.sn||order.sn||'').toUpperCase();
-    const token=data.clientToken||order.clientToken||'';
+    const data=await this.request('/api/orders',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+state.accountToken},body:JSON.stringify({clientName:sanitizeInput(payload.clientName,50),service:services[0].service,services:services.map(item=>({service:sanitizeInput(item.service,100),quantity:Number(item.quantity)})),area:sanitizeInput(payload.area,100),address:sanitizeInput(payload.address,250),phone:normalizeDigits(String(payload.phone)).replace(/\\D/g,''),description:sanitizeInput(payload.description||'',1000),...(voiceRecordingData?{voiceRecordingData}:{}),budget:sanitizeInput(payload.budget||'',50),...(payload.paymentMethod?{paymentMethod:String(payload.paymentMethod)}:{}),...(payload.idempotencyKey?{idempotencyKey:String(payload.idempotencyKey)}:{})})});
+    const order=data.order||data.data||{},sn=String(data.sn||order.sn||'').toUpperCase(),token=data.clientToken||order.clientToken||'';
     if(!VALIDATORS.sn(sn))throw new Error('تعذر إنشاء الطلب بشكل صحيح. حاول مرة أخرى، وإذا تكررت المشكلة تواصل مع خدمة العملاء.');
-    if(token)this.saveClientToken(sn,token);
-    return {...data,sn,clientToken:token};
+    if(token)this.saveClientToken(sn,token);return {...data,sn,clientToken:token};
   },
   async getOrder(sn){
     const cleanSN=sanitizeInput(sn,20).toUpperCase();
@@ -355,7 +338,7 @@ let state={
   storeCartByRole:loadStoreCartState(),storeProducts:[],myStoreOrders:[],
   unifiedSubscriptionPlans:[],unifiedSubscriptions:[],unifiedSubscriptionVisits:[],commerceView:'current',unifiedPlanDetailsOpen:{},unifiedPaymentMethods:{},commerceLoading:false,commerceError:'',walletBalance:0,walletFrozen:false,walletTransactions:[],walletTopupRequests:[],walletTransferNumbers:[],walletLoading:false,walletSubmitting:false,walletFromPhone:'',walletAmount:'',walletMethod:'vodafone_cash',walletReference:'',walletIdempotencyKey:'',walletError:'',walletSuccess:'',
   account:null,accountInitializing:false,accountToken:(()=>{try{return localStorage.getItem('sonaa_client_account_token')||'';}catch{return '';}})(),accountAuthMode:forceClientRegistration?'register':'login',accountLoading:false,accountError:'',myOrders:[],accountOrdersLoading:false,accountOrdersTab:'current',notifications:[],notificationsUnread:0,notificationsOpen:false,pendingSubscriptionVisits:[],pendingSubscriptionVisitsLoading:false,pendingSubscriptionVisitsCheckedAt:0,
-  tab:'home',clientNewRequestChoice:'',service:'',clientName:'',area:'',areaSearch:'',address:'',phone:'',budget:'',paymentMethod:'cash',desc:'',voiceBlob:null,voiceUrl:'',voiceRecordingData:'',voiceRecorder:null,voiceChunks:[],voiceRecording:false,loading:false,sn:null,
+  tab:'home',clientNewRequestChoice:'technician',service:'',serviceQuantities:{},clientName:'',area:'',areaSearch:'',address:'',phone:'',budget:'',paymentMethod:'cash',desc:'',voiceBlob:null,voiceUrl:'',voiceRecordingData:'',voiceRecorder:null,voiceChunks:[],voiceRecording:false,loading:false,sn:null,
   trackInput:'',tracked:null,trackError:'',trackLoading:false,acceptingOffer:'',
   ratingStars:5,ratingComment:'',ratingSubmitting:false,
   complaintSn:'',complaintName:'',complaintText:'',complaintLoading:false,

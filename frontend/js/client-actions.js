@@ -3,7 +3,7 @@
 const CLIENT_TAB_HISTORY=[];
 if(window.history&&window.history.replaceState)window.history.replaceState({...window.history.state,sonaaClientTab:state.tab},'',window.location.href);
 function rememberClientTab(nextTab,fromBack=false){if(!fromBack&&state.tab!==nextTab){CLIENT_TAB_HISTORY.push(state.tab);if(CLIENT_TAB_HISTORY.length>50)CLIENT_TAB_HISTORY.shift();if(window.history&&window.history.pushState)window.history.pushState({sonaaClientTab:nextTab},'','#'+encodeURIComponent(nextTab));}}
-function setTab(tab,fromBack=false,subscriptionView='current'){if(!['home','new','orders','track','wallet','subscriptions','store','complaint','profile'].includes(tab))return;rememberClientTab(tab,fromBack);if(tab==='new')state.clientNewRequestChoice='';state.tab=tab;if(tab==='subscriptions')state.commerceView=subscriptionView==='available'?'available':'current';render();if((tab==='home'||tab==='orders')&&state.accountToken&&typeof loadMyOrders==='function')loadMyOrders(false);if(tab==='wallet'&&state.accountToken&&typeof loadClientWallet==='function')loadClientWallet();if(tab==='subscriptions'&&state.accountToken&&typeof loadClientCommerce==='function')loadClientCommerce();if(tab==='store'&&state.accountToken&&typeof loadStoreForRole==='function')loadStoreForRole('client');}
+function setTab(tab,fromBack=false,subscriptionView='current'){if(!['home','new','orders','track','wallet','subscriptions','store','complaint','profile'].includes(tab))return;rememberClientTab(tab,fromBack);if(tab==='new')state.clientNewRequestChoice='technician';state.tab=tab;if(tab==='subscriptions')state.commerceView=subscriptionView==='available'?'available':'current';render();if((tab==='home'||tab==='orders')&&state.accountToken&&typeof loadMyOrders==='function')loadMyOrders(false);if(tab==='wallet'&&state.accountToken&&typeof loadClientWallet==='function')loadClientWallet();if(tab==='subscriptions'&&state.accountToken&&typeof loadClientCommerce==='function')loadClientCommerce();if(tab==='store'&&state.accountToken&&typeof loadStoreForRole==='function')loadStoreForRole('client');}
 function chooseClientNewRequest(choice){if(choice==='store'){setTab('store');return;}if(choice==='technician'){state.clientNewRequestChoice='technician';render();}}
 function backToClientNewRequestChooser(){state.clientNewRequestChoice='';render();}
 function goBack(fromPopState=false,targetState=null){
@@ -93,6 +93,12 @@ function selectServiceByIndex(index){
   const service=ALL_SERVICES[index];
   if(!service)return selectService(service);
   return selectService(service);
+}
+function changeServiceQuantity(service,delta){
+  if(!ALL_SERVICES.includes(service))return;
+  const current=Number(state.serviceQuantities?.[service]||0),next=Math.max(0,Math.min(100,current+Number(delta||0)));
+  state.serviceQuantities={...(state.serviceQuantities||{})};if(next)state.serviceQuantities[service]=next;else delete state.serviceQuantities[service];
+  state.service=Object.keys(state.serviceQuantities)[0]||'';render();
 }
 function rejectPhoneInField(value,label){
   if(!containsPhoneNumber(value))return false;
@@ -241,7 +247,7 @@ async function createOrder(){
   if(state.servicesError||!ALL_SERVICES.length){showToast('قائمة الخدمات غير متاحة حاليًا. اضغط على زر إعادة المحاولة في قائمة الخدمات.');state.showService=true;render();return;}
   if(!VALIDATORS.name(state.clientName)){showToast('اكتب اسمك بشكل صحيح، من حرفين إلى 50 حرفًا.');document.getElementById('clientNameInput')?.focus();return;}
   if(containsPhoneNumber(state.clientName)){showToast('ممنوع كتابة رقم تليفون داخل اسم العميل.');document.getElementById('clientNameInput')?.focus();return;}
-  if(!state.service||!ALL_SERVICES.includes(state.service)){showToast('اختار الخدمة المطلوبة من القائمة الرسمية.');state.showService=true;render();return;}
+  if(!Object.entries(state.serviceQuantities||{}).some(([service,quantity])=>ALL_SERVICES.includes(service)&&Number(quantity)>0)){showToast('اختار خدمة واحدة على الأقل وحدد كميتها.');return;}
   if(!VALIDATORS.text(state.area,2,100)){showToast('اكتب المنطقة أو الحي من حرفين على الأقل.');document.getElementById('areaInput')?.focus();return;}
   if(!VALIDATORS.text(state.address,5,250)){showToast('اكتب العنوان بالتفصيل، من فضلك.');document.getElementById('addrInput')?.focus();return;}
   if(!state.phone){showToast('اكتب رقم تليفونك.');document.getElementById('phoneInput')?.focus();return;}
@@ -252,10 +258,11 @@ async function createOrder(){
   }catch(error){showToast(error.message);return;}
   state.loading=true;render();
   try{
-    const selectedServicePricing=CATEGORIES.find(category=>category.services.includes(state.service))?.servicePricingByName?.[state.service]||{};
-    const isFixedPrice=selectedServicePricing.pricingType==='fixed';
+    const services=Object.entries(state.serviceQuantities||{}).filter(([,quantity])=>Number(quantity)>0).map(([service,quantity])=>({service,quantity:Number(quantity)}));
+    if(!services.length){showToast('اختار خدمة واحدة على الأقل وحدد كميتها.');state.loading=false;render();return;}
+    const isFixedPrice=services.every(item=>CATEGORIES.find(category=>category.services.includes(item.service))?.servicePricingByName?.[item.service]?.pricingType==='fixed');
     const paymentMethod=state.paymentMethod||'cash';
-    const submission={clientName:state.clientName,service:state.service,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,paymentMethod};
+    const submission={clientName:state.clientName,service:services[0].service,services,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,paymentMethod};
     const fingerprint=JSON.stringify(submission);
     if(state.pendingOrderFingerprint!==fingerprint){
       let saved=null;
@@ -279,7 +286,7 @@ async function createOrder(){
     }
     state.pendingOrderKey='';state.pendingOrderFingerprint='';
     try{sessionStorage.removeItem('sonaa_pending_order_request');}catch(_){}
-    state.sn=data.sn;state.loading=false;showToast('تم إنشاء الطلب: '+state.sn,'success');render();
+    state.sn=data.sn;state.serviceQuantities={};state.service='';state.loading=false;showToast('تم إنشاء الطلب: '+state.sn,'success');render();
   }catch(error){state.loading=false;showToast(error.message||'تعذر إنشاء الطلب حاليًا.');render();}
 }
 async function sendClientChat(sn){const el=document.getElementById('clientChatText');const text=String(el?.value||'').trim();if(!text)return showToast('اكتب الرسالة أولًا.');if(state.tracked?.status==='تم الانتهاء')return showToast('المهمة مكتملة؛ المحادثة للقراءة فقط.');try{await API.sendChat(sn,text,state.tracked?.acceptedOfferId||undefined);if(el)el.value='';state.trackInput=sn;await refreshTrackedSilently();showToast('تم إرسال الرسالة.','success');}catch(e){showToast(e.message||'تعذر إرسال الرسالة.');}}

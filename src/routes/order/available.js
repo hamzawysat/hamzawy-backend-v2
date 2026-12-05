@@ -88,10 +88,10 @@ router.get('/available', auth(), async (req, res, next) => {
 
     const query = { status: { $in: ACTIVE_STATUSES }, expiresAt: { $gt: new Date() } };
     if (req.user.role !== 'admin') {
-      query.service = { $in: matchingServices };
-      query.$or = technicianAreas.length
-        ? [{ areaMatchingEnabled: { $ne: true } }, { area: { $in: technicianAreas } }]
-        : [{ areaMatchingEnabled: { $ne: true } }];
+      query.$and = [
+        { $or: [{ service: { $in: matchingServices } }, { 'serviceItems.name': { $in: matchingServices } }] },
+        { $or: technicianAreas.length ? [{ areaMatchingEnabled: { $ne: true } }, { area: { $in: technicianAreas } }] : [{ areaMatchingEnabled: { $ne: true } }] }
+      ];
       if (blockedPhones.length) query.clientPhone = { $nin: blockedPhones };
     }
     const [total, orders] = await Promise.all([
@@ -104,7 +104,9 @@ router.get('/available', auth(), async (req, res, next) => {
         .lean()
     ]);
     const matchingOrders = req.user.role === 'admin' ? orders : orders.filter(order =>
-      fanniCanHandleService(specialties, order.service) &&
+      (Array.isArray(order.serviceItems) && order.serviceItems.length
+        ? order.serviceItems.every(item => fanniCanHandleService(specialties, item.name))
+        : fanniCanHandleService(specialties, order.service)) &&
       (order.areaMatchingEnabled !== true || fanniWorksInArea(technicianAreas, order.area)) &&
       !blockedPhones.includes(normalizePhone(order.clientPhone))
     );

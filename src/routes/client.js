@@ -63,6 +63,8 @@ function safeOrder(order, clientRating = null, ratingsByFanni = new Map(), compl
     _id: data._id,
     sn: data.sn,
     service: data.service,
+    serviceItems: Array.isArray(data.serviceItems) ? data.serviceItems.map(item => ({ name: item.name, quantity: Number(item.quantity || 1), pricingType: item.pricingType || 'none', priceMin: item.priceMin ?? null, priceMax: item.priceMax ?? null, linePriceMin: item.linePriceMin ?? null, linePriceMax: item.linePriceMax ?? null, pricingNote: item.pricingNote || '' })) : [],
+    serviceFixedTotal: data.serviceFixedTotal ?? null,
     servicePricingType: data.servicePricingType || 'none',
     servicePriceMin: data.servicePriceMin ?? null,
     servicePriceMax: data.servicePriceMax ?? null,

@@ -39,8 +39,22 @@ function createOrderCreationRouter({
         stripUnknown: false
       });
   
-      if (!error && !(await isActiveService(Service, value.service))) {
-        return res.status(400).json({ message: 'الخدمة المختارة غير ظاهرة حاليًا. حدّث قائمة الخدمات أو راجع الإدارة.' });
+      const requestedItems = Array.isArray(value.services) && value.services.length
+        ? value.services
+        : (value.service ? [{ service: value.service, quantity: 1 }] : []);
+      if (!error && !requestedItems.length) {
+        return res.status(400).json({ message: 'اختار خدمة واحدة على الأقل.' });
+      }
+      if (!error) {
+        const uniqueNames = new Set();
+        for (const item of requestedItems) {
+          if (uniqueNames.has(item.service) || !(await isActiveService(Service, item.service))) {
+            return res.status(400).json({ message: 'إحدى الخدمات المختارة غير متاحة أو مكررة. حدّث قائمة الخدمات.' });
+          }
+          uniqueNames.add(item.service);
+        }
+        value.services = requestedItems;
+        value.service = requestedItems[0].service;
       }
 
       if (error) {
@@ -51,7 +65,7 @@ function createOrderCreationRouter({
       }
   
       const phoneInField = findPhoneContainingField({
-        service: value.service,
+        service: requestedItems.map(item => item.service).join('، '),
         area: value.area,
         address: value.address || '',
         clientName: value.clientName || '',
@@ -114,11 +128,24 @@ function createOrderCreationRouter({
         String(value.clientName || 'عميل').trim()
       );
   
-      const configuredService = await Service.findOne({ name: value.service }).lean();
-      const servicePricingType = ['fixed', 'range'].includes(configuredService?.pricingType) ? configuredService.pricingType : 'none';
-      const servicePriceMin = servicePricingType !== 'none' && Number.isFinite(Number(configuredService?.priceMin)) ? Number(configuredService.priceMin) : null;
-      const servicePriceMax = servicePricingType !== 'none' && Number.isFinite(Number(configuredService?.priceMax)) ? Number(configuredService.priceMax) : null;
-      const servicePricingNote = String(configuredService?.pricingNote || '').trim();
+      const configuredServices = await Promise.all(requestedItems.map(item => Service.findOne({ name: item.service }).lean()));
+      const serviceByName = new Map(configuredServices.filter(Boolean).map(item => [String(item.name), item]));
+      const serviceItems = requestedItems.map(item => {
+        const configured = serviceByName.get(item.service) || null;
+        const pricingType = ['fixed', 'range'].includes(configured?.pricingType) ? configured.pricingType : 'none';
+        const priceMin = pricingType !== 'none' && Number.isFinite(Number(configured?.priceMin)) ? Number(configured.priceMin) : null;
+        const priceMax = pricingType !== 'none' && Number.isFinite(Number(configured?.priceMax)) ? Number(configured.priceMax) : null;
+        const quantity = Number(item.quantity || 1);
+        return { name: item.service, quantity, pricingType, priceMin, priceMax, pricingNote: String(configured?.pricingNote || '').trim(),
+          linePriceMin: priceMin === null ? null : priceMin * quantity,
+          linePriceMax: priceMax === null ? null : priceMax * quantity };
+      });
+      const allFixed = serviceItems.every(item => item.pricingType === 'fixed' && Number.isFinite(item.priceMin) && item.priceMin > 0);
+      const anyRange = serviceItems.some(item => item.pricingType === 'range');
+      const servicePricingType = allFixed ? 'fixed' : (anyRange ? 'range' : 'none');
+      const servicePriceMin = allFixed ? serviceItems.reduce((sum, item) => sum + item.linePriceMin, 0) : serviceItems.every(item => item.linePriceMin !== null) ? serviceItems.reduce((sum, item) => sum + item.linePriceMin, 0) : null;
+      const servicePriceMax = allFixed ? servicePriceMin : serviceItems.every(item => item.linePriceMax !== null) ? serviceItems.reduce((sum, item) => sum + item.linePriceMax, 0) : null;
+      const servicePricingNote = serviceItems.filter(item => item.pricingNote).map(item => item.name + ': ' + item.pricingNote).join(' | ').slice(0, 300);
       let order = value.idempotencyKey
         ? await Order.findOne({ clientAccount: req.clientId, requestKey: value.idempotencyKey })
         : null;
@@ -155,6 +182,8 @@ function createOrderCreationRouter({
             ...(value.idempotencyKey ? { requestKey: value.idempotencyKey } : {}),
             clientAccountLinkedAt: new Date(),
             service: value.service,
+            serviceItems,
+            serviceFixedTotal: allFixed ? servicePriceMin : null,
             servicePricingType,
             servicePriceMin,
             servicePriceMax,
@@ -190,7 +219,7 @@ function createOrderCreationRouter({
         });
       }
   
-      await notifyAdmins({ type: 'admin_new_order', title: 'طلب جديد يحتاج مراجعة', message: `وصل طلب جديد ${order.sn} لخدمة ${order.service}.`, link: '/admin?tab=orders', dedupeKey: 'admin-new-order:' + String(order._id), relatedEntityType: 'order', relatedEntityId: order._id });
+      await notifyAdmins({ type: 'admin_new_order', title: 'طلب جديد يحتاج مراجعة', message: `وصل طلب جديد ${order.sn} للخدمات ${order.service}.`, link: '/admin?tab=orders', dedupeKey: 'admin-new-order:' + String(order._id), relatedEntityType: 'order', relatedEntityId: order._id });
       await createNotification({
         recipientRole: 'client', recipientId: order.clientAccount, type: 'order_created',
         title: 'تم استلام طلبك', message: 'استلمنا طلبك ' + order.sn + ' وسيتم مراجعته من الإدارة.',

@@ -85,7 +85,8 @@ const DEFAULT_COMMISSION_RATE = 10;
 
 
 const createSchema = Joi.object({
-  service: Joi.string().trim().required().messages({ 'any.required': 'الخدمة مطلوبة' }),
+  service: Joi.string().trim().max(100).optional(),
+  services: Joi.array().items(Joi.object({ service: Joi.string().trim().max(100).required(), quantity: Joi.number().integer().min(1).max(100).required() }).unknown(false)).min(1).max(30).optional(),
   area: Joi.string().trim().min(2).max(100).required().messages({ 'any.required': 'اكتب المنطقة أو الحي' }),
   address: Joi.string().trim().min(2).max(250).allow('').optional(),
   phone: Joi.string().trim().required(),
