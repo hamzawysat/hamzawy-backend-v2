@@ -128,11 +128,10 @@ function createOrderCreationRouter({
         String(value.clientName || 'عميل').trim()
       );
   
-      const configuredServices = await Service.find({ name: { $in: requestedItems.map(item => item.service) }, isActive: { $ne: false }, isDeleted: { $ne: true } }).lean();
-      const serviceByName = new Map(configuredServices.map(item => [String(item.name), item]));
-      if (configuredServices.length !== requestedItems.length) return res.status(400).json({ message: 'تعذر التحقق من الخدمات المختارة. حدّث الصفحة وحاول مرة أخرى.' });
+      const configuredServices = await Promise.all(requestedItems.map(item => Service.findOne({ name: item.service }).lean()));
+      const serviceByName = new Map(configuredServices.filter(Boolean).map(item => [String(item.name), item]));
       const serviceItems = requestedItems.map(item => {
-        const configured = serviceByName.get(item.service);
+        const configured = serviceByName.get(item.service) || null;
         const pricingType = ['fixed', 'range'].includes(configured?.pricingType) ? configured.pricingType : 'none';
         const priceMin = pricingType !== 'none' && Number.isFinite(Number(configured?.priceMin)) ? Number(configured.priceMin) : null;
         const priceMax = pricingType !== 'none' && Number.isFinite(Number(configured?.priceMax)) ? Number(configured.priceMax) : null;
