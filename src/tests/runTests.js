@@ -3342,6 +3342,197 @@ async function run() {
       assert.equal(Number((await Fanni.findById(fanni._id).lean()).walletBalance), fanniBalanceBeforeStore, 'an unpaid subscription request must not debit the technician wallet');
     });
 
+    await test('fixed-price direct acceptance holds customer funds, charges commission once, supports chat and settles on confirmation', async () => {
+      const { ALL_SERVICES } = require('../config/professions');
+      const Service = require('../models/Service');
+      const Fanni = require('../models/Fanni');
+      const Client = require('../models/Client');
+      const Order = require('../models/Order');
+      const WalletTransaction = require('../models/WalletTransaction');
+      const jwt = require('jsonwebtoken');
+      const service = ALL_SERVICES[0];
+      const serviceDoc = await Service.findOne({ name: service });
+      assert.ok(serviceDoc, 'built-in service fixture must exist');
+      const originalPricing = { pricingType: serviceDoc.pricingType, priceMin: serviceDoc.priceMin, priceMax: serviceDoc.priceMax };
+      const clientBefore = await Client.findById(clientId).lean();
+      const fanni = await Fanni.findOne({ phone: '01012345680', role: 'fanni' });
+      assert.ok(fanni, 'approved technician fixture must exist');
+      const fanniBefore = {
+        status: fanni.status, specialties: [...(fanni.specialties || [])], areas: [...(fanni.areas || [])],
+        walletBalance: fanni.walletBalance, acceptingOrders: fanni.acceptingOrders,
+        technicianGuidelinesAcceptedAt: fanni.technicianGuidelinesAcceptedAt,
+        technicianGuidelinesVersion: fanni.technicianGuidelinesVersion,
+        stats: fanni.stats?.toObject ? fanni.stats.toObject() : { ...(fanni.stats || {}) }
+      };
+      let secondFanni = null;
+      const testOrderIds = [];
+      const tokenFor = user => jwt.sign({
+        id: String(user._id), role: 'fanni', tokenVersion: Number(user.tokenVersion || 0)
+      }, process.env.JWT_SECRET, { expiresIn: '30d' });
+      const publish = async sn => {
+        const order = await Order.findOne({ sn });
+        assert.ok(order);
+        order.status = 'تم النشر';
+        order.expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+        await order.save();
+        testOrderIds.push(order._id);
+        return order;
+      };
+      const createFixed = async (paymentMethod, idempotencyKey, suffix) => request(app).post('/api/orders')
+        .set('Authorization', 'Bearer ' + clientToken)
+        .send({
+          service, area: 'المعادي', address: 'شارع اختبار السعر الثابت 20',
+          description: 'اختبار طلب ثابت السعر وقبول الفني المباشر ' + suffix,
+          paymentMethod, idempotencyKey
+        });
+      try {
+        serviceDoc.pricingType = 'fixed';
+        serviceDoc.priceMin = 300;
+        serviceDoc.priceMax = 300;
+        await serviceDoc.save();
+
+        await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 100, walletFrozen: false } });
+        const insufficient = await createFixed('wallet', 'fixed-wallet-insufficient-test-20261205', 'رصيد غير كاف');
+        assert.equal(insufficient.status, 409, JSON.stringify(insufficient.body));
+        assert.equal(insufficient.body.code, 'CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER');
+        assert.equal(await Order.countDocuments({ clientAccount: clientId, requestKey: 'fixed-wallet-insufficient-test-20261205' }), 0);
+
+        await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 1000 } });
+        const created = await createFixed('wallet', 'fixed-wallet-create-test-20261205', 'محفظة');
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        assert.equal(created.body.order.paymentMethod, 'wallet');
+        assert.equal(Number((await Client.findById(clientId).lean()).walletBalance), 1000, 'wallet funds must not be held at order creation');
+        const walletOrder = await publish(created.body.sn);
+        const fanniToken = tokenFor(fanni);
+
+        await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 200 } });
+        const duplicateCreate = await createFixed('wallet', 'fixed-wallet-create-test-20261205', 'إعادة المحاولة');
+        assert.equal(duplicateCreate.status, 200, JSON.stringify(duplicateCreate.body));
+        assert.equal(duplicateCreate.body.duplicate, true, 'idempotent retry must return the existing order even if the wallet balance later changes');
+        await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 1000 } });
+
+        const rejectedOffer = await request(app).post('/api/fanni/orders/' + walletOrder.sn + '/offer')
+          .set('Authorization', 'Bearer ' + fanniToken)
+          .send({ price: 300, message: 'عرض غير مسموح على السعر الثابت' });
+        assert.equal(rejectedOffer.status, 409);
+        assert.equal(rejectedOffer.body.code, 'FIXED_PRICE_DIRECT_ACCEPT_ONLY');
+
+        fanni.status = 'معتمد';
+        fanni.specialties = [service];
+        fanni.areas = ['المعادي'];
+        fanni.walletBalance = 1000;
+        fanni.acceptingOrders = true;
+        fanni.technicianGuidelinesAcceptedAt = new Date();
+        fanni.technicianGuidelinesVersion = '2026-10-20-v1';
+        await fanni.save();
+
+        const accepted = await request(app).post('/api/orders/' + walletOrder.sn + '/direct-accept')
+          .set('Authorization', 'Bearer ' + fanniToken).send({});
+        assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+        const heldOrder = await Order.findById(walletOrder._id).lean();
+        assert.equal(String(heldOrder.assignedFanni), String(fanni._id));
+        assert.equal(heldOrder.acceptedOfferPrice, 300);
+        assert.equal(heldOrder.paymentMethod, 'wallet');
+        assert.equal(heldOrder.baseWalletAmount, 300);
+        assert.equal(heldOrder.clientPaymentAmount, 300);
+        assert.equal(heldOrder.clientPaymentStatus, 'held');
+        assert.equal(heldOrder.commissionCharged, true);
+        assert.equal(Number((await Client.findById(clientId).lean()).walletBalance), 700);
+        assert.equal(Number((await Fanni.findById(fanni._id).lean()).walletBalance), 970);
+        assert.equal(await WalletTransaction.countDocuments({ order: walletOrder._id, type: 'client_escrow_hold' }), 1);
+        assert.equal(await WalletTransaction.countDocuments({ order: walletOrder._id, type: 'commission' }), 1);
+
+        const technicianJobs = await request(app).get('/api/fanni/orders/my-offers').set('Authorization', 'Bearer ' + fanniToken);
+        assert.equal(technicianJobs.status, 200, JSON.stringify(technicianJobs.body));
+        const directJob = technicianJobs.body.offers.find(item => item.orderSn === walletOrder.sn);
+        assert.ok(directJob, 'directly accepted job must appear in the technician work feed');
+        assert.equal(directJob.client.paymentMethod, 'wallet');
+        assert.equal(directJob.client.walletHeldAmount, 300);
+
+        const assignedDetails = await request(app).get('/api/orders/' + walletOrder.sn + '/assigned-details')
+          .set('Authorization', 'Bearer ' + fanniToken);
+        assert.equal(assignedDetails.status, 200, JSON.stringify(assignedDetails.body));
+        assert.equal(assignedDetails.body.order.paymentMethod, 'wallet');
+        const clientChat = await request(app).post('/api/orders/' + walletOrder.sn + '/chat')
+          .set('Authorization', 'Bearer ' + clientToken).send({ text: 'هل يمكن تحديد موعد الزيارة؟' });
+        assert.equal(clientChat.status, 201, JSON.stringify(clientChat.body));
+        const technicianChat = await request(app).post('/api/orders/' + walletOrder.sn + '/chat')
+          .set('Authorization', 'Bearer ' + fanniToken).send({ text: 'نعم، يمكنني الحضور اليوم.' });
+        assert.equal(technicianChat.status, 201, JSON.stringify(technicianChat.body));
+        const visibleChat = await request(app).get('/api/orders/' + walletOrder.sn + '/chat')
+          .set('Authorization', 'Bearer ' + clientToken);
+        assert.equal(visibleChat.status, 200);
+        assert.equal(visibleChat.body.messages.length, 2, 'direct-accept chat must be visible to both participants');
+
+        const completed = await request(app).post('/api/orders/' + walletOrder.sn + '/complete')
+          .set('Authorization', 'Bearer ' + fanniToken).send({});
+        assert.equal(completed.status, 200, JSON.stringify(completed.body));
+        const confirmed = await request(app).post('/api/orders/' + walletOrder.sn + '/confirm-completion')
+          .set('Authorization', 'Bearer ' + clientToken).send({});
+        assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
+        assert.equal(confirmed.body.settlement.amount, 300);
+        const settledOrder = await Order.findById(walletOrder._id).lean();
+        assert.equal(settledOrder.clientPaymentStatus, 'settled');
+        assert.equal(settledOrder.warrantyExpiresAt.getTime() - settledOrder.warrantyStartsAt.getTime(), 14 * 24 * 60 * 60 * 1000);
+        assert.equal(Number((await Fanni.findById(fanni._id).lean()).walletBalance), 1270, 'held service funds must be credited after the earlier commission deduction');
+        assert.equal(await WalletTransaction.countDocuments({ order: walletOrder._id, type: 'technician_settlement' }), 1);
+
+        await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 1000 } });
+        await Fanni.updateOne({ _id: fanni._id }, { $set: { walletBalance: 1000 } });
+        const cashCreated = await createFixed('cash', 'fixed-cash-create-test-20261205', 'كاش');
+        assert.equal(cashCreated.status, 201, JSON.stringify(cashCreated.body));
+        const cashOrder = await publish(cashCreated.body.sn);
+        const cashAccepted = await request(app).post('/api/orders/' + cashOrder.sn + '/direct-accept')
+          .set('Authorization', 'Bearer ' + fanniToken).send({});
+        assert.equal(cashAccepted.status, 200, JSON.stringify(cashAccepted.body));
+        const cashAcceptedOrder = await Order.findById(cashOrder._id).lean();
+        assert.equal(cashAcceptedOrder.paymentMethod, 'cash');
+        assert.equal(cashAcceptedOrder.cashDueAmount, 300);
+        assert.equal(cashAcceptedOrder.clientPaymentStatus, 'unpaid');
+        assert.equal(Number((await Client.findById(clientId).lean()).walletBalance), 1000, 'cash selection must not debit or hold customer wallet funds');
+        assert.equal(Number((await Fanni.findById(fanni._id).lean()).walletBalance), 970, 'cash acceptance must still deduct the technician commission');
+        assert.equal(await WalletTransaction.countDocuments({ order: cashOrder._id, type: 'client_escrow_hold' }), 0);
+        await request(app).post('/api/orders/' + cashOrder.sn + '/complete').set('Authorization', 'Bearer ' + fanniToken).send({});
+        const cashConfirmed = await request(app).post('/api/orders/' + cashOrder.sn + '/confirm-completion')
+          .set('Authorization', 'Bearer ' + clientToken).send({});
+        assert.equal(cashConfirmed.status, 200, JSON.stringify(cashConfirmed.body));
+        assert.equal(await WalletTransaction.countDocuments({ order: cashOrder._id, type: 'technician_settlement' }), 0);
+        assert.equal(Number((await Fanni.findById(fanni._id).lean()).walletBalance), 970, 'cash proceeds are collected directly and must not be credited a second time to the technician wallet');
+
+        secondFanni = await Fanni.create({
+          name: 'فني اختبار قبول مباشر ثانٍ', phone: '01019999992', passwordHash: 'test-hash',
+          role: 'fanni', status: 'معتمد', specialties: [service], areas: ['المعادي'],
+          walletBalance: 1000, acceptingOrders: true,
+          technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
+        });
+        await Fanni.updateOne({ _id: fanni._id }, { $set: { walletBalance: 1000 } });
+        const raceCreated = await createFixed('cash', 'fixed-race-create-test-20261205', 'سباق قبول');
+        assert.equal(raceCreated.status, 201, JSON.stringify(raceCreated.body));
+        const raceOrder = await publish(raceCreated.body.sn);
+        const [firstAccept, secondAccept] = await Promise.all([
+          request(app).post('/api/orders/' + raceOrder.sn + '/direct-accept').set('Authorization', 'Bearer ' + fanniToken).send({}),
+          request(app).post('/api/orders/' + raceOrder.sn + '/direct-accept').set('Authorization', 'Bearer ' + tokenFor(secondFanni)).send({})
+        ]);
+        assert.equal([firstAccept, secondAccept].filter(response => response.status === 200).length, 1, 'only one technician may win a simultaneous acceptance');
+        assert.equal([firstAccept, secondAccept].filter(response => response.status === 409).length, 1, 'the losing technician must receive a conflict response');
+        assert.equal(await WalletTransaction.countDocuments({ order: raceOrder._id, type: 'commission' }), 1, 'simultaneous acceptance must never deduct commission twice');
+      } finally {
+        await Service.updateOne({ _id: serviceDoc._id }, { $set: originalPricing });
+        await Client.updateOne({ _id: clientId }, { $set: { walletBalance: Number(clientBefore.walletBalance || 0), walletFrozen: Boolean(clientBefore.walletFrozen) } });
+        if (fanni) await Fanni.updateOne({ _id: fanni._id }, { $set: {
+          status: fanniBefore.status, specialties: fanniBefore.specialties, areas: fanniBefore.areas,
+          walletBalance: fanniBefore.walletBalance, acceptingOrders: fanniBefore.acceptingOrders,
+          technicianGuidelinesAcceptedAt: fanniBefore.technicianGuidelinesAcceptedAt,
+          technicianGuidelinesVersion: fanniBefore.technicianGuidelinesVersion, stats: fanniBefore.stats
+        } });
+        if (testOrderIds.length) {
+          await WalletTransaction.deleteMany({ order: { $in: testOrderIds } });
+          await Order.deleteMany({ _id: { $in: testOrderIds } });
+        }
+        if (secondFanni) await Fanni.deleteOne({ _id: secondFanni._id });
+      }
+    });
+
     await test('cash-selected orders stay wallet-neutral for base price and every price increase', async () => {
       const { ALL_SERVICES } = require('../config/professions');
       const Fanni = require('../models/Fanni');
