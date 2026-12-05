@@ -331,6 +331,7 @@ const API={
  subscriptionVisits:()=>apiGet('/api/subscriptions/technician/visits'),
  updateSubscriptionVisit:(id,payload)=>api('/api/subscriptions/technician/visits/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify(payload)}),
  complete:sn=>apiPost('/api/orders/'+encodeURIComponent(sn)+'/complete',{}),
+ directAccept:sn=>apiPost('/api/orders/'+encodeURIComponent(sn)+'/direct-accept',{}),
  rateOrder:(sn,p)=>apiPost('/api/orders/'+encodeURIComponent(sn)+'/rating',p),
  acceptGuidelines:()=>apiPost('/api/fanni/guidelines/accept',{accepted:true,version:'2026-10-20-v1'}),
  chat:sn=>apiGet('/api/orders/'+encodeURIComponent(sn)+'/chat'),
