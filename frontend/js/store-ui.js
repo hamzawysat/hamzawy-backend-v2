@@ -143,6 +143,7 @@ async function submitStoreCartOrder(role){
 }
 function storeWalletPaymentPrompt(data,fallback){
   const required=Number(data?.required),balance=Number(data?.balance);
+  if(String(data?.message||'').includes('مجمدة')) return data.message+'\\nاختر الدفع عند الاستلام أو تواصل مع الدعم لإعادة تفعيل المحفظة.';
   if(Number.isFinite(required)&&Number.isFinite(balance)&&required>balance){
     return (data.message||fallback||'رصيد المحفظة غير كافٍ.')+'\nقيمة الطلب: '+required.toLocaleString('ar-EG')+' جنيه\nرصيدك الحالي: '+balance.toLocaleString('ar-EG')+' جنيه\nالمبلغ المطلوب شحنه: '+(required-balance).toLocaleString('ar-EG')+' جنيه\nيمكنك شحن المحفظة أو اختيار الدفع عند الاستلام لإكمال الشراء.';
   }
