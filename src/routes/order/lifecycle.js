@@ -84,6 +84,11 @@ router.post('/:sn/accept', async (req, res, next) => {
       });
     }
 
+    if (order.servicePricingType === 'fixed') {
+      await session.abortTransaction();
+      return res.status(409).json({ code: 'FIXED_PRICE_DIRECT_ACCEPT_ONLY', message: 'هذا الطلب بسعر ثابت ولا يقبل عروضًا. ينتظر قبول فني مباشر.' });
+    }
+
     if (!ACTIVE_STATUSES.includes(order.status)) {
       await session.abortTransaction();
       return res.status(409).json({
