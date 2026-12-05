@@ -95,6 +95,7 @@ const createSchema = Joi.object({
   description: Joi.string().trim().max(1000).allow('').optional(),
   desc: Joi.string().trim().max(1000).allow('').optional(),
   voiceRecordingData: Joi.string().max(520000).pattern(/^data:audio\/(?:webm|ogg|mp4|mpeg|wav)(?:;codecs=[a-zA-Z0-9.-]+)?;base64,[A-Za-z0-9+/]+={0,2}$/).allow('').optional(),
+  paymentMethod: Joi.string().valid('wallet', 'cash').optional(),
   idempotencyKey: Joi.string().trim().pattern(/^[a-zA-Z0-9:_-]{16,150}$/).optional()
 }).unknown(false);
 
@@ -226,7 +227,8 @@ function getAcceptedOffer(order, offerId) {
 router.use(createOrderLifecycleRouter({
   mongoose, Order, WalletTransaction, Fanni, Client, normalizePhone, auth, validSN, verifyClientToken,
   ACTIVE_STATUSES, currentPricing, DEFAULT_COMMISSION_RATE, money, getAcceptedOffer,
-  publicOrder, createNotification, notifyAdmins, dismissOrderNotifications, hasAcceptedGuidelines, autoPromoteFanni, sanitizeText
+  publicOrder, createNotification, notifyAdmins, dismissOrderNotifications, hasAcceptedGuidelines, autoPromoteFanni, sanitizeText,
+  fanniCanHandleService, fanniWorksInArea
 }));
 router.use(createOrderRatingRouter({
   Joi, Order, validSN, verifyClientToken, jwt, Fanni, Rating, normalizePhone,
@@ -240,6 +242,7 @@ router.use(createOrderAvailableRouter({
 router.use(createOrderCreationRouter({
   Region,
   Service,
+  Client,
   AREA_OPTIONS,
   normalizeArea,
   getEffectiveAreaOptions,
