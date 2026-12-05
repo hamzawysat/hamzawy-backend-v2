@@ -199,7 +199,7 @@ function onComplaintText(value){
 function resetForm(){
   state.pendingOrderKey='';state.pendingOrderFingerprint='';
   try{sessionStorage.removeItem('sonaa_pending_order_request');}catch(_){}
-  state.sn=null;state.clientName='';state.area='';state.address='';state.phone='';state.budget='';state.desc='';state.service='';state.showService=false;state.openCategory='';state.searchService='';state.tab='new';state.loading=false;render();
+  state.sn=null;state.clientName='';state.area='';state.address='';state.phone='';state.budget='';state.paymentMethod='cash';state.desc='';state.service='';state.showService=false;state.openCategory='';state.searchService='';state.tab='new';state.loading=false;render();
 }
 function trackNow(){setTab('orders');loadMyOrders();}
 function copySn(){
@@ -252,7 +252,10 @@ async function createOrder(){
   }catch(error){showToast(error.message);return;}
   state.loading=true;render();
   try{
-    const submission={clientName:state.clientName,service:state.service,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData};
+    const selectedServicePricing=CATEGORIES.find(category=>category.services.includes(state.service))?.servicePricingByName?.[state.service]||{};
+    const isFixedPrice=selectedServicePricing.pricingType==='fixed';
+    const paymentMethod=state.paymentMethod||'cash';
+    const submission={clientName:state.clientName,service:state.service,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,paymentMethod};
     const fingerprint=JSON.stringify(submission);
     if(state.pendingOrderFingerprint!==fingerprint){
       let saved=null;
@@ -265,7 +268,15 @@ async function createOrder(){
       state.pendingOrderFingerprint=fingerprint;
       try{sessionStorage.setItem('sonaa_pending_order_request',JSON.stringify({fingerprint,key:state.pendingOrderKey}));}catch(_){}
     }
-    const data=await API.createOrder({...submission,budget:'',idempotencyKey:state.pendingOrderKey});
+    let data;
+    try{
+      data=await API.createOrder({...submission,budget:'',idempotencyKey:state.pendingOrderKey});
+    }catch(error){
+      if(!isFixedPrice||paymentMethod!=='wallet'||error.code!=='CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER')throw error;
+      if(!confirm('رصيد محفظتك غير كافٍ لسعر الخدمة الثابت. هل تريد تغيير طريقة الدفع إلى كاش؟'))throw error;
+      state.paymentMethod='cash';
+      data=await API.createOrder({...submission,paymentMethod:'cash',budget:'',idempotencyKey:state.pendingOrderKey});
+    }
     state.pendingOrderKey='';state.pendingOrderFingerprint='';
     try{sessionStorage.removeItem('sonaa_pending_order_request');}catch(_){}
     state.sn=data.sn;state.loading=false;showToast('تم إنشاء الطلب: '+state.sn,'success');render();
@@ -400,6 +411,18 @@ async function doTrack(){
   state.trackLoading=true;state.trackError='';state.tracked=null;render();
   try{const order=await API.getOrder(input);state.tracked=order;}catch(error){state.trackError=error.message||'تعذر عرض الطلب حاليًا. حاول مرة أخرى.';}finally{state.trackLoading=false;render();focusClientPostAction();}
 }
+async function changeFixedOrderToCash(sn){
+ const code=String(sn||'').trim().toUpperCase();
+ if(!VALIDATORS.sn(code))return showToast('كود الطلب غير صحيح.');
+ if(!confirm('هل تريد تغيير طريقة الدفع إلى كاش للفني بعد انتهاء الخدمة؟'))return;
+ try{
+  const result=await API.changePaymentMethod(code,'cash');
+  state.trackInput=code;
+  await doTrack();
+  if(state.accountToken&&state.account)await loadMyOrders(false);
+  showToast(result?.message||'تم تغيير طريقة الدفع إلى كاش.','success');
+ }catch(error){showToast(error?.message||'تعذر تغيير طريقة الدفع.','error');}
+}
 async function confirmClientCompletion(sn){
   const code=String(sn||'').trim().toUpperCase();
   if(!VALIDATORS.sn(code))return showToast('كود الطلب غير صحيح.');
@@ -427,7 +450,7 @@ function chooseClientOrderPayment(sn,offerId){
    '<h3 id="client-order-payment-title" class="text-[15px] font-black text-slate-900">اختيار طريقة الدفع</h3>'+
    '<p class="mt-2 text-[12px] leading-6 text-slate-600">بعد قبول العرض بسعر '+escHtml(amount.toLocaleString('ar-EG'))+' جنيه، اختر طريقة الدفع للطلب بالكامل. هذا الاختيار سيُطبق على أي زيادة لاحقة.</p>'+
    '<div class="mt-4 grid gap-2">'+
-    '<button type="button" data-choice="wallet" class="w-full rounded-xl bg-blue-700 p-3 text-[12px] font-extrabold text-white">محفظة حمزاوي سات — حجز السعر الأساسي</button>'+
+    '<button type="button" data-choice="wallet" class="w-full rounded-xl bg-blue-700 p-3 text-[12px] font-extrabold text-white">محفظة ساتڤيو — حجز السعر الأساسي</button>'+
     '<button type="button" data-choice="cash" class="w-full rounded-xl bg-emerald-600 p-3 text-[12px] font-extrabold text-white">كاش بعد انتهاء الخدمة — بدون خصم من المحفظة</button>'+
     '<button type="button" data-choice="back" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-[12px] font-extrabold text-slate-700">رجوع</button>'+
    '</div></div>';
@@ -443,7 +466,8 @@ async function acceptOffer(sn,offerId){
   if(state.acceptingOffer)return;
   state.acceptingOffer=offerId;render();
   try{
-    const paymentMethod=await chooseClientOrderPayment(sn,offerId);
+    const savedOrder=(state.myOrders||[]).find(order=>String(order.sn||'').toUpperCase()===String(sn||'').toUpperCase());
+    const paymentMethod=String(savedOrder?.paymentMethod||state.tracked?.paymentMethod||'').trim()||await chooseClientOrderPayment(sn,offerId);
     if(!paymentMethod)return;
     try{
       await API.acceptOffer(sn,offerId,paymentMethod);

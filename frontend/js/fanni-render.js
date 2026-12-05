@@ -241,15 +241,14 @@ function renderContent(){
        <div class="rounded-xl border border-amber-100 bg-amber-50 p-3"><div class="text-[10px] font-extrabold text-amber-900 mb-2">تقييم العميل وسجل أعماله</div><div class="flex flex-wrap gap-2 text-[10px] font-extrabold"><span class="rounded-full border border-amber-200 bg-white px-2 py-1 text-amber-800">★ ${Number(o.clientRatingAverage||0).toFixed(1)} (${Number(o.clientRatingCount||0)} تقييم)</span><span class="rounded-full border border-emerald-200 bg-white px-2 py-1 text-emerald-800">✓ ${Number(o.clientCompletedJobs||0)} عمل مكتمل</span></div></div>
 
        <div class="text-[11px] font-extrabold text-indigo-800 bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2 break-words">${o.servicePricingType==='fixed'?'أجرة الخدمة ثابتة: '+esc(o.servicePriceMin)+' جنيه':o.servicePricingType==='range'?'نطاق أجرة الخدمة: '+esc(o.servicePriceMin)+' - '+esc(o.servicePriceMax)+' جنيه':'لا يوجد تسعير إداري محدد لهذه الخدمة حاليًا.'}</div><p class="text-[10px] text-slate-500">السعر لأجرة الخدمة فقط؛ الخامات منفصلة وتُعرض على العميل قبل التنفيذ.</p>
+       ${o.servicePricingType==='fixed'?'<div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-extrabold text-slate-700">طريقة الدفع: '+(o.paymentMethod==='wallet'?'محفظة ساتڤيو — سيتم حجز قيمة الخدمة عند قبولك':'كاش للفني بعد انتهاء الخدمة')+'</div>':''}
 
        <div class="rounded-xl border border-slate-100 p-3">
         <div class="text-[10px] font-extrabold text-slate-500 mb-1">وصف الطلب</div>
         <p class="text-[12px] bg-slate-50 rounded-xl leading-6 break-words">${esc(String(o.description||o.desc||'بدون وصف').slice(0,180))}</p>${o.hasVoiceRecording?`<button type="button" onclick="playOrderVoice('${esc(sn)}',this)" class="mt-2 rounded-xl bg-blue-700 px-3 py-2 text-[11px] text-white">🎙️ تشغيل التسجيل الصوتي</button>`:''}
        </div>
 
-       ${hasSubmittedOffer(sn)
-        ? '<div class="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-center text-[12px] font-extrabold text-amber-800">✓ تم تقديم عرضك على هذا الطلب — في انتظار رد العميل</div>'
-        : `<button data-sn="${esc(sn)}" onclick="openOffer(this.dataset.sn)" ${!approved?'disabled':''} class="primary-btn w-full h-11 text-[12px]">${approved?'تقديم عرض لهذا الطلب':'العروض بعد اعتماد الحساب'}</button>`}
+       ${o.servicePricingType==='fixed' ? `<button data-sn="${esc(sn)}" onclick="acceptFixedOrder(this.dataset.sn)" ${!approved||state.acceptingFixedOrder===sn?'disabled':''} class="primary-btn w-full h-11 text-[12px]">${!approved?'القبول بعد اعتماد الحساب':state.acceptingFixedOrder===sn?'جاري قبول الطلب...':'قبول الطلب — '+Number(o.servicePriceMin||0)+' جنيه'}</button>` : hasSubmittedOffer(sn) ? '<div class="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-center text-[12px] font-extrabold text-amber-800">✓ تم تقديم عرضك على هذا الطلب — في انتظار رد العميل</div>' : `<button data-sn="${esc(sn)}" onclick="openOffer(this.dataset.sn)" ${!approved?'disabled':''} class="primary-btn w-full h-11 text-[12px]">${approved?'تقديم عرض لهذا الطلب':'العروض بعد اعتماد الحساب'}</button>`}
       </article>`;
     }).join('')}
     ${state.ordersPagination?.page<state.ordersPagination?.pages?`<button type="button" onclick="loadOrders(${Number(state.ordersPagination.page)+1},true)" ${state.loading?'disabled':''} class="secondary-btn w-full py-3 text-[12px]">${state.loading?'جاري تحميل المزيد...':'تحميل 20 طلبًا إضافيًا'}</button>`:''}

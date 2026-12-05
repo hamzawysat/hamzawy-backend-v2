@@ -331,6 +331,7 @@ const API={
  subscriptionVisits:()=>apiGet('/api/subscriptions/technician/visits'),
  updateSubscriptionVisit:(id,payload)=>api('/api/subscriptions/technician/visits/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify(payload)}),
  complete:sn=>apiPost('/api/orders/'+encodeURIComponent(sn)+'/complete',{}),
+ directAccept:sn=>apiPost('/api/orders/'+encodeURIComponent(sn)+'/direct-accept',{}),
  rateOrder:(sn,p)=>apiPost('/api/orders/'+encodeURIComponent(sn)+'/rating',p),
  acceptGuidelines:()=>apiPost('/api/fanni/guidelines/accept',{accepted:true,version:'2026-10-20-v1'}),
  chat:sn=>apiGet('/api/orders/'+encodeURIComponent(sn)+'/chat'),
@@ -709,24 +710,24 @@ function dismissRatingPrompt(sn){const code=String(sn||'').toUpperCase();dismiss
 function focusRatingPrompt(sn){const target=document.getElementById('fanni-rating-'+String(sn||'').toUpperCase());if(target)target.scrollIntoView({behavior:'smooth',block:'center'});}
 function renderAcceptedClient(o){
  if(o?.accepted!==true){
-  return '<div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600">بيانات العميل مخفية لحين قبول العميل للعرض.</div>';
+  return '<div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600">بيانات العميل مخفية حتى إسناد الطلب إليك.</div>';
  }
 
  const client=o?.client;
 
  if(!client||typeof client!=='object'){
-  return '<div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-6 text-amber-800">تم قبول العرض، لكن تعذر عرض بيانات العميل حاليًا. حدّث العروض وحاول مرة أخرى.</div>';
+  return '<div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-6 text-amber-800">تم إسناد الطلب، لكن تعذر عرض بيانات العميل حاليًا. حدّث العروض وحاول مرة أخرى.</div>';
  }
 
  return `<section class="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-3">
   <div class="flex items-center gap-2">
    <span class="text-xl">🔓</span>
-   <div><h4 class="text-[13px] font-extrabold text-emerald-900">بيانات العميل — تم قبول عرضك</h4><p class="text-[10px] text-emerald-800 mt-1">استخدم البيانات للتواصل بشأن تنفيذ الخدمة.</p></div>
+   <div><h4 class="text-[13px] font-extrabold text-emerald-900">بيانات العميل — تم إسناد الطلب إليك</h4><p class="text-[10px] text-emerald-800 mt-1">استخدم البيانات للتواصل بشأن تنفيذ الخدمة.</p></div>
   </div>
   <div class="rounded-xl bg-white border border-emerald-100 p-3"><div class="text-[10px] text-slate-500 mb-1">اسم العميل</div><b class="text-[12px]">${esc(client.name||'غير متاح')}</b></div>
   <div class="rounded-xl bg-white border border-emerald-100 p-3"><div class="text-[10px] text-slate-500 mb-1">سجل العميل</div><div class="mt-1 flex flex-wrap gap-2"><span class="rounded-full bg-amber-50 border border-amber-200 px-2 py-1 text-[10px] font-extrabold text-amber-800">★ ${Number(client.ratingAverage||0).toFixed(1)} (${Number(client.ratingCount||0)} تقييم)</span><span class="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-1 text-[10px] font-extrabold text-emerald-800">✓ ${Number(client.completedJobs||0)} عمل مكتمل</span></div></div>
    ${client.paymentMethod==='cash'?`<div class="rounded-xl bg-white border border-emerald-100 p-3"><div class="text-[10px] text-slate-500 mb-1">تسوية مستحقاتك</div><b class="text-[12px] text-emerald-800">كاش بالكامل — ستحصل من العميل على ${Number(client.cashDueAmount||client.acceptedOfferPrice||0)} جنيه بعد انتهاء الخدمة.</b></div>`:''}
-   ${client.paymentMethod==='wallet'?`<div class="rounded-xl bg-white border border-emerald-100 p-3"><div class="text-[10px] text-slate-500 mb-1">تسوية مستحقاتك</div><p class="text-[12px] leading-6">السعر الأساسي المحجوز بالمحفظة: <b>${Number(client.baseWalletAmount||0)} جنيه</b></p><p class="text-[12px] leading-6">إجمالي المبلغ المحجوز حاليًا: <b>${Number(client.walletHeldAmount||0)} جنيه</b></p><p class="text-[12px] leading-6">المبلغ المطلوب تحصيله كاش من العميل بعد انتهاء الخدمة: <b class="text-emerald-800">${Number(client.cashDueAmount||0)} جنيه</b></p><p class="mt-1 text-[10px] text-slate-500">المبالغ المحجوزة ستُحوّل إلى محفظتك بعد تأكيد العميل استلام الخدمة.</p></div>`:''}
+   ${client.paymentMethod==='wallet'?`<div class="rounded-xl bg-white border border-emerald-100 p-3"><div class="text-[10px] text-slate-500 mb-1">تسوية مستحقاتك</div><p class="text-[12px] leading-6">السعر الأساسي المحجوز بالمحفظة: <b>${Number(client.baseWalletAmount||0)} جنيه</b></p><p class="text-[12px] leading-6">إجمالي المبلغ المحجوز حاليًا: <b>${Number(client.walletHeldAmount||0)} جنيه</b></p><p class="text-[12px] leading-6">المبلغ المطلوب تحصيله كاش من العميل بعد انتهاء الخدمة: <b class="text-emerald-800">${Number(client.cashDueAmount||0)} جنيه</b></p><p class="mt-1 text-[10px] text-slate-500">المبالغ المحجوزة من محفظة ساتڤيو ستُحوّل إلى محفظتك بعد تأكيد العميل استلام الخدمة.</p></div>`:''}
   <div class="rounded-xl bg-white border border-emerald-100 p-3">
    <div class="text-[10px] text-slate-500 mb-1">رقم العميل</div>
    <b class="text-[13px]" dir="ltr">${esc(client.phone||'غير متاح')}</b>

@@ -10,6 +10,7 @@ function createOrderCreationRouter({
   normalizeArea,
   getEffectiveAreaOptions,
   clientAuth,
+  Client,
   createSchema,
   findPhoneContainingField,
   normalizePhone,
@@ -118,12 +119,34 @@ function createOrderCreationRouter({
       const servicePriceMin = servicePricingType !== 'none' && Number.isFinite(Number(configuredService?.priceMin)) ? Number(configuredService.priceMin) : null;
       const servicePriceMax = servicePricingType !== 'none' && Number.isFinite(Number(configuredService?.priceMax)) ? Number(configuredService.priceMax) : null;
       const servicePricingNote = String(configuredService?.pricingNote || '').trim();
-
       let order = value.idempotencyKey
         ? await Order.findOne({ clientAccount: req.clientId, requestKey: value.idempotencyKey })
         : null;
       let duplicateRequest = Boolean(order);
-  
+      const paymentMethod = String(value.paymentMethod || '').trim();
+      if (!['wallet', 'cash'].includes(paymentMethod)) {
+        return res.status(428).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'اختار طريقة الدفع: محفظة ساتڤيو أو كاش بعد انتهاء الخدمة.' });
+      }
+      if (servicePricingType === 'fixed') {
+        if (!Number.isFinite(servicePriceMin) || servicePriceMin <= 0) {
+          return res.status(409).json({ message: 'السعر الثابت للخدمة غير مضبوط. تواصل مع الإدارة قبل إنشاء الطلب.' });
+        }
+        if (paymentMethod === 'wallet' && !duplicateRequest) {
+          const client = await Client.findOne({
+            _id: req.clientId, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true }
+          }).select('walletBalance').lean();
+          const balance = Number(client?.walletBalance || 0);
+          if (!client || !Number.isFinite(balance) || balance < servicePriceMin) {
+            return res.status(409).json({
+              code: 'CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER',
+              message: 'عذرًا، رصيد محفظتك غير كافٍ لسعر الخدمة الثابت. اختار الدفع كاش أو اشحن محفظتك.',
+              required: servicePriceMin,
+              balance: Number.isFinite(balance) ? balance : 0
+            });
+          }
+        }
+      }
+
       for (let attempt = 0; !order && attempt < 3; attempt++) {
         try {
           order = await Order.create({
@@ -136,6 +159,7 @@ function createOrderCreationRouter({
             servicePriceMin,
             servicePriceMax,
             servicePricingNote,
+            paymentMethod,
             area,
             areaMatchingEnabled: true,
             address,

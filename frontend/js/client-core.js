@@ -163,6 +163,8 @@ const API={
       const serverMessage=isMaintenance?(typeof data.message==='string'&&data.message.trim()?data.message.trim():'الموقع تحت الصيانة مؤقتًا. سنعود للعمل قريبًا.'):(response.status===404||response.status>=500?'تعذر تنفيذ طلبك حاليًا. حاول مرة أخرى.':(typeof data.message==='string'&&data.message.trim()?data.message.trim():''));
       const error=new Error(serverMessage||(response.status===404?'لم نتمكن من العثور على البيانات المطلوبة.':'حصلت مشكلة أثناء تنفيذ الطلب. حاول مرة أخرى.'));
       error.status=response.status;
+      error.code=data.code||'';
+      error.data=data;
       error.details=Array.isArray(data.details)?data.details:[];
       throw error;
     }
@@ -230,6 +232,7 @@ const API={
         description:sanitizeInput(payload.description||'',1000),
         ...(voiceRecordingData?{voiceRecordingData}:{}),
         budget:sanitizeInput(payload.budget||'',50),
+        ...(payload.paymentMethod?{paymentMethod:String(payload.paymentMethod)}:{}),
         ...(payload.idempotencyKey?{idempotencyKey:String(payload.idempotencyKey)}:{})
       })
     });
@@ -259,6 +262,17 @@ const API={
       method:'POST',
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
       body:JSON.stringify({offerId,paymentMethod,clientToken:token})
+    });
+  },
+  async changePaymentMethod(sn,paymentMethod){
+    const cleanSN=sanitizeInput(sn,20).toUpperCase();
+    if(!VALIDATORS.sn(cleanSN))throw new Error('كود الطلب غير صحيح.');
+    const token=this.getClientToken(cleanSN)||state.accountToken;
+    if(!token)throw new Error('سجّل الدخول أو افتح الطلب من الجهاز الذي حُفظت عليه بيانات المتابعة.');
+    return this.request('/api/orders/'+encodeURIComponent(cleanSN)+'/payment-method',{
+      method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify({paymentMethod,clientToken:token})
     });
   },
   async confirmCompletion(sn){
@@ -341,7 +355,7 @@ let state={
   storeCartByRole:loadStoreCartState(),storeProducts:[],myStoreOrders:[],
   unifiedSubscriptionPlans:[],unifiedSubscriptions:[],unifiedSubscriptionVisits:[],commerceView:'current',unifiedPlanDetailsOpen:{},unifiedPaymentMethods:{},commerceLoading:false,commerceError:'',walletBalance:0,walletFrozen:false,walletTransactions:[],walletTopupRequests:[],walletTransferNumbers:[],walletLoading:false,walletSubmitting:false,walletFromPhone:'',walletAmount:'',walletMethod:'vodafone_cash',walletReference:'',walletIdempotencyKey:'',walletError:'',walletSuccess:'',
   account:null,accountInitializing:false,accountToken:(()=>{try{return localStorage.getItem('sonaa_client_account_token')||'';}catch{return '';}})(),accountAuthMode:forceClientRegistration?'register':'login',accountLoading:false,accountError:'',myOrders:[],accountOrdersLoading:false,accountOrdersTab:'current',notifications:[],notificationsUnread:0,notificationsOpen:false,pendingSubscriptionVisits:[],pendingSubscriptionVisitsLoading:false,pendingSubscriptionVisitsCheckedAt:0,
-  tab:'home',clientNewRequestChoice:'',service:'',clientName:'',area:'',areaSearch:'',address:'',phone:'',budget:'',desc:'',voiceBlob:null,voiceUrl:'',voiceRecordingData:'',voiceRecorder:null,voiceChunks:[],voiceRecording:false,loading:false,sn:null,
+  tab:'home',clientNewRequestChoice:'',service:'',clientName:'',area:'',areaSearch:'',address:'',phone:'',budget:'',paymentMethod:'cash',desc:'',voiceBlob:null,voiceUrl:'',voiceRecordingData:'',voiceRecorder:null,voiceChunks:[],voiceRecording:false,loading:false,sn:null,
   trackInput:'',tracked:null,trackError:'',trackLoading:false,acceptingOffer:'',
   ratingStars:5,ratingComment:'',ratingSubmitting:false,
   complaintSn:'',complaintName:'',complaintText:'',complaintLoading:false,
