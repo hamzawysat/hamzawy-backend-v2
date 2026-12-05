@@ -87,7 +87,9 @@ function publicOrder(order, options = {}) {
   }
   if (typeof data.description === 'string') data.description = sanitizeText(data.description);
   if (typeof data.desc === 'string') data.desc = sanitizeText(data.desc);
-  if (Array.isArray(data.offers)) {
+  if (data.servicePricingType === 'fixed') {
+    data.offers = [];
+  } else if (Array.isArray(data.offers)) {
     const seenTechnicians = new Set();
     const uniqueOffers = [];
     for (const offer of data.offers) {
