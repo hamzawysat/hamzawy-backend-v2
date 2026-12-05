@@ -510,11 +510,26 @@ async function run() {
       for (const label of ['سجل المهام', 'التقارير', 'الإعدادات', 'طلب دعم فني']) {
         assert.ok(technicianRender.includes(label), 'technician quick actions are missing ' + label);
       }
+      assert.ok(clientRender.includes('حسابي'), 'customer dashboard heading should use the account label');
+      assert.ok(clientRender.includes('<strong>طلباتي السابقة</strong>'), 'previous-order shortcut should describe its destination');
+      assert.ok(clientRender.includes('<strong>تواصل مع الدعم</strong>'), 'support shortcut should use a clear action label');
+      assert.ok(!clientRender.includes('<strong>التقارير</strong>'));
+      assert.ok(!clientRender.includes('<strong>طلب دعم فني</strong>'));
       assert.ok(clientRender.includes("renderPublicContent('quick')"), 'client FAQ must be the final quick action');
       assert.ok(clientAccount.includes("if(section==='quick')"), 'client FAQ quick action must render from the shared FAQ data');
       assert.ok(!clientRender.includes("renderPublicContent('faq')"), 'client FAQ must not remain below the dashboard where floating store ads can cover it');
       assert.ok(technicianRender.includes("renderFanniPublicContent('quick')"), 'technician FAQ must be the final quick action');
       assert.ok(technicianRender.includes("${authenticated?'':renderFanniPublicContent('faq')}"), 'technician login may retain its standalone FAQ while authenticated dashboard FAQ stays in quick actions');
+    });
+
+    await test('client store wording clarifies quantity, totals, wallet shortfall, and price changes', async () => {
+      const storeUi = fs.readFileSync(path.join(__dirname, '../../frontend/js/store-ui.js'), 'utf8');
+      assert.ok(storeUi.includes('عدد القطع المطلوبة'));
+      assert.ok(storeUi.includes('سعر القطعة:'));
+      assert.ok(storeUi.includes('إجمالي عدد القطع:'));
+      assert.ok(storeUi.includes('إجمالي السلة'));
+      assert.ok(storeUi.includes('المبلغ المطلوب شحنه:'));
+      assert.ok(storeUi.includes('لم يتم إرسال الطلب ولم يتم خصم أي مبلغ'));
     });
 
     await test('client and technician store pages load the shared Arabic search before the catalog UI', async () => {

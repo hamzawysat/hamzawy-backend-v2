@@ -71,9 +71,9 @@ function openStoreCartReview(role){
   modal.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.58);padding:12px;';
   modal.innerHTML='<section dir="rtl" style="width:100%;max-width:540px;max-height:88vh;overflow:auto;background:#fff;border-radius:22px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25);padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))">'
     +'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="storeCartReviewTitle" style="font-weight:900;font-size:18px;color:#172554">مراجعة سلة المشتريات</h2><button type="button" id="storeCartReviewClose" aria-label="إغلاق" style="font-size:25px;line-height:1;color:#64748b;padding:4px 8px">×</button></div>'
-    +'<p style="font-size:12px;color:#64748b;margin:8px 0 14px">راجع المنتجات والكميات والأسعار قبل الانتقال لتأكيد الطلب.</p>'
-    +'<div style="display:grid;gap:8px">'+cart.map(item=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #e2e8f0;padding:10px 0"><div style="min-width:0"><b style="display:block;font-size:13px;color:#1e293b">'+storeEsc(item.name)+'</b><span style="font-size:11px;color:#64748b">الكمية: '+Number(item.quantity||1)+' × '+Number(item.price||0).toLocaleString('ar-EG')+' جنيه</span></div><b style="white-space:nowrap;font-size:13px;color:#0f766e">'+(Number(item.price||0)*Number(item.quantity||1)).toLocaleString('ar-EG')+' جنيه</b></div>').join('')+'</div>'
-    +'<div style="display:flex;justify-content:space-between;gap:12px;padding:14px 0;font-weight:900;color:#0f172a"><span>إجمالي القطع: '+itemCount+'</span><span>الإجمالي: '+total.toLocaleString('ar-EG')+' جنيه</span></div>'
+    +'<p style="font-size:12px;color:#64748b;margin:8px 0 14px">راجع عدد القطع وسعر القطعة وإجمالي كل منتج والإجمالي النهائي قبل تأكيد الطلب.</p>'
+    +'<div style="display:grid;gap:8px">'+cart.map(item=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #e2e8f0;padding:10px 0"><div style="min-width:0"><b style="display:block;font-size:13px;color:#1e293b">'+storeEsc(item.name)+'</b><span style="font-size:11px;color:#64748b">عدد القطع: '+Number(item.quantity||1)+' × سعر القطعة '+Number(item.price||0).toLocaleString('ar-EG')+' جنيه</span></div><b style="white-space:nowrap;font-size:13px;color:#0f766e">إجمالي المنتج: '+(Number(item.price||0)*Number(item.quantity||1)).toLocaleString('ar-EG')+' جنيه</b></div>').join('')+'</div>'
+    +'<div style="display:flex;justify-content:space-between;gap:12px;padding:14px 0;font-weight:900;color:#0f172a"><span>إجمالي عدد القطع: '+itemCount+'</span><span>إجمالي السلة: '+total.toLocaleString('ar-EG')+' جنيه</span></div>'
     +'<fieldset style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-top:12px"><legend style="font-size:12px;font-weight:900;color:#334155;padding:0 5px">طريقة الدفع</legend><label style="display:flex;align-items:center;gap:8px;padding:8px;font-size:12px"><input type="radio" name="storeCartPaymentMethod" value="wallet" checked> من المحفظة (الرصيد: '+Number(role==='client'?state.walletBalance||0:getUser()?.walletBalance||getUser()?.balance||0).toLocaleString('ar-EG')+' جنيه)</label><label style="display:flex;align-items:center;gap:8px;padding:8px;font-size:12px"><input type="radio" name="storeCartPaymentMethod" value="cash_on_delivery"> الدفع عند الاستلام</label></fieldset>'
     +'<p style="font-size:11px;color:#64748b;background:#f8fafc;border-radius:10px;padding:10px">لن يتم خصم أي مبلغ أو إرسال الطلب إلا بعد ضغط «تأكيد الطلب المجمع».</p>'
     +'<button type="button" id="storeCartReviewSubmit" style="width:100%;margin-top:10px;background:#087f9c;color:#fff;border:0;border-radius:12px;padding:13px;font-weight:900;font-size:14px">تأكيد الطلب المجمع</button>'
@@ -107,7 +107,7 @@ async function submitStoreCartOrder(role){
   try{
     let result=await send(paymentMethod);
     if(!result.response.ok&&paymentMethod==='wallet'&&result.response.status===409&&result.data.canUseCashOnDelivery===true){
-      const useCod=confirm((result.data.message||'رصيد المحفظة غير كافٍ.')+'\n\nهل تريد إكمال الطلب المجمع والدفع عند الاستلام؟');
+      const useCod=confirm((storeWalletPaymentPrompt(result.data,'رصيد المحفظة غير كافٍ.'))+'\n\nهل تريد إكمال الطلب المجمع والدفع عند الاستلام؟');
       if(!useCod){modal.dataset.submitting='false';button.disabled=false;button.textContent='تأكيد الطلب المجمع';button.style.opacity='1';return;}
       result=await send('cash_on_delivery');
     }
@@ -117,7 +117,7 @@ async function submitStoreCartOrder(role){
       persistStoreCart();
       closeStoreCartReview();
       openStoreCartReview(role);
-      const message=result.data.message||'تغير سعر منتج في السلة. راجع الأسعار الجديدة قبل التأكيد.';
+      const message='تم تحديث سعر المنتج داخل السلة. راجع سعر كل منتج وإجمالي عدد القطع وإجمالي السلة، ثم اضغط تأكيد الطلب مرة أخرى. لم يتم إرسال الطلب ولم يتم خصم أي مبلغ.';
       if(role==='client')showToast(message,'error');else toast(message,'error');
       return;
     }
@@ -141,12 +141,20 @@ async function submitStoreCartOrder(role){
     errorBox.textContent=error.message||'تعذر إرسال الطلب، حاول مرة أخرى.';
   }
 }
+function storeWalletPaymentPrompt(data,fallback){
+  const required=Number(data?.required),balance=Number(data?.balance);
+  if(String(data?.message||'').includes('مجمدة')) return data.message+'\nاختر الدفع عند الاستلام أو تواصل مع الدعم لإعادة تفعيل المحفظة.';
+  if(Number.isFinite(required)&&Number.isFinite(balance)&&required>balance){
+    return (data.message||fallback||'رصيد المحفظة غير كافٍ.')+'\nقيمة الطلب: '+required.toLocaleString('ar-EG')+' جنيه\nرصيدك الحالي: '+balance.toLocaleString('ar-EG')+' جنيه\nالمبلغ المطلوب شحنه: '+(required-balance).toLocaleString('ar-EG')+' جنيه\nيمكنك شحن المحفظة أو اختيار الدفع عند الاستلام لإكمال الشراء.';
+  }
+  return (data.message||fallback||'رصيد المحفظة غير كافٍ.')+'\nيمكنك اختيار الدفع عند الاستلام أو شحن المحفظة ثم إعادة المحاولة.';
+}
 function renderStoreCart(role){
   const cart=getStoreCart(role);
   if(!cart.length)return '<div class="panel p-3 text-center text-[12px] text-slate-500"><b class="text-slate-700">سلة المشتريات (0)</b><p class="mt-1">أضف المنتجات التي تريد شراءها من الأقسام.</p></div>';
   const itemCount=cart.reduce((sum,item)=>sum+Number(item.quantity||1),0);
   const total=cart.reduce((sum,item)=>sum+Number(item.price||0)*Number(item.quantity||1),0);
-  return '<div class="panel p-3 space-y-2"><div class="flex items-center justify-between gap-2"><b class="text-[13px]">سلة المشتريات</b><div class="flex items-center gap-2"><span class="rounded-full bg-teal-50 px-3 py-1 text-[11px] font-black text-teal-800" aria-live="polite">'+itemCount+' قطعة</span><button type="button" data-role="'+storeEsc(role)+'" onclick="clearStoreCart(this.dataset.role)" class="rounded-lg border border-red-200 px-2 py-1 text-[10px] font-bold text-red-700">تفريغ السلة</button></div></div>'+cart.map(item=>'<div class="flex items-center justify-between gap-2 border-t border-slate-100 pt-2"><div class="min-w-0"><span class="block text-[12px] font-bold">'+storeEsc(item.name)+'</span><span class="text-[10px] text-slate-500">'+Number(item.price||0).toLocaleString('ar-EG')+' جنيه للقطعة</span></div><div class="flex shrink-0 items-center gap-2"><button type="button" data-role="'+storeEsc(role)+'" data-product-id="'+storeEsc(item.productId)+'" onclick="changeStoreCartQuantity(this.dataset.role,this.dataset.productId,-1)" aria-label="تقليل الكمية" class="rounded-lg border px-3 py-1 font-black">−</button><span class="min-w-5 text-center text-[12px] font-black">'+Number(item.quantity||1)+'</span><button type="button" data-role="'+storeEsc(role)+'" data-product-id="'+storeEsc(item.productId)+'" onclick="changeStoreCartQuantity(this.dataset.role,this.dataset.productId,1)" aria-label="زيادة الكمية" class="rounded-lg border px-3 py-1 font-black">+</button></div></div>').join('')+'<div class="flex items-center justify-between border-t border-slate-200 pt-2"><b class="text-[12px]">الإجمالي الحالي</b><b class="text-[13px] text-teal-700">'+total.toLocaleString('ar-EG')+' جنيه</b></div><button type="button" data-role="'+storeEsc(role)+'" onclick="openStoreCartReview(this.dataset.role)" class="w-full rounded-xl bg-teal-700 px-3 py-3 text-[12px] font-black text-white">مراجعة السلة قبل تأكيد الطلب</button><p class="text-[10px] text-slate-500">إضافة المنتجات للسلة لا ترسل الطلب ولا تخصم أي مبلغ.</p></div>';
+  return '<div class="panel p-3 space-y-2"><div class="flex items-center justify-between gap-2"><b class="text-[13px]">سلة المشتريات</b><div class="flex items-center gap-2"><span class="rounded-full bg-teal-50 px-3 py-1 text-[11px] font-black text-teal-800" aria-live="polite">'+itemCount+' قطعة إجمالًا</span><button type="button" data-role="'+storeEsc(role)+'" onclick="clearStoreCart(this.dataset.role)" class="rounded-lg border border-red-200 px-2 py-1 text-[10px] font-bold text-red-700">تفريغ السلة</button></div></div>'+cart.map(item=>'<div class="flex items-center justify-between gap-2 border-t border-slate-100 pt-2"><div class="min-w-0"><span class="block text-[12px] font-bold">'+storeEsc(item.name)+'</span><span class="text-[10px] text-slate-500">سعر القطعة: '+Number(item.price||0).toLocaleString('ar-EG')+' جنيه</span></div><div class="flex shrink-0 items-center gap-2"><button type="button" data-role="'+storeEsc(role)+'" data-product-id="'+storeEsc(item.productId)+'" onclick="changeStoreCartQuantity(this.dataset.role,this.dataset.productId,-1)" aria-label="تقليل الكمية" class="rounded-lg border px-3 py-1 font-black">−</button><span class="min-w-5 text-center text-[12px] font-black">'+Number(item.quantity||1)+'</span><button type="button" data-role="'+storeEsc(role)+'" data-product-id="'+storeEsc(item.productId)+'" onclick="changeStoreCartQuantity(this.dataset.role,this.dataset.productId,1)" aria-label="زيادة الكمية" class="rounded-lg border px-3 py-1 font-black">+</button></div></div>').join('')+'<div class="flex items-center justify-between border-t border-slate-200 pt-2"><b class="text-[12px]">إجمالي السلة</b><b class="text-[13px] text-teal-700">'+total.toLocaleString('ar-EG')+' جنيه</b></div><button type="button" data-role="'+storeEsc(role)+'" onclick="openStoreCartReview(this.dataset.role)" class="w-full rounded-xl bg-teal-700 px-3 py-3 text-[12px] font-black text-white">مراجعة السلة قبل تأكيد الطلب</button><p class="text-[10px] text-slate-500">إضافة المنتجات للسلة لا ترسل الطلب ولا تخصم أي مبلغ.</p></div>';
 }
 function toggleStoreProductDetails(role,id){
   const byRole=state.storeExpandedProductDetailsByRole&&typeof state.storeExpandedProductDetailsByRole==='object'?state.storeExpandedProductDetailsByRole:{};
@@ -189,7 +197,7 @@ function renderStoreCatalog(role){
   orders.forEach(o=>{
     const items=Array.isArray(o.items)&&o.items.length?o.items:[{productName:o.productName,quantity:o.quantity,total:o.total}];
     const itemSummary=items.map(item=>'<p class="text-[10px] text-slate-600">'+storeEsc(item.productName||'منتج')+' × '+Number(item.quantity||0)+' — '+Number(item.total||0).toLocaleString('ar-EG')+' جنيه</p>').join('');
-    h+='<div class="border-t mt-3 pt-3"><p class="text-[12px] font-bold">'+storeEsc(o.productName)+'</p>'+itemSummary+'<p class="text-[11px] text-slate-500 mt-1">إجمالي الكمية: '+Number(o.quantity||0)+' • '+Number(o.total||0).toLocaleString('ar-EG')+' جنيه • الحالة: '+storeEsc(o.status)+'</p>'+(o.transactionNumber?'<p class="text-[10px] font-bold text-blue-700" dir="ltr">رقم العملية: '+storeEsc(o.transactionNumber)+'</p>':'<p class="text-[10px] text-slate-500" dir="ltr">رقم الطلب: '+storeEsc(o.id||'')+'</p>')+(o.refundTransactionNumber?'<p class="text-[10px] font-bold text-emerald-700" dir="ltr">رقم الاسترداد: '+storeEsc(o.refundTransactionNumber)+'</p>':'')+'</div>';
+    h+='<div class="border-t mt-3 pt-3"><p class="text-[12px] font-bold">'+storeEsc(o.productName)+'</p>'+itemSummary+'<p class="text-[11px] text-slate-500 mt-1">إجمالي عدد القطع: '+Number(o.quantity||0)+' • '+Number(o.total||0).toLocaleString('ar-EG')+' جنيه • الحالة: '+storeEsc(o.status)+'</p>'+(o.transactionNumber?'<p class="text-[10px] font-bold text-blue-700" dir="ltr">رقم العملية: '+storeEsc(o.transactionNumber)+'</p>':'<p class="text-[10px] text-slate-500" dir="ltr">رقم الطلب: '+storeEsc(o.id||'')+'</p>')+(o.refundTransactionNumber?'<p class="text-[10px] font-bold text-emerald-700" dir="ltr">رقم الاسترداد: '+storeEsc(o.refundTransactionNumber)+'</p>':'')+'</div>';
   });
   h+='</div></details>';
   h+=renderStoreCart(role);
@@ -232,7 +240,7 @@ function submitStorePurchase(role,id){
   modal.innerHTML='<form id="storePurchaseForm" dir="rtl" style="width:100%;max-width:520px;max-height:88vh;overflow:auto;background:#fff;border-radius:22px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25);padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))">'
     +'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px"><h2 id="storePurchaseTitle" style="font-weight:900;font-size:17px;color:#172554">'+storeEsc(product.name||'طلب المنتج')+'</h2><button type="button" id="storePurchaseClose" aria-label="إغلاق" style="font-size:25px;line-height:1;color:#64748b;padding:4px 8px">×</button></div>'
     +'<p style="font-size:13px;color:#475569;margin-bottom:14px">السعر: <b style="color:#1D5ED6">'+Number(product.price||0).toLocaleString('ar-EG')+' جنيه</b></p>'
-    +'<label for="storePurchaseQuantity" style="display:block;font-size:12px;font-weight:800;margin:12px 0 6px;color:#334155">الكمية</label><input id="storePurchaseQuantity" name="quantity" type="number" inputmode="numeric" min="1" max="1000" step="1" value="1" required style="width:100%;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font-size:16px;outline-color:#0f9f9a">'
+    +'<label for="storePurchaseQuantity" style="display:block;font-size:12px;font-weight:800;margin:12px 0 6px;color:#334155">عدد القطع المطلوبة</label><input id="storePurchaseQuantity" name="quantity" type="number" inputmode="numeric" min="1" max="1000" step="1" value="1" required style="width:100%;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font-size:16px;outline-color:#0f9f9a">'
     +'<label for="storePurchaseNote" style="display:block;font-size:12px;font-weight:800;margin:12px 0 6px;color:#334155">ملاحظات للطلب (اختياري)</label><textarea id="storePurchaseNote" name="note" rows="3" maxlength="500" style="width:100%;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font-size:16px;resize:vertical;outline-color:#0f9f9a"></textarea>'
     +(isSubscription?'<p style="font-size:12px;color:#475569;margin-top:12px">طلب الاشتراك لا يخصم أي مبلغ الآن؛ يتم تأكيده وفق إجراءات المتجر.</p>':'<fieldset style="margin-top:14px"><legend style="font-size:12px;font-weight:800;color:#334155;margin-bottom:8px">طريقة الدفع</legend><label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #dbeafe;border-radius:10px;margin-bottom:7px"><input type="radio" name="paymentMethod" value="wallet" checked><span style="font-size:13px">من المحفظة (الرصيد: '+balance.toLocaleString('ar-EG')+' جنيه)</span></label><label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #e2e8f0;border-radius:10px"><input type="radio" name="paymentMethod" value="cash_on_delivery"><span style="font-size:13px">الدفع عند الاستلام</span></label></fieldset>')
     +'<p id="storePurchaseError" role="alert" style="display:none;color:#b91c1c;font-size:12px;margin-top:10px"></p>'
@@ -270,13 +278,13 @@ function submitStorePurchase(role,id){
         const catalogData=await catalog.json().catch(()=>({}));
         if(catalog.ok)state.storeProducts=Array.isArray(catalogData.products)?catalogData.products:state.storeProducts;
         closeStorePurchaseModal();
-        const message=result.d.message||'تغير سعر المنتج. راجع السعر الجديد قبل تأكيد الطلب.';
+        const message='تم تحديث سعر المنتج. راجع سعر القطعة وإجمالي الكمية قبل تأكيد الشراء مرة أخرى. لم يتم إرسال الطلب ولم يتم خصم أي مبلغ.';
         if(role==='client')showToast(message,'error');else toast(message,'error');
         submitStorePurchase(role,id);
         return;
       }
       if(!result.r.ok&&paymentMethod==='wallet'&&result.r.status===409&&result.d.canUseCashOnDelivery===true){
-        const useCod=confirm((result.d.message||'رصيد المحفظة غير كافٍ.')+'\n\nهل تريد إكمال الطلب والدفع عند الاستلام؟');
+        const useCod=confirm((storeWalletPaymentPrompt(result.d,'رصيد المحفظة غير كافٍ.'))+'\n\nهل تريد إكمال الطلب والدفع عند الاستلام؟');
         if(!useCod){submitButton.disabled=false;submitButton.textContent='تأكيد طلب الشراء';submitButton.style.opacity='1';return;}
         result=await send('cash_on_delivery');
       }
