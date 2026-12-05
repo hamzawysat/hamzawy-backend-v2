@@ -18,11 +18,13 @@ function renderOrders(){
     ${state.filteredOrders.map(o=>{
       const sn=String(o.sn||''); const menuKey='order:'+sn; const pending=state.pendingActions[menuKey]; const isMenuOpen=!!state.dropdowns[menuKey];
       const offers=Array.isArray(o.offers)?o.offers:[];
+      const serviceItems=Array.isArray(o.serviceItems)?o.serviceItems.filter(item=>item&&String(item.name||'').trim()):[];
+      const serviceSummary=serviceItems.length?serviceItems.map(item=>`${String(item.name||'').trim()} × ${Math.max(1,Number(item.quantity||1))}`).join('، '):(o.service||'طلب');
       return `
         <article class="premium-card p-4 ${isMenuOpen?'menu-active':''}">
           <div class="flex items-start gap-2 mb-3"><input type="checkbox" aria-label="تحديد الطلب ${escHtml(sn)}" onchange="toggleOrderSelection('${escHtml(sn)}',this.checked)" ${(state.selectedOrderSNs||[]).includes(sn.toUpperCase())?'checked':''} class="mt-1"><span class="text-[10px] text-slate-500 font-bold">تحديد للإجراء الجماعي</span></div>
           <div class="flex justify-between items-start gap-3">
-            <div class="min-w-0 flex-1"><p class="font-black text-[14px]">${escHtml(o.service||'طلب')}</p><p class="text-[11px] font-bold text-slate-500 mt-1">كود: <span class="font-mono bg-blue-50 px-2 py-0.5 rounded-full text-blue-800">${escHtml(sn)}</span></p></div>
+            <div class="min-w-0 flex-1"><p class="font-black text-[14px]">${escHtml(serviceSummary)}</p><p class="text-[11px] font-bold text-slate-500 mt-1">كود: <span class="font-mono bg-blue-50 px-2 py-0.5 rounded-full text-blue-800">${escHtml(sn)}</span></p></div>
             <div class="flex items-center gap-2">
               <span class="text-[10px] px-3 py-1.5 rounded-full border font-black ${statusClass(o.status)}">${escHtml(statusLabel(o.status))}</span>
               <div class="action-wrap">
@@ -30,7 +32,7 @@ function renderOrders(){
                 ${isMenuOpen?`<div class="dropdown-menu">
                   ${o.status==='قيد المراجعة'&&canPublishOrders()?`<button onclick="event.stopPropagation();setPendingAction('${menuKey}','publish','نشر الطلب')" class="dropdown-item">🚀 نشر للفنيين</button>`:''}
                   ${canAssignOrders()?`<button onclick="event.stopPropagation();setPendingAction('${menuKey}','assign','تعيين فني')" class="dropdown-item">👷 تعيين فني</button>`:''}
-                  ${o.status==='قيد المراجعة'&&!offers.length&&!o.assignedFanni?`<button onclick="event.stopPropagation();setPendingAction('${menuKey}','edit','تصحيح البيانات')" class="dropdown-item">✏️ تصحيح</button>`:''}
+                  ${o.status==='قيد المراجعة'&&!offers.length&&!o.assignedFanni&&!serviceItems.length?`<button onclick="event.stopPropagation();setPendingAction('${menuKey}','edit','تصحيح البيانات')" class="dropdown-item">✏️ تصحيح</button>`:''}
                   ${o.clientPaymentStatus==='held'?'<button onclick="event.stopPropagation();setPendingAction(\''+menuKey+'\',\'refund\',\'استرداد قيمة الخدمة\')" class="dropdown-item text-red-700">↩️ استرداد المبلغ للعميل</button>':''}
                   <button onclick="event.stopPropagation();setPendingAction('${menuKey}','cancel','إلغاء الطلب')" class="dropdown-item">❌ إلغاء</button>
                   <button onclick="event.stopPropagation();setPendingAction('${menuKey}','archive','أرشفة')" class="dropdown-item">📦 أرشفة</button>
@@ -52,6 +54,7 @@ function renderOrders(){
             <div class="flex gap-2"><button onclick="saveOrderCorrection('${escHtml(sn)}')" class="pill-btn primary-pill flex-1">حفظ التصحيح</button><button onclick="clearPending('${menuKey}')" class="pill-btn soft-btn">إلغاء</button></div>
             <p class="text-[10px] text-slate-500">لن يتم نشر الطلب تلقائيًا بعد الحفظ؛ راجع البيانات ثم اضغط «نشر للفنيين».</p>
           </div>`:pending?`<div class="confirm-bar"><span>تأكيد ${escHtml(pending.label)}؟</span><div class="flex gap-2"><button onclick="clearPending('${menuKey}')" class="h-7 px-3 rounded-full bg-white/20 text-[10px]">إلغاء</button><button onclick="confirmPending('${menuKey}')" class="h-7 px-4 rounded-full bg-white text-slate-900 text-[10px] font-black">تأكيد</button></div></div>`:''}
+          ${serviceItems.length?`<div class="mt-3 rounded-[14px] border border-indigo-100 bg-indigo-50/50 p-3"><p class="text-[10px] font-black text-indigo-700 mb-2">الخدمات والكميات في الطلب المجمّع</p><div class="space-y-2">${serviceItems.map(item=>`<div class="flex items-center justify-between gap-3 text-[11px]"><span class="font-bold">${escHtml(item.name||'خدمة')}</span><span class="font-black whitespace-nowrap">× ${Math.max(1,Number(item.quantity||1))}</span></div>`).join('')}<div class="border-t border-indigo-100 pt-2 text-[10px] font-black text-indigo-800">طلب واحد — ${serviceItems.length} ${serviceItems.length===1?'خدمة':'خدمات'}</div></div></div>`:''}
           <div class="grid grid-cols-2 gap-2.5 mt-4"><div class="rounded-[14px] bg-slate-50 border p-3"><p class="text-[10px] font-black text-slate-400">العميل</p><p class="text-[11px] font-black mt-1">${escHtml(o.clientName||'غير مسجل')}</p></div><div class="rounded-[14px] bg-slate-50 border p-3"><p class="text-[10px] font-black text-slate-400">الهاتف</p><div class="mt-1 flex items-center gap-2 flex-wrap"><p class="text-[11px] font-black" dir="ltr">${escHtml(o.clientPhone||'')}</p>${renderWhatsAppButton(o.clientPhone)}</div></div><div class="rounded-[14px] bg-slate-50 border p-3"><p class="text-[10px] font-black text-slate-400">المنطقة</p><p class="text-[11px] font-black mt-1">${escHtml(o.area||o.city||'')}</p></div><div class="rounded-[14px] bg-blue-50 border border-blue-100 p-3"><p class="text-[10px] font-black text-blue-600">الميزانية</p><p class="text-[11px] font-black mt-1">${escHtml(o.budget?String(o.budget)+' ج':'لم تحدد')}</p></div></div>
           <div class="mt-3 rounded-[14px] bg-slate-50 border p-3"><p class="text-[10px] font-black text-slate-400">وصف الطلب</p><p class="text-[11px] font-bold mt-2 leading-6 whitespace-pre-wrap">${escHtml(o.description||'لا يوجد وصف')}</p></div>
           ${o.hasVoiceRecording&&canReadVoiceReview()?`<div class="mt-3 rounded-[14px] border ${o.voiceReviewedAt?'border-emerald-200 bg-emerald-50':'border-amber-300 bg-amber-50'} p-2 space-y-1.5">
