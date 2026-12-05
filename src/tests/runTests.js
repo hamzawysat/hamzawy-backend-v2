@@ -3456,6 +3456,7 @@ async function run() {
         const clientDirectOrder = clientOrders.body.orders.find(item => item.sn === walletOrder.sn);
         assert.ok(clientDirectOrder);
         assert.equal(clientDirectOrder.assignedFanniPhone, fanni.phone, 'customer must retain technician contact details after direct acceptance');
+        assert.deepEqual(clientDirectOrder.offers, [], 'fixed-price orders must not expose legacy price offers');
 
         const assignedDetails = await request(app).get('/api/orders/' + walletOrder.sn + '/assigned-details')
           .set('Authorization', 'Bearer ' + fanniToken);
