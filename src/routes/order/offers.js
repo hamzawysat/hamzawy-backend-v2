@@ -191,6 +191,7 @@ function createOrderOfferRouter({
       }
 
       const servicePricingType = order.servicePricingType || 'none';
+      if (servicePricingType === 'fixed') return res.status(409).json({ code: 'FIXED_PRICE_DIRECT_ACCEPT_ONLY', message: 'الخدمة ذات السعر الثابت لا تحتاج عرض سعر. اضغط «قبول الطلب» مباشرة.' });
       if (servicePricingType === 'fixed' || servicePricingType === 'range') {
         const minimum = Number(order.servicePriceMin);
         const maximum = Number(order.servicePriceMax);
