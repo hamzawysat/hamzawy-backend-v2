@@ -225,7 +225,7 @@ function getAcceptedOffer(order, offerId) {
 }
 
 router.use(createOrderLifecycleRouter({
-  mongoose, Order, WalletTransaction, Fanni, Client, normalizePhone, auth, validSN, verifyClientToken,
+  mongoose, Order, Rating, WalletTransaction, Fanni, Client, normalizePhone, auth, validSN, verifyClientToken,
   ACTIVE_STATUSES, currentPricing, DEFAULT_COMMISSION_RATE, money, getAcceptedOffer,
   publicOrder, createNotification, notifyAdmins, dismissOrderNotifications, hasAcceptedGuidelines, autoPromoteFanni, sanitizeText,
   fanniCanHandleService, fanniWorksInArea, hasRatingBlock
