@@ -481,7 +481,7 @@ router.post('/:sn/direct-accept', auth(), async (req, res, next) => {
     if (!updatedFanni) { await session.abortTransaction(); return res.status(409).json({ message: 'رصيد محفظتك تغير ولم يعد كافيًا؛ لم يتم قبول الطلب.' }); }
 
     const update = await Order.updateOne({
-      _id: order._id, status: { $in: ACTIVE_STATUSES }, assignedFanni: null, commissionCharged: { $ne: true },
+      _id: order._id, status: { $in: ACTIVE_STATUSES }, assignedFanni: null, paymentMethod, commissionCharged: { $ne: true },
       $or: [{ expiresAt: { $exists: false } }, { expiresAt: null }, { expiresAt: { $gt: now } }]
     }, { $set: {
       assignedFanni: fanni._id,
