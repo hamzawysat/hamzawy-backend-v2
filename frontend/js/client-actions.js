@@ -164,8 +164,8 @@ async function trackComplaints(){
   if(state.complaintTrackLoading)return;
   const sn=String(state.complaintTrackSn||'').trim().toUpperCase();
   const name=String(state.complaintTrackName||'').trim();
-  if(!sn||!name){state.complaintTrackError='من فضلك اكتب كود الطلب واسم العميل.';state.complaintTrackResults=null;render();return;}
-  if(!VALIDATORS.sn(sn)){state.complaintTrackError='كود الطلب غير صحيح. تأكد أن الكود يبدأ بـ SN ويتكون من 6 أرقام.';state.complaintTrackResults=null;render();return;}
+  if(!sn||!name){state.complaintTrackError='من فضلك اكتب رقم الطلب واسم العميل.';state.complaintTrackResults=null;render();return;}
+  if(!VALIDATORS.sn(sn)){state.complaintTrackError='رقم الطلب غير صحيح. تأكد أن الكود يبدأ بـ SN ويتكون من 6 أرقام.';state.complaintTrackResults=null;render();return;}
   if(!VALIDATORS.name(name)){state.complaintTrackError='اكتب اسم العميل بشكل صحيح.';state.complaintTrackResults=null;render();return;}
   state.complaintTrackLoading=true;state.complaintTrackError='';state.complaintTrackResults=null;render();
   try{
@@ -175,11 +175,11 @@ async function trackComplaints(){
     else{state.complaintTrackResults=list;state.complaintTrackError='';}
   }catch(error){
     const msg=String(error.message||'');
-    if(msg==='EMPTY_FIELDS'){state.complaintTrackError='من فضلك اكتب كود الطلب واسم العميل.';}
-    else if(msg==='INVALID_SN'){state.complaintTrackError='كود الطلب غير صحيح. تأكد أن الكود يبدأ بـ SN ويتكون من 6 أرقام.';}
+    if(msg==='EMPTY_FIELDS'){state.complaintTrackError='من فضلك اكتب رقم الطلب واسم العميل.';}
+    else if(msg==='INVALID_SN'){state.complaintTrackError='رقم الطلب غير صحيح. تأكد أن الكود يبدأ بـ SN ويتكون من 6 أرقام.';}
     else if(error.status===404){state.complaintTrackError='لا توجد شكوى مرتبطة بهذا الطلب.';state.complaintTrackResults=null;state.complaintTrackLoading=false;render();return;}
     else if(error.status===403||(error.status===400&&/اسم/i.test(msg))){state.complaintTrackError='الاسم غير مطابق للاسم المسجل مع هذا الطلب';}
-    else if(error.status===400){state.complaintTrackError='البيانات غير صحيحة. تأكد من كود الطلب والاسم.';}
+    else if(error.status===400){state.complaintTrackError='البيانات غير صحيحة. تأكد من رقم الطلب والاسم.';}
     else{state.complaintTrackError='تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.';}
     state.complaintTrackResults=null;
   }finally{state.complaintTrackLoading=false;render();}
@@ -420,7 +420,7 @@ async function doTrack(){
 }
 async function changeFixedOrderToCash(sn){
  const code=String(sn||'').trim().toUpperCase();
- if(!VALIDATORS.sn(code))return showToast('كود الطلب غير صحيح.');
+ if(!VALIDATORS.sn(code))return showToast('رقم الطلب غير صحيح.');
  if(!confirm('هل تريد تغيير طريقة الدفع إلى كاش للفني بعد انتهاء الخدمة؟'))return;
  try{
   const result=await API.changePaymentMethod(code,'cash');
@@ -432,7 +432,7 @@ async function changeFixedOrderToCash(sn){
 }
 async function confirmClientCompletion(sn){
   const code=String(sn||'').trim().toUpperCase();
-  if(!VALIDATORS.sn(code))return showToast('كود الطلب غير صحيح.');
+  if(!VALIDATORS.sn(code))return showToast('رقم الطلب غير صحيح.');
   if(!confirm('هل تؤكد استلام الخدمة؟ بعد التأكيد يبدأ ضمان الإصلاح لمدة 14 يومًا.'))return;
   try{
     await API.confirmCompletion(code);
@@ -491,7 +491,7 @@ async function acceptOffer(sn,offerId){
 async function sendComplaint(){
   if(state.complaintLoading)return;
   if(!VALIDATORS.name(state.complaintName)){showToast('اكتب اسم العميل المسجل مع الطلب بشكل صحيح.');document.getElementById('complaintNameInput')?.focus();return;}
-  if(!VALIDATORS.sn(state.complaintSn)){showToast('اكتب كود الطلب بشكل صحيح.');document.getElementById('complaintSnInput')?.focus();return;}
+  if(!VALIDATORS.sn(state.complaintSn)){showToast('اكتب رقم الطلب بشكل صحيح.');document.getElementById('complaintSnInput')?.focus();return;}
   if(!VALIDATORS.text(state.complaintText,10,1000)){showToast('اكتب تفاصيل الشكوى في 10 حروف على الأقل.');document.getElementById('complaintTextInput')?.focus();return;}
   state.complaintLoading=true;render();
   try{
