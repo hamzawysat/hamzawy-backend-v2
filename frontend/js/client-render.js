@@ -241,10 +241,10 @@ function render(){
                 <p class="text-[10px] leading-5 text-slate-500">ممكن تكتب وتسجّل مع بعض. ما تكتبش رقم تليفونك هنا؛ رقمك موجود في الخانة المخصصة.</p>
               </div>
             </div>
-            ${!state.service?`
+            ${!Object.values(state.serviceQuantities||{}).some(q=>Number(q)>0)?`
             <div class="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-center shadow-sm" role="status" aria-live="polite">
               <div class="text-2xl mb-1" aria-hidden="true">👆</div>
-              <p class="text-[13px] font-extrabold text-amber-950 leading-6">لسه ما اخترتش الخدمة المطلوبة!</p>
+              <p class="text-[13px] font-extrabold text-amber-950 leading-6">لسه ما اخترتش أي خدمة!</p>
               <p class="mt-1 text-[12px] font-semibold text-amber-900 leading-6">اختار قسم الخدمة من الأيقونات اللي فوق، علشان تظهر لك الخدمات التفصيلية وتقدر تحدد الخدمة المناسبة لطلبك.</p>
               <button type="button" onclick="toggleService()" class="mt-3 h-10 px-5 rounded-xl bg-amber-600 text-white text-[12px] font-extrabold shadow-md">اختيار الخدمة المطلوبة</button>
             </div>` : ''}
