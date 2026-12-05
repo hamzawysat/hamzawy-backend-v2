@@ -24,7 +24,7 @@ function createOrderOfferRouter({
         $or: [{ 'offers.fanni': req.userId }, { assignedFanni: req.userId }]
       })
         .select(
-          'sn service area address clientName clientPhone description budget servicePricingType servicePriceMin servicePriceMax servicePricingNote status offers assignedFanni acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
+          'sn service area address clientName clientPhone description budget servicePricingType servicePriceMin servicePriceMax servicePricingNote status offers assignedFanni assignedFanniName acceptedOfferId acceptedOfferPrice paymentMethod baseWalletAmount cashDueAmount clientPaymentAmount clientPaymentStatus commissionRate commissionAmount commissionCharged chatMessages priceChangeRequests +voiceRecordingData'
         )
         .lean();
   
