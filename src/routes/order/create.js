@@ -131,7 +131,7 @@ function createOrderCreationRouter({
         if (!Number.isFinite(servicePriceMin) || servicePriceMin <= 0) {
           return res.status(409).json({ message: 'السعر الثابت للخدمة غير مضبوط. تواصل مع الإدارة قبل إنشاء الطلب.' });
         }
-        if (paymentMethod === 'wallet') {
+        if (paymentMethod === 'wallet' && !duplicateRequest) {
           const client = await Client.findOne({
             _id: req.clientId, status: 'نشط', archivedAt: null, walletFrozen: { $ne: true }
           }).select('walletBalance').lean();
