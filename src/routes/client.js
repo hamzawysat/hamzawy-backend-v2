@@ -96,7 +96,7 @@ function safeOrder(order, clientRating = null, ratingsByFanni = new Map(), compl
         return Number.isFinite(offeredAt) && offeredAt > seenAt;
       }).length;
     })(),
-    offers: (() => {
+    offers: data.servicePricingType === 'fixed' ? [] : (() => {
       const seenTechnicians = new Set();
       const uniqueOffers = (Array.isArray(data.offers) ? data.offers : []).filter(offer => {
         const id = String(offer?.fanni?._id || offer?.fanni || offer?.fanniId || '').trim();
