@@ -249,7 +249,7 @@ function renderContent(){
 
        ${hasSubmittedOffer(sn)
         ? '<div class="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-center text-[12px] font-extrabold text-amber-800">✓ تم تقديم عرضك على هذا الطلب — في انتظار رد العميل</div>'
-        : `<button data-sn="${esc(sn)}" onclick="openOffer(this.dataset.sn)" ${!approved?'disabled':''} class="primary-btn w-full h-11 text-[12px]">${approved?'تقديم عرض لهذا الطلب':'العروض بعد اعتماد الحساب'}</button>`}
+        : (o.servicePricingType==='fixed' ? `<button data-sn="${esc(sn)}" onclick="acceptFixedOrder(this.dataset.sn)" ${!approved||state.acceptingFixedOrder===sn?'disabled':''} class="primary-btn w-full h-11 text-[12px]">${!approved?'القبول بعد اعتماد الحساب':state.acceptingFixedOrder===sn?'جاري قبول الطلب...':'قبول الطلب — '+Number(o.servicePriceMin||0)+' جنيه'}</button>` : `<button data-sn="${esc(sn)}" onclick="openOffer(this.dataset.sn)" ${!approved?'disabled':''} class="primary-btn w-full h-11 text-[12px]">${approved?'تقديم عرض لهذا الطلب':'العروض بعد اعتماد الحساب'}</button>`)}
       </article>`;
     }).join('')}
     ${state.ordersPagination?.page<state.ordersPagination?.pages?`<button type="button" onclick="loadOrders(${Number(state.ordersPagination.page)+1},true)" ${state.loading?'disabled':''} class="secondary-btn w-full py-3 text-[12px]">${state.loading?'جاري تحميل المزيد...':'تحميل 20 طلبًا إضافيًا'}</button>`:''}
