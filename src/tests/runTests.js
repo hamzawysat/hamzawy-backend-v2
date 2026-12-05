@@ -3423,6 +3423,11 @@ async function run() {
           .send({ price: 300, message: 'عرض غير مسموح على السعر الثابت' });
         assert.equal(rejectedOffer.status, 409);
         assert.equal(rejectedOffer.body.code, 'FIXED_PRICE_DIRECT_ACCEPT_ONLY');
+        const legacyOfferAcceptance = await request(app).post('/api/orders/' + walletOrder.sn + '/accept')
+          .set('Authorization', 'Bearer ' + clientToken)
+          .send({ offerId: new mongoose.Types.ObjectId().toString(), paymentMethod: 'wallet' });
+        assert.equal(legacyOfferAcceptance.status, 409);
+        assert.equal(legacyOfferAcceptance.body.code, 'FIXED_PRICE_DIRECT_ACCEPT_ONLY');
 
         const accepted = await request(app).post('/api/orders/' + walletOrder.sn + '/direct-accept')
           .set('Authorization', 'Bearer ' + fanniToken).send({});
@@ -3484,6 +3489,13 @@ async function run() {
         await Fanni.updateOne({ _id: fanni._id }, { $set: { walletBalance: 1000 } });
         const cashCreated = await createFixed('cash', 'fixed-cash-create-test-20261205', 'كاش');
         assert.equal(cashCreated.status, 201, JSON.stringify(cashCreated.body));
+        const legacyCashOrder = await Order.findOne({ sn: cashCreated.body.sn });
+        legacyCashOrder.paymentMethod = '';
+        await legacyCashOrder.save();
+        const legacyCashChoice = await request(app).post('/api/orders/' + legacyCashOrder.sn + '/payment-method')
+          .set('Authorization', 'Bearer ' + clientToken).send({ paymentMethod: 'cash' });
+        assert.equal(legacyCashChoice.status, 200, JSON.stringify(legacyCashChoice.body));
+        assert.equal(legacyCashChoice.body.order.paymentMethod, 'cash');
         const cashOrder = await publish(cashCreated.body.sn);
         const cashAccepted = await request(app).post('/api/orders/' + cashOrder.sn + '/direct-accept')
           .set('Authorization', 'Bearer ' + fanniToken).send({});
