@@ -9,6 +9,7 @@ const orderRoutes = read('src/routes/order.js');
 const createRoute = read('src/routes/order/create.js');
 const lifecycle = read('src/routes/order/lifecycle.js');
 const offers = read('src/routes/order/offers.js');
+const chat = read('src/routes/order/chat.js');
 const orderModel = read('src/models/Order.js');
 const presentation = read('src/utils/orderPresentation.js');
 const fanniCore = read('frontend/js/fanni-core.js');
@@ -39,6 +40,10 @@ assert.match(lifecycle, /type: 'commission'/);
 assert.match(lifecycle, /type: 'technician_settlement'/);
 assert.match(lifecycle, /warrantyExpiresAt = new Date\(confirmedAt\.getTime\(\) \+ 14 \* 24 \* 60 \* 60 \* 1000\)/);
 assert.match(lifecycle, /router\.post\('\/:sn\/payment-method'/);
+
+assert.match(lifecycle, /TransientTransactionError/);
+assert.match(chat, /directAssignedTechnician/);
+assert.match(chat, /directFixedAcceptance/);
 
 assert.match(orderModel, /paymentMethod: \{ type: String, enum: \['', 'wallet', 'cash'\]/);
 assert.match(presentation, /delete data\.commissionAmount/);
