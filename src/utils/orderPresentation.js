@@ -85,6 +85,7 @@ function publicOrder(order, options = {}) {
       data.assignedFanniPhone = acceptedOffer.fanniPhone;
     }
   }
+  if (Array.isArray(data.serviceItems)) data.serviceItems = data.serviceItems.map(item => ({ ...item, quantity: Math.max(1, Number(item.quantity || 1)) }));
   if (typeof data.description === 'string') data.description = sanitizeText(data.description);
   if (typeof data.desc === 'string') data.desc = sanitizeText(data.desc);
   if (data.servicePricingType === 'fixed') {
