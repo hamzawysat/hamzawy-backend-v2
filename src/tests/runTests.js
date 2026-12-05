@@ -4467,6 +4467,18 @@ async function run() {
       assert.equal(String(linkedOrderSearch.body.items[0]._id), String(linkedClient._id));
     });
 
+
+  await test('client service request shows clear prices, live quantity calculator, and visibly selected short payment options', async () => {
+    const clientRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-render.js'), 'utf8');
+    assert.ok(clientRender.includes('سعر الوحدة:'), 'service unit prices must be visually labeled and prominent');
+    assert.ok(clientRender.includes('حاسبة تكلفة الخدمات'), 'client request must show a live total calculator');
+    assert.ok(clientRender.includes('aria-live="polite"'), 'calculator changes must be announced accessibly');
+    assert.ok(clientRender.includes('aria-pressed'), 'payment buttons must expose their selected state');
+    assert.ok(clientRender.includes('محفظة سات فيو'), 'wallet choice must use the short label');
+    assert.ok(clientRender.includes('الدفع للفني'), 'cash choice must use the short label');
+    assert.ok(!clientRender.includes('كاش للفني بعد انتهاء الخدمة — بدون خصم من المحفظة'), 'payment choice must not contain long explanatory copy');
+  });
+
     await test('unknown API route returns JSON 404', async () => {
       const r = await request(app).get('/api/route-that-does-not-exist');
       assert.equal(r.status, 404);
@@ -4519,14 +4531,3 @@ run().catch(error => {
   console.error('Test runner failed before completing:', error);
   process.stdout.write('', () => process.exit(1));
 });
-
-  await test('client service request shows clear prices, live quantity calculator, and visibly selected short payment options', async () => {
-    const clientRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-render.js'), 'utf8');
-    assert.ok(clientRender.includes('سعر الوحدة:'), 'service unit prices must be visually labeled and prominent');
-    assert.ok(clientRender.includes('حاسبة تكلفة الخدمات'), 'client request must show a live total calculator');
-    assert.ok(clientRender.includes('aria-live="polite"'), 'calculator changes must be announced accessibly');
-    assert.ok(clientRender.includes('aria-pressed'), 'payment buttons must expose their selected state');
-    assert.ok(clientRender.includes('محفظة سات فيو'), 'wallet choice must use the short label');
-    assert.ok(clientRender.includes('الدفع للفني'), 'cash choice must use the short label');
-    assert.ok(!clientRender.includes('كاش للفني بعد انتهاء الخدمة — بدون خصم من المحفظة'), 'payment choice must not contain long explanatory copy');
-  });
