@@ -4477,6 +4477,8 @@ async function run() {
     assert.ok(clientRender.includes('محفظة سات فيو'), 'wallet choice must use the short label');
     assert.ok(clientRender.includes('الدفع للفني'), 'cash choice must use the short label');
     assert.ok(!clientRender.includes('كاش للفني بعد انتهاء الخدمة — بدون خصم من المحفظة'), 'payment choice must not contain long explanatory copy');
+    assert.ok(clientRender.includes("filter(q=>Number(q||0)>0).length} خدمة مختارة — سيتم تجميعها في طلب واحد"), 'selected service count must count services, not quantities');
+    assert.ok(!clientRender.includes('وحدة مختارة — سيتم إرسالها في طلب واحد'), 'do not describe selected services as units');
   });
 
     await test('unknown API route returns JSON 404', async () => {
