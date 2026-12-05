@@ -47,11 +47,12 @@ function createOrderAdminPublicationRouter({
         });
       }
   
-      const reviewCheck = await Order.findOne({ sn }).select('+voiceRecordingData status voiceReviewedAt service').lean();
+      const reviewCheck = await Order.findOne({ sn }).select('+voiceRecordingData status voiceReviewedAt service serviceItems').lean();
       if (!reviewCheck) return res.status(404).json({ message: 'الطلب غير موجود' });
       if (reviewCheck.status !== 'قيد المراجعة') return res.status(409).json({ message: 'الطلب ليس قيد المراجعة، لذلك لم يتم نشره', status: reviewCheck.status });
-      const isCurrentService = await isActiveService(Service, reviewCheck.service);
-      if (!isCurrentService) return res.status(409).json({ message: 'لا يمكن نشر هذا الطلب لأنه مرتبط بخدمة قديمة خارج خدمات ساتڤيو المعتمدة. سيظل محفوظًا في السجلات دون إرساله للفنيين.' });
+      const requestedNames = Array.isArray(reviewCheck.serviceItems) && reviewCheck.serviceItems.length ? reviewCheck.serviceItems.map(item => item.name) : [reviewCheck.service];
+      const activeChecks = await Promise.all(requestedNames.map(name => isActiveService(Service, name)));
+      if (activeChecks.some(active => !active)) return res.status(409).json({ message: 'لا يمكن نشر هذا الطلب لأنه يحتوي على خدمة قديمة أو غير مفعّلة. سيظل محفوظًا في السجلات دون إرساله للفنيين.' });
       if (reviewCheck.voiceRecordingData && !reviewCheck.voiceReviewedAt) return res.status(409).json({ message: 'لا يمكن نشر الطلب قبل الاستماع إلى التسجيل الصوتي وتأكيد مراجعته من الإدارة.' });
       const order = await Order.findOneAndUpdate(
         { sn, status: 'قيد المراجعة', $or: [{ voiceRecordingData: { $exists: false } }, { voiceRecordingData: '' }, { voiceReviewedAt: { $type: 'date' } }] },
@@ -85,7 +86,8 @@ function createOrderAdminPublicationRouter({
       // Notify only approved technicians matching both the service and work area.
       const eligibleFannis = await Fanni.find({ role: 'fanni', archivedAt: null, status: 'معتمد', acceptingOrders: { $ne: false } }).select('_id specialties areas acceptingOrders').lean();
       for (const fanni of eligibleFannis) {
-        if (fanniCanHandleService(fanni.specialties, order.service) && (order.areaMatchingEnabled !== true || fanniWorksInArea(fanni.areas, order.area))) {
+        const allRequestedServices = Array.isArray(order.serviceItems) && order.serviceItems.length ? order.serviceItems.map(item => item.name) : [order.service];
+        if (allRequestedServices.every(name => fanniCanHandleService(fanni.specialties, name)) && (order.areaMatchingEnabled !== true || fanniWorksInArea(fanni.areas, order.area))) {
           await createNotification({
             recipientRole: 'fanni', recipientId: fanni._id, type: 'new_opportunity',
             title: 'فرصة عمل جديدة', message: 'طلب جديد يناسب تخصصك في ' + order.area + ' (' + order.service + ').',
