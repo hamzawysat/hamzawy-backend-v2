@@ -123,11 +123,11 @@ function createOrderCreationRouter({
         ? await Order.findOne({ clientAccount: req.clientId, requestKey: value.idempotencyKey })
         : null;
       let duplicateRequest = Boolean(order);
-      const paymentMethod = servicePricingType === 'fixed' ? String(value.paymentMethod || '').trim() : '';
+      const paymentMethod = String(value.paymentMethod || '').trim();
+      if (!['wallet', 'cash'].includes(paymentMethod)) {
+        return res.status(428).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'اختار طريقة الدفع: محفظة ساتڤيو أو كاش بعد انتهاء الخدمة.' });
+      }
       if (servicePricingType === 'fixed') {
-        if (!['wallet', 'cash'].includes(paymentMethod)) {
-          return res.status(428).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'اختار طريقة الدفع: محفظة ساتڤيو أو كاش بعد انتهاء الخدمة.' });
-        }
         if (!Number.isFinite(servicePriceMin) || servicePriceMin <= 0) {
           return res.status(409).json({ message: 'السعر الثابت للخدمة غير مضبوط. تواصل مع الإدارة قبل إنشاء الطلب.' });
         }
