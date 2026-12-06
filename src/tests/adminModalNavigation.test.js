@@ -10,6 +10,13 @@ const navigation = read('admin-navigation.js');
 const clientProfile = read('admin/client-profile.js');
 const fanniProfile = read('admin/fanni-profile.js');
 
+const clientRender = read('client-render.js');
+assert.match(clientRender, /acc\.min\+=min\*q;acc\.max\+=max\*q/, 'web range totals must accumulate both bounds');
+assert.match(clientRender, /summary\.max\.toLocaleString\('ar-EG'\)/, 'web total display must include the maximum');
+assert.match(clientRender, /summary\.min===summary\.max\?summary\.min\.toLocaleString/, 'fixed web totals must remain a single amount');
+assert.match(clientRender, /'من '\+summary\.min\.toLocaleString\('ar-EG'\)\+' إلى '\+summary\.max\.toLocaleString\('ar-EG'\)/, 'ranged web totals must display from minimum to maximum');
+
+
 assert.match(shell, /adminScrollResetPending/, 'admin full renders must support a one-shot scroll reset');
 assert.match(shell, /resetScroll\?0:\(window\.scrollY\|\|0\)/, 'navigation renders must start at the top while same-page rerenders preserve scroll');
 assert.match(navigation, /function rememberAdminModal\(modal\)/, 'opening admin modals must create a history entry');
