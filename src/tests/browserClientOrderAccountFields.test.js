@@ -10,8 +10,9 @@ const actions = read('client-actions.js');
 
 const formStart = render.indexOf('client-new-order');
 assert.notEqual(formStart, -1, 'the browser new-order form must exist');
-const formEnd = render.indexOf(" :`\n      <div class=\"mt-4 panel", formStart);
-const form = render.slice(formStart, formEnd > formStart ? formEnd : undefined);
+const formEnd = render.indexOf('تم إنشاء طلبك بنجاح!', formStart);
+assert.notEqual(formEnd, -1, 'the order form must end before the success confirmation');
+const form = render.slice(formStart, formEnd);
 
 assert.doesNotMatch(form, /id="clientNameInput"|id="phoneInput"/, 'the browser service request must not render redundant name or phone fields');
 assert.match(actions, /const accountName=String\(state\.account\.name\|\|'\)\.trim\(\)/, 'order submission must take the customer name from the authenticated account');
