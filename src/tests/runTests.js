@@ -2512,7 +2512,7 @@ async function run() {
       }
     });
 
-    await test('legacy site name is presented as Hamzawy Sat without mutating stored settings', async () => {
+    await test('legacy site name is presented as SATVIEW without mutating stored settings', async () => {
       const AdminConfig = require('../models/AdminConfig');
       let config = await AdminConfig.findOne({ key: 'main' });
       if (!config) config = await AdminConfig.create({ key: 'main' });
@@ -2531,7 +2531,7 @@ async function run() {
       }
     });
 
-    await test('client account screens use Hamzawy Sat branding', async () => {
+    await test('client account screens use SATVIEW branding', async () => {
       const clientAccount = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-account.js'), 'utf8');
       assert.ok(clientAccount.includes('ساتڤيو'));
       assert.equal(clientAccount.includes('صُنّاع'), false);
