@@ -1713,6 +1713,85 @@ async function run() {
       });
       adminToken = jwt.sign({ id: String(admin._id), role: 'admin' }, process.env.JWT_SECRET, { expiresIn: '1h' });
 
+      await test('work-lead and acquisition-comment conversions publish visible technician opportunities', async () => {
+        const Service = require('../models/Service');
+        const Fanni = require('../models/Fanni');
+        const Order = require('../models/Order');
+        const WorkLead = require('../models/WorkLead');
+        const AcquisitionComment = require('../models/AcquisitionComment');
+        const jwt = require('jsonwebtoken');
+        const serviceName = 'خدمة اختبار ليدات ' + Date.now();
+        const phone = '01' + String(Date.now()).slice(-9);
+        let service;
+        let technician;
+        const createdLeadIds = [];
+        const createdCommentIds = [];
+        const createdOrderSNs = [];
+        try {
+          service = await Service.create({ name: serviceName, category: 'خدمات منزلية', isActive: true, isPublic: true });
+          technician = await Fanni.create({
+            name: 'فني اختبار ظهور الطلبات', phone, passwordHash: 'test-only-password-hash',
+            specialties: [serviceName], areas: ['المعادي'], status: 'معتمد', role: 'fanni',
+            technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: 'test-v1',
+            acceptingOrders: true
+          });
+          const technicianToken = jwt.sign({ id: String(technician._id), role: 'fanni' }, process.env.JWT_SECRET, { expiresIn: '1h' });
+
+          const lead = await request(app).post('/api/admin/work-leads')
+            .set('Authorization', 'Bearer ' + adminToken)
+            .send({
+              description: 'تركيب كاميرات مراقبة في محل تجاري',
+              service: serviceName, category: 'كاميرات', area: 'المعادي',
+              clientName: 'عميل اختبار الليد', phone: '01012345670',
+              source: 'facebook', sourceUrl: 'https://www.facebook.com/groups/test/posts/123'
+            });
+          assert.equal(lead.status, 201, JSON.stringify(lead.body));
+          createdLeadIds.push(lead.body.lead._id);
+
+          const convertedLead = await request(app).post('/api/admin/work-leads/' + lead.body.lead._id + '/convert')
+            .set('Authorization', 'Bearer ' + adminToken).send({});
+          assert.equal(convertedLead.status, 201, JSON.stringify(convertedLead.body));
+          createdOrderSNs.push(convertedLead.body.order.sn);
+          const leadOrder = await Order.findOne({ sn: convertedLead.body.order.sn }).lean();
+          assert.equal(leadOrder.status, 'تم النشر', 'a converted lead must be published for technicians');
+          const leadVisible = await request(app).get('/api/orders/available')
+            .set('Authorization', 'Bearer ' + technicianToken);
+          assert.equal(leadVisible.status, 200, JSON.stringify(leadVisible.body));
+          assert.ok(leadVisible.body.orders.some(item => item.sn === leadOrder.sn), 'converted work lead must appear in the matching technician opportunities');
+
+          const comment = await request(app).post('/api/admin/acquisition-comments')
+            .set('Authorization', 'Bearer ' + adminToken)
+            .send({
+              clientName: 'صاحب تعليق اختبار', phone: '01012345671', category: 'كاميرات',
+              service: serviceName, area: 'المعادي', commentText: 'محتاج تركيب كاميرات للمحل',
+              postText: 'فني كاميرات متاح في المعادي'
+            });
+          assert.equal(comment.status, 201, JSON.stringify(comment.body));
+          createdCommentIds.push(comment.body.comment._id);
+
+          const convertedComment = await request(app).post('/api/admin/acquisition-comments/' + comment.body.comment._id + '/convert')
+            .set('Authorization', 'Bearer ' + adminToken).send({});
+          assert.equal(convertedComment.status, 201, JSON.stringify(convertedComment.body));
+          createdOrderSNs.push(convertedComment.body.order.sn);
+          const commentOrder = await Order.findOne({ sn: convertedComment.body.order.sn }).lean();
+          assert.equal(commentOrder.status, 'تم النشر', 'a converted commenter must be published for technicians');
+          const commentVisible = await request(app).get('/api/orders/available')
+            .set('Authorization', 'Bearer ' + technicianToken);
+          assert.equal(commentVisible.status, 200, JSON.stringify(commentVisible.body));
+          assert.ok(commentVisible.body.orders.some(item => item.sn === commentOrder.sn), 'converted commenter must appear in the matching technician opportunities');
+
+          const duplicateConversion = await request(app).post('/api/admin/acquisition-comments/' + comment.body.comment._id + '/convert')
+            .set('Authorization', 'Bearer ' + adminToken).send({});
+          assert.equal(duplicateConversion.status, 409, 'the same commenter must not create duplicate orders');
+        } finally {
+          if (createdLeadIds.length) await WorkLead.deleteMany({ _id: { $in: createdLeadIds } });
+          if (createdCommentIds.length) await AcquisitionComment.deleteMany({ _id: { $in: createdCommentIds } });
+          if (createdOrderSNs.length) await Order.deleteMany({ sn: { $in: createdOrderSNs } });
+          if (technician) await Fanni.deleteOne({ _id: technician._id });
+          if (service) await Service.deleteOne({ _id: service._id });
+        }
+      });
+
       await test('admin imports store products from CSV in one validated batch and skips duplicates', async () => {
       const StoreProduct = require('../models/StoreProduct');
         const rows = [
