@@ -245,16 +245,18 @@ async function createOrder(){
   if(state.loading)return;
   if(state.servicesLoading){showToast('جاري تحميل قائمة الخدمات، انتظر لحظة.');return;}
   if(state.servicesError||!ALL_SERVICES.length){showToast('قائمة الخدمات غير متاحة حاليًا. اضغط على زر إعادة المحاولة في قائمة الخدمات.');state.showService=true;render();return;}
-  if(!VALIDATORS.name(state.clientName)){showToast('اكتب اسمك بشكل صحيح، من حرفين إلى 50 حرفًا.');document.getElementById('clientNameInput')?.focus();return;}
-  if(containsPhoneNumber(state.clientName)){showToast('ممنوع كتابة رقم تليفون داخل اسم العميل.');document.getElementById('clientNameInput')?.focus();return;}
+  const accountName=String(state.account.name||'').trim();
+  const accountPhone=normalizeDigits(String(state.account.phone||'')).replace(/\D/g,'').slice(0,11);
+  if(!VALIDATORS.name(accountName)){showToast('اسم الحساب المسجل غير صالح. حدّث بيانات حسابك أو تواصل مع الدعم.');return;}
+  if(containsPhoneNumber(accountName)){showToast('اسم الحساب المسجل غير صالح. تواصل مع الدعم.');return;}
   if(!Object.entries(state.serviceQuantities||{}).some(([service,quantity])=>ALL_SERVICES.includes(service)&&Number(quantity)>0)){showToast('اختار خدمة واحدة على الأقل وحدد كميتها.');return;}
   if(!VALIDATORS.text(state.area,2,100)){showToast('اكتب المنطقة أو الحي من حرفين على الأقل.');document.getElementById('areaInput')?.focus();return;}
   if(!VALIDATORS.text(state.address,5,250)){showToast('اكتب العنوان بالتفصيل، من فضلك.');document.getElementById('addrInput')?.focus();return;}
-  if(!state.phone){showToast('اكتب رقم تليفونك.');document.getElementById('phoneInput')?.focus();return;}
-  if(!VALIDATORS.phone(state.phone)){showToast('رقم التليفون غير صحيح؛ لازم يكون 11 رقم ويبدأ بـ 01.');document.getElementById('phoneInput')?.focus();return;}
+  if(!accountPhone){showToast('رقم الهاتف غير موجود في بيانات حسابك. حدّث بيانات حسابك أو تواصل مع الدعم.');return;}
+  if(!VALIDATORS.phone(accountPhone)){showToast('رقم الهاتف المسجل في حسابك غير صحيح. حدّث بيانات حسابك أو تواصل مع الدعم.');return;}
   if(String(state.desc||'').trim().length<10&&!state.voiceRecordingData){showToast('اكتب وصف المشكلة أو سجّل فويس قبل إرسال الطلب.');document.getElementById('descInput')?.focus();return;}if(state.voiceRecording){showToast('استنى لحد ما التسجيل يخلص.');return;}
   try{
-    validateNoPhoneInCustomerFields({clientName:state.clientName,area:state.area,address:state.address,description:state.desc,budget:state.budget,complaintText:state.complaintText});
+    validateNoPhoneInCustomerFields({clientName:accountName,area:state.area,address:state.address,description:state.desc,budget:state.budget,complaintText:state.complaintText});
   }catch(error){showToast(error.message);return;}
   state.loading=true;render();
   try{
@@ -262,7 +264,7 @@ async function createOrder(){
     if(!services.length){showToast('اختار خدمة واحدة على الأقل وحدد كميتها.');state.loading=false;render();return;}
     const isFixedPrice=services.every(item=>CATEGORIES.find(category=>category.services.includes(item.service))?.servicePricingByName?.[item.service]?.pricingType==='fixed');
     const paymentMethod=state.paymentMethod||'cash';
-    const submission={clientName:state.clientName,service:services[0].service,services,area:state.area,address:state.address,phone:state.phone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,paymentMethod};
+    const submission={clientName:accountName,service:services[0].service,services,area:state.area,address:state.address,phone:accountPhone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,paymentMethod};
     const fingerprint=JSON.stringify(submission);
     if(state.pendingOrderFingerprint!==fingerprint){
       let saved=null;

@@ -7,11 +7,13 @@ async function openFanniUnifiedProfile(id) {
   if (modal) modal.remove();
   modal = document.createElement('div');
   modal.id = 'unified-fanni-profile';
-  modal.className = 'fixed inset-0 z-[125] bg-slate-950/75 p-2 sm:p-6 overflow-y-auto overflow-x-hidden';
+  modal.className = 'fixed inset-0 z-[140] bg-slate-950/75 p-2 sm:p-6 overflow-y-auto overflow-x-hidden';
   modal.innerHTML = '<div dir="rtl" class="w-full min-w-0 max-w-5xl mx-auto premium-panel box-border overflow-x-hidden p-3 sm:p-5 mt-2 sm:mt-4"><div class="flex justify-between"><strong>ملف الفني الموحد</strong><button data-close class="pill-btn soft-btn">إغلاق</button></div><p class="py-10 text-center">جاري تحميل بيانات الفني وسجلاته...</p></div>';
   document.body.appendChild(modal);
+  rememberAdminModal(modal);
   const profileImageUrls = [];
-  const close = () => { profileImageUrls.forEach(url => URL.revokeObjectURL(url)); modal.remove(); };
+  const close = () => { profileImageUrls.forEach(url => URL.revokeObjectURL(url)); closeAdminModal(modal); };
+  modal.__adminClose = close;
   modal.querySelector('[data-close]').addEventListener('click', close);
   modal.addEventListener('click', event => { if (event.target === modal) close(); });
   try {

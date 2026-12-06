@@ -19,10 +19,12 @@ async function openClientProfile(clientId) {
   if (modal) modal.remove();
   modal = document.createElement('div');
   modal.id = 'unified-client-profile';
-  modal.className = 'fixed inset-0 z-[120] bg-slate-950/70 p-2 sm:p-6 overflow-y-auto overflow-x-hidden';
+  modal.className = 'fixed inset-0 z-[140] bg-slate-950/70 p-2 sm:p-6 overflow-y-auto overflow-x-hidden';
   modal.innerHTML = '<div dir="rtl" class="w-full min-w-0 max-w-5xl mx-auto premium-panel box-border overflow-x-hidden p-3 sm:p-5 mt-2 sm:mt-4"><div class="flex justify-between gap-3"><div><h2 class="font-black text-lg">ملف العميل الموحد</h2><p class="text-xs text-slate-500 mt-1">جاري تحميل بيانات الحساب وسجلاته...</p></div><button type="button" data-close class="pill-btn soft-btn">إغلاق</button></div><div class="py-10 text-center text-sm">جاري التحميل...</div></div>';
   document.body.appendChild(modal);
-  const close = () => modal.remove();
+  rememberAdminModal(modal);
+  const close = () => closeAdminModal(modal);
+  modal.__adminClose = close;
   modal.querySelector('[data-close]').addEventListener('click', close);
   modal.addEventListener('click', event => { if (event.target === modal) close(); });
   try {
@@ -115,7 +117,9 @@ async function openAccountActivityReport() {
   modal.className = 'fixed inset-0 z-[130] bg-slate-950/75 p-3 sm:p-6 overflow-y-auto';
   modal.innerHTML = '<div class="max-w-6xl mx-auto premium-panel p-4 sm:p-5 mt-3"><div class="flex items-center justify-between gap-3"><div><h2 class="font-black text-lg">تقرير الأجهزة ونشاط الحسابات</h2><p class="text-xs text-slate-500 mt-1">ابحث وفلتر العملاء والفنيين حسب مصدر التسجيل ونسخة التطبيق وآخر نشاط.</p></div><button type="button" data-close class="pill-btn soft-btn">إغلاق</button></div><form id="account-activity-filter" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 my-4"><input id="activity-q" class="field" placeholder="الاسم أو رقم الهاتف"><select id="activity-role" class="field"><option value="all">العملاء والفنيون</option><option value="client">العملاء فقط</option><option value="fanni">الفنيون فقط</option></select><select id="activity-source" class="field"><option value="">كل مصادر الاستخدام</option><option value="app">التطبيق</option><option value="browser">المتصفح</option><option value="unknown">غير معروف / حساب قديم</option></select><input id="activity-version" class="field" placeholder="نسخة التطبيق مثل 1.0.16"><select id="activity-status" class="field"><option value="">كل حالات النشاط</option><option value="active">نشط خلال 30 يومًا</option><option value="inactive">غير نشط منذ 30 يومًا</option></select><button type="submit" class="pill-btn primary-pill sm:col-span-2 lg:col-span-5">بحث وتطبيق الفلاتر</button></form><div id="account-activity-results" class="space-y-2"><p class="py-8 text-center text-sm text-slate-500">حدد الفلاتر ثم اضغط بحث.</p></div></div>';
   document.body.appendChild(modal);
-  const close = () => modal.remove();
+  rememberAdminModal(modal);
+  const close = () => closeAdminModal(modal);
+  modal.__adminClose = close;
   modal.querySelector('[data-close]').addEventListener('click', close);
   modal.addEventListener('click', event => { if (event.target === modal) close(); });
   const form = modal.querySelector('#account-activity-filter');

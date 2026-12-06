@@ -11,6 +11,39 @@ function safeAdminRender(context='render'){
 const ADMIN_TAB_HISTORY=[];
 const ADMIN_LAST_VIEW_KEY='sonaaAdminLastView';
 const ADMIN_HISTORY_STATE_KEY='sonaaAdminView';
+const ADMIN_MODAL_HISTORY_KEY='sonaaAdminModal';
+let ADMIN_MODAL_MANUAL_BACK_PENDING=false;
+function rememberAdminModal(modal){
+ if(!modal||!modal.id||!window.history||!window.history.pushState)return;
+ const current=window.history.state||{};
+ const next={...current,[ADMIN_MODAL_HISTORY_KEY]:String(modal.id)};
+ try{
+  if(current[ADMIN_MODAL_HISTORY_KEY]===String(modal.id))window.history.replaceState(next,'',window.location.href);
+  else window.history.pushState(next,'',window.location.href);
+ }catch(_){}
+}
+function closeAdminModal(modal){
+ if(!modal)return false;
+ const modalId=String(modal.id||'');
+ if(modal.isConnected)modal.remove();
+ if(modalId&&window.history&&window.history.state&&window.history.state[ADMIN_MODAL_HISTORY_KEY]===modalId){
+  ADMIN_MODAL_MANUAL_BACK_PENDING=true;
+  try{window.history.back();}catch(_){ADMIN_MODAL_MANUAL_BACK_PENDING=false;}
+ }
+ return true;
+}
+function closeTopAdminModal(){
+ const modals=Array.from(document.querySelectorAll('#account-activity-report,#unified-client-profile,#unified-fanni-profile'));
+ const modal=modals[modals.length-1];
+ if(!modal)return false;
+ if(typeof modal.__adminClose==='function')modal.__adminClose();
+ else closeAdminModal(modal);
+ return true;
+}
+window.addEventListener('popstate',function(event){
+ if(ADMIN_MODAL_MANUAL_BACK_PENDING){ADMIN_MODAL_MANUAL_BACK_PENDING=false;event.stopImmediatePropagation?.();return;}
+ if(closeTopAdminModal()){event.stopImmediatePropagation?.();return;}
+});
 function currentAdminView(){
  return {tab:String(state.tab||'dashboard'),pageMode:state.pageMode==='section'?'section':'home'};
 }
@@ -46,6 +79,7 @@ function restoreAdminView(view){
  state.dropdowns={};
  state.pendingActions={};
  saveAdminLastView(tab,pageMode);
+ requestAdminScrollReset();
  render();
  if(pageMode==='section')void refreshCurrentTab();
  return true;
@@ -62,7 +96,7 @@ function setTab(t,scrollTarget='content',fromBack=false){
   if(!fromBack)rememberAdminView();
   state.filter='الكل';
  }
- state.tab=t;state.pageMode='section';saveAdminLastView(t,'section');state.dropdowns={};state.pendingActions={};safeAdminRender('setTab:'+t);
+ state.tab=t;state.pageMode='section';saveAdminLastView(t,'section');state.dropdowns={};state.pendingActions={};requestAdminScrollReset();safeAdminRender('setTab:'+t);
  if(t==='referrals')loadReferralManagement();else if(t==='profileEdits')loadFanniProfileEdits();else if(t==='fanniCardLedger')loadFanniCardLedger();else if(t==='orders')loadOrders();else if(t==='roles')loadAdminUsers();else if(t==='complaints')loadComplaints();else if(t==='services')loadServices();else if(t==='regions')loadRegions();else if(t==='pricing')loadPricing();else if(t==='settings')loadSettings();else if(t==='security')loadAuditLogs();else if(t==='pageVisits')loadPageVisits();else if(t==='notifications')loadNotificationHistory();else if(t==='support')loadSupportViolations();else if(t==='content')loadContent();else if(t==='topups'){applyTopupFilter();if(canReadTab('clientWallet'))loadClientTopups();}else if(t==='clients')loadClients();else if(t==='archive')loadArchive();else if(t==='clientWallet')loadClientTopups();else if(t==='commercePlans')loadCommerceCatalog();else if(t==='commerceSubscriptions')loadClientSubscriptions();else if(t==='commerceSubscriptionVisits')loadUnifiedSubscriptionVisits();else if(t==='store')loadStoreProducts();else if(t==='storeOrders')loadStoreOrders();else if(t==='wallets')render();else applyFilter();
  writeAdminHistoryState(false);
 }
@@ -70,11 +104,13 @@ function goAdminHome(){
  if(state.pageMode!=='home')rememberAdminView();
  state.pageMode='home';
  saveAdminLastView(state.tab||'dashboard','home');
+ requestAdminScrollReset();
  render();
  writeAdminHistoryState(false);
  return true;
 }
 function goBack(fromPopState=false,targetState=null){
+ if(closeTopAdminModal())return true;
  if(fromPopState){
   const target=targetState&&targetState[ADMIN_HISTORY_STATE_KEY];
   if(target&&restoreAdminView(target))return true;
