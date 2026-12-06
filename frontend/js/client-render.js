@@ -181,11 +181,6 @@ function render(){
           </div>
           <div class="mt-5 space-y-4">
             <div>
-              <label for="clientNameInput" class="text-[12px] font-extrabold mb-1.5 block">👤 اسم العميل</label>
-              <input id="clientNameInput" value="${escAttr(state.clientName)}" oninput="onClientNameInput(this.value)" maxlength="50" placeholder="اكتب اسمك بالكامل" class="field h-[50px] px-4 text-[13px] font-bold" autocomplete="name">
-              <p class="mt-1 text-[10px] text-slate-400">من حرفين إلى 50 حرفًا. ممنوع كتابة رقم تليفون في هذه الخانة.</p>
-            </div>
-            <div>
               <label class="text-[12px] font-extrabold mb-2 block">اختار خدمة أو أكثر</label>
               ${state.servicesLoading?'<p class="text-xs text-blue-700">جاري تحميل الخدمات...</p>':state.servicesError?'<button type="button" onclick="loadServices()" class="text-xs text-red-700">تعذر تحميل الخدمات — إعادة المحاولة</button>':`
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -210,16 +205,8 @@ function render(){
                 <span>🏠 العنوان بالتفصيل</span>
                 <span id="addrCounter" class="text-[10px] text-slate-400">${state.address.length}/250</span>
               </label>
-              <input id="addrInput" value="${escAttr(state.address)}" oninput="onAddressInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('phoneInput')?.focus()}" maxlength="250" placeholder="اسم الشارع، رقم العمارة، الدور أو علامة مميزة..." class="field h-[50px] px-4 text-[13px] font-bold" autocomplete="street-address">
+              <input id="addrInput" value="${escAttr(state.address)}" oninput="onAddressInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('descInput')?.focus()}" maxlength="250" placeholder="اسم الشارع، رقم العمارة، الدور أو علامة مميزة..." class="field h-[50px] px-4 text-[13px] font-bold" autocomplete="street-address">
               <p class="mt-1 text-[10px] text-slate-500">اكتب عنوان المكان فقط، من غير أرقام تليفونات.</p>
-            </div>
-            <div>
-              <label for="phoneInput" class="text-[12px] font-extrabold mb-1.5 flex justify-between gap-2">
-                <span>📞 رقم تليفونك</span>
-                <span id="phoneStatus" class="text-[10px] font-bold ${VALIDATORS.phone(state.phone)?'text-emerald-600':'text-slate-400'}">${VALIDATORS.phone(state.phone)?'✓ صحيح':'11 رقم يبدأ بـ 01'}</span>
-              </label>
-              <input id="phoneInput" value="${escAttr(state.phone)}" oninput="onPhoneInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('descInput')?.focus()}" inputmode="numeric" type="tel" maxlength="11" placeholder="01012345678" class="field h-[50px] px-4 text-[15px] font-bold tracking-widest" dir="ltr" autocomplete="tel">
-              <p class="mt-1 text-[10px] text-slate-500">دي الخانة الوحيدة المخصصة لرقم تليفونك.</p>
             </div>
             <p class="text-[11px] text-slate-600">السعر المعروض أجرة الخدمة فقط؛ وأي خامات لازمة سيتم توضيح تكلفتها وموافقتك عليها قبل استخدامها.</p>
             ${true?'<section class="rounded-2xl border border-blue-200 bg-blue-50/60 p-3 space-y-2"><h3 class="text-[12px] font-extrabold text-slate-900">طريقة الدفع *</h3><button type="button" aria-pressed="'+((state.paymentMethod||'cash')==='wallet')+'" onclick="state.paymentMethod=\'wallet\';render()" class="w-full rounded-xl border-2 p-3 text-right text-[14px] font-black transition '+((state.paymentMethod||'cash')==='wallet'?'border-blue-700 bg-blue-100 text-blue-950 ring-2 ring-blue-200':'border-slate-200 bg-white text-slate-700')+'">'+((state.paymentMethod||'cash')==='wallet'?'✓ ':'○ ')+'محفظة سات فيو</button><button type="button" aria-pressed="'+((state.paymentMethod||'cash')==='cash')+'" onclick="state.paymentMethod=\'cash\';render()" class="w-full rounded-xl border-2 p-3 text-right text-[14px] font-black transition '+((state.paymentMethod||'cash')==='cash'?'border-emerald-700 bg-emerald-100 text-emerald-950 ring-2 ring-emerald-200':'border-slate-200 bg-white text-slate-700')+'">'+((state.paymentMethod||'cash')==='cash'?'✓ ':'○ ')+'الدفع للفني</button></section>':''}
