@@ -10,8 +10,26 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Lucide Icons: primary CDN with a second source; inline fallback is provided below -->
+    <script>
+        (function () {
+            function loadLucide(src, fallbackSrc) {
+                const script = document.createElement('script');
+                script.src = src;
+                script.onload = function () {
+                    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                        window.lucide.createIcons();
+                    }
+                };
+                script.onerror = function () {
+                    if (fallbackSrc) loadLucide(fallbackSrc, null);
+                    else if (window.renderSatviewIconFallback) window.renderSatviewIconFallback();
+                };
+                document.head.appendChild(script);
+            }
+            loadLucide('https://cdn.jsdelivr.net/npm/lucide@latest', 'https://unpkg.com/lucide@latest');
+        })();
+    </script>
     <script>
         tailwind.config = {
             theme: {
@@ -563,8 +581,35 @@
     </footer>
 
     <script>
-        // تفعيل أيقونات Lucide
-        lucide.createIcons();
+        // تفعيل الأيقونات مع بديل داخلي إذا تعذر تحميل مكتبة Lucide من الإنترنت
+        window.renderSatviewIconFallback = function () {
+            const iconGlyphs = {
+                'satellite-dish': '📡', 'menu': '☰', 'layers': '▱', 'arrow-left': '←',
+                'user-check': '✓', 'wallet': '▣', 'shopping-bag': '▤', 'check-circle-2': '✓',
+                'cctv': '◉', 'monitor': '▣', 'shopping-cart': '🛒', 'disc': '◉',
+                'tv-2': '▣', 'video': '▶', 'plug': '⌁', 'calendar-check': '✓',
+                'check': '✓', 'tv': '▣', 'radio': '◉', 'tag': '◆', 'banknote': '▤',
+                'activity': '⌁', 'shield-check': '✓', 'smartphone': '▯',
+                'chevron-down': '⌄', 'globe': '◎'
+            };
+            document.querySelectorAll('[data-lucide]').forEach(function (node) {
+                const name = node.getAttribute('data-lucide');
+                node.textContent = iconGlyphs[name] || '•';
+                node.setAttribute('aria-hidden', 'true');
+                node.style.fontFamily = 'Arial, sans-serif';
+                node.style.fontWeight = '700';
+                node.style.lineHeight = '1';
+                node.style.display = 'inline-flex';
+                node.style.alignItems = 'center';
+                node.style.justifyContent = 'center';
+            });
+        };
+
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        } else {
+            window.renderSatviewIconFallback();
+        }
 
         // التحكم في قائمة الموبايل
         const mobileMenuBtn = document.getElementById('mobile-menu-btn');
