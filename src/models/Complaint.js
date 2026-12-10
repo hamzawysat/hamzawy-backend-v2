@@ -110,9 +110,8 @@ complaintSchema.index({
 });
 
 // تحديث وقت التعديل قبل الحفظ.
-complaintSchema.pre('save', function (next) {
+complaintSchema.pre('save', function () {
   this.updatedAt = new Date();
-  next();
 });
 
 module.exports = mongoose.model('Complaint', complaintSchema);
