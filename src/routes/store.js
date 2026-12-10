@@ -40,7 +40,7 @@ router.get('/media/:id', async (req, res, next) => {
     }).toArray();
     if (!files.length) return res.status(404).end();
     res.set({
-      'Content-Type': files[0].contentType || 'application/octet-stream',
+      'Content-Type': files[0].metadata?.contentType || files[0].contentType || 'application/octet-stream',
       'Content-Length': String(files[0].length),
       'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff'
