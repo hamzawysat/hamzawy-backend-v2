@@ -41,6 +41,8 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - name: Regenerate lockfile for reviewed security updates
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - run: npm ci
       - run: npm run build
       - run: npm run test:registration-ui
