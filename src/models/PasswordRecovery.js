@@ -34,10 +34,9 @@ const passwordRecoverySchema = new mongoose.Schema({
 passwordRecoverySchema.index({ status: 1, lastMessageAt: -1 });
 passwordRecoverySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-passwordRecoverySchema.pre('save', function(next) {
+passwordRecoverySchema.pre('save', function() {
   this.updatedAt = new Date();
   if (this.messages?.length) this.lastMessageAt = this.messages[this.messages.length - 1].createdAt || new Date();
-  next();
 });
 
 module.exports = mongoose.models.PasswordRecovery || mongoose.model('PasswordRecovery', passwordRecoverySchema);
