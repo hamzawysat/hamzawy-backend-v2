@@ -99,7 +99,7 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
       const extension = contentType === 'image/jpeg' ? '.jpg' : contentType === 'image/png' ? '.png' : '.webp';
       const upload = bucket.openUploadStream((isCategoryImage ? 'store-category-' : 'store-product-') + Date.now() + extension, {
         contentType,
-        metadata: { purpose, uploadedBy: String(req.user?._id || ''), createdAt: new Date() }
+        metadata: { purpose, contentType, uploadedBy: String(req.user?._id || ''), createdAt: new Date() }
       });
       const completed = new Promise((resolve, reject) => {
         upload.once('finish', resolve);

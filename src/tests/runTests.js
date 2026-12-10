@@ -82,11 +82,16 @@ async function run() {
       assert.equal(seniorDefaults.storeOrders.write, false, 'store orders must not gain write access beyond the existing store role default');
     });
 
-    mongo = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
+    mongo = await MongoMemoryReplSet.create({
+      binary: { version: '7.0.14' },
+      replSet: { count: 1, name: 'rs0', storageEngine: 'wiredTiger' }
+    });
     process.env.MONGO_URI = mongo.getUri('sonaa_test');
     app = require('../server');
     mongoose = require('mongoose');
     await mongoose.connect(process.env.MONGO_URI);
+    const topology = await mongoose.connection.db.admin().command({ hello: 1 });
+    assert.ok(topology.setName, 'integration tests must connect to a MongoDB replica-set member so transactions are supported');
     // Keep integration tests deterministic even when the model default enables maintenance.
     const AdminConfigForTests = require('../models/AdminConfig');
     const { resetMaintenanceCache } = require('../utils/maintenanceCache');

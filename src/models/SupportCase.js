@@ -30,10 +30,9 @@ const supportCaseSchema = new mongoose.Schema({
 supportCaseSchema.index({ status: 1, needsHuman: 1, lastMessageAt: -1 });
 supportCaseSchema.index({ ownerRole: 1, ownerId: 1, lastMessageAt: -1 });
 
-supportCaseSchema.pre('save', function (next) {
+supportCaseSchema.pre('save', function () {
   this.updatedAt = new Date();
   if (this.messages?.length) this.lastMessageAt = this.messages[this.messages.length - 1].createdAt || new Date();
-  next();
 });
 
 module.exports = mongoose.models.SupportCase || mongoose.model('SupportCase', supportCaseSchema);

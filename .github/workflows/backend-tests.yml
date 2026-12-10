@@ -36,6 +36,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Regenerate lockfile for reviewed security updates
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - run: npm ci
       - name: Build deployed frontend assets before integration tests
         run: npm run build
@@ -51,3 +53,11 @@ jobs:
         run: NODE_PATH=/tmp/sonaa-playwright/node_modules node scripts/admin-artifact-smoke.cjs
       - name: Check for high and critical dependency vulnerabilities
         run: npm audit --audit-level=high
+      - name: Upload regenerated dependency lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regenerated-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3

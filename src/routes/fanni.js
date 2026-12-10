@@ -142,7 +142,7 @@ router.post('/registration-media', async (req, res, next) => {
     const purpose = side === 'profile' ? 'fanni-profile-photo' : 'fanni-id-document';
     const upload = bucket.openUploadStream('fanni-' + (side === 'profile' ? 'profile' : 'id-' + side) + '-' + crypto.randomBytes(8).toString('hex') + extension, {
       contentType,
-      metadata: { purpose, side, uploadedAt: new Date() }
+      metadata: { purpose, side, contentType, uploadedAt: new Date() }
     });
     upload.end(buffer);
     await new Promise((resolve, reject) => { upload.once('finish', resolve); upload.once('error', reject); });
@@ -161,7 +161,7 @@ router.get('/admin/:id/identity/:side', auth('admin'), async (req, res, next) =>
     const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'media' });
     const files = await bucket.find({ _id: new mongoose.Types.ObjectId(fileId), 'metadata.purpose': 'fanni-id-document', 'metadata.side': req.params.side }).limit(1).toArray();
     if (!files.length) return res.status(404).end();
-    res.set({ 'Content-Type': files[0].contentType || 'application/octet-stream', 'Content-Length': String(files[0].length), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.set({ 'Content-Type': files[0].metadata?.contentType || files[0].contentType || (String(files[0].filename || '').toLowerCase().endsWith('.png') ? 'image/png' : String(files[0].filename || '').toLowerCase().endsWith('.jpg') || String(files[0].filename || '').toLowerCase().endsWith('.jpeg') ? 'image/jpeg' : String(files[0].filename || '').toLowerCase().endsWith('.webp') ? 'image/webp' : 'application/octet-stream'), 'Content-Length': String(files[0].length), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
     return bucket.openDownloadStream(new mongoose.Types.ObjectId(fileId)).on('error', next).pipe(res);
   } catch (err) { return next(err); }
 });
@@ -176,7 +176,7 @@ router.get('/me/photo', auth(), requireFanni, async (req, res, next) => {
     const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'media' });
     const files = await bucket.find({ _id: fanni.profilePhotoFileId, 'metadata.purpose': 'fanni-profile-photo' }).limit(1).toArray();
     if (!files.length) return res.status(404).end();
-    res.set({ 'Content-Type': files[0].contentType || 'application/octet-stream', 'Content-Length': String(files[0].length), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.set({ 'Content-Type': files[0].metadata?.contentType || files[0].contentType || (String(files[0].filename || '').toLowerCase().endsWith('.png') ? 'image/png' : String(files[0].filename || '').toLowerCase().endsWith('.jpg') || String(files[0].filename || '').toLowerCase().endsWith('.jpeg') ? 'image/jpeg' : String(files[0].filename || '').toLowerCase().endsWith('.webp') ? 'image/webp' : 'application/octet-stream'), 'Content-Length': String(files[0].length), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
     return bucket.openDownloadStream(fanni.profilePhotoFileId).on('error', next).pipe(res);
   } catch (err) { return next(err); }
 });
@@ -189,7 +189,7 @@ router.get('/:id/photo', async (req, res, next) => {
     const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'media' });
     const files = await bucket.find({ _id: fanni.profilePhotoFileId, 'metadata.purpose': 'fanni-profile-photo' }).limit(1).toArray();
     if (!files.length) return res.status(404).end();
-    res.set({ 'Content-Type': files[0].contentType || 'application/octet-stream', 'Content-Length': String(files[0].length), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.set({ 'Content-Type': files[0].metadata?.contentType || files[0].contentType || (String(files[0].filename || '').toLowerCase().endsWith('.png') ? 'image/png' : String(files[0].filename || '').toLowerCase().endsWith('.jpg') || String(files[0].filename || '').toLowerCase().endsWith('.jpeg') ? 'image/jpeg' : String(files[0].filename || '').toLowerCase().endsWith('.webp') ? 'image/webp' : 'application/octet-stream'), 'Content-Length': String(files[0].length), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     return bucket.openDownloadStream(fanni.profilePhotoFileId).on('error', next).pipe(res);
   } catch (err) { return next(err); }
 });
@@ -202,7 +202,7 @@ router.get('/admin/:id/photo', auth('admin'), async (req, res, next) => {
     const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'media' });
     const files = await bucket.find({ _id: fanni.profilePhotoFileId, 'metadata.purpose': 'fanni-profile-photo' }).limit(1).toArray();
     if (!files.length) return res.status(404).end();
-    res.set({ 'Content-Type': files[0].contentType || 'application/octet-stream', 'Content-Length': String(files[0].length), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.set({ 'Content-Type': files[0].metadata?.contentType || files[0].contentType || (String(files[0].filename || '').toLowerCase().endsWith('.png') ? 'image/png' : String(files[0].filename || '').toLowerCase().endsWith('.jpg') || String(files[0].filename || '').toLowerCase().endsWith('.jpeg') ? 'image/jpeg' : String(files[0].filename || '').toLowerCase().endsWith('.webp') ? 'image/webp' : 'application/octet-stream'), 'Content-Length': String(files[0].length), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
     return bucket.openDownloadStream(fanni.profilePhotoFileId).on('error', next).pipe(res);
   } catch (err) { return next(err); }
 });
@@ -292,10 +292,8 @@ router.post(
       try {
         await session.withTransaction(async () => {
           // Reserve the phone globally in the same transaction as account creation.
-          const [existingFanni, existingClient] = await Promise.all([
-            Fanni.findOne({ phone, role: 'fanni' }).select('_id').session(session),
-            Client.findOne({ phone }).select('_id').session(session)
-          ]);
+          const existingFanni = await Fanni.findOne({ phone, role: 'fanni' }).select('_id').session(session);
+          const existingClient = await Client.findOne({ phone }).select('_id').session(session);
           if (existingFanni || existingClient) throw new Error('PHONE_ALREADY_REGISTERED');
           const fanniId = new mongoose.Types.ObjectId();
           await PhoneIdentity.create([{ phone, ownerRole: 'fanni', ownerId: fanniId }], { session });
