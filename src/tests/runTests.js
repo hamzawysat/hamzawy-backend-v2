@@ -1830,7 +1830,7 @@ async function run() {
         assert.equal((await request(app).get(categoryImage.body.imageUrl)).status, 404, 'deleted category artwork must no longer be publicly served');
         const image = await request(app).get(uploaded.body.imageUrl);
         assert.equal(image.status, 200);
-        assert.equal(image.headers['content-type'], 'image/png', 'GridFS file metadata: ' + JSON.stringify(await new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'media' }).find({ _id: new mongoose.Types.ObjectId(uploaded.body.imageFileId) }).toArray()));
+        assert.equal(image.headers['content-type'], 'image/png');
         assert.equal(Number(image.headers['content-length']), pngSignature.length);
         const Fanni = require('../models/Fanni');
         const registeredFanni = await Fanni.findOne({ phone: '01012345681', role: 'fanni' });
