@@ -177,10 +177,8 @@ router.post('/register', async (req, res, next) => {
     try {
       await session.withTransaction(async () => {
         // Shared unique reservation prevents cross-role and concurrent signup races.
-        const [existingClient, existingFanni] = await Promise.all([
-          Client.findOne({ phone }).select('_id').session(session),
-          Fanni.findOne({ phone, role: 'fanni' }).select('_id').session(session)
-        ]);
+        const existingClient = await Client.findOne({ phone }).select('_id').session(session);
+        const existingFanni = await Fanni.findOne({ phone, role: 'fanni' }).select('_id').session(session);
         if (existingClient || existingFanni) throw new Error('PHONE_ALREADY_REGISTERED');
         const clientId = new mongoose.Types.ObjectId();
         await PhoneIdentity.create([{ phone, ownerRole: 'client', ownerId: clientId }], { session });
