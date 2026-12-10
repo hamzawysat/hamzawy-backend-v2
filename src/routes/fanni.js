@@ -292,10 +292,8 @@ router.post(
       try {
         await session.withTransaction(async () => {
           // Reserve the phone globally in the same transaction as account creation.
-          const [existingFanni, existingClient] = await Promise.all([
-            Fanni.findOne({ phone, role: 'fanni' }).select('_id').session(session),
-            Client.findOne({ phone }).select('_id').session(session)
-          ]);
+          const existingFanni = await Fanni.findOne({ phone, role: 'fanni' }).select('_id').session(session);
+          const existingClient = await Client.findOne({ phone }).select('_id').session(session);
           if (existingFanni || existingClient) throw new Error('PHONE_ALREADY_REGISTERED');
           const fanniId = new mongoose.Types.ObjectId();
           await PhoneIdentity.create([{ phone, ownerRole: 'fanni', ownerId: fanniId }], { session });
