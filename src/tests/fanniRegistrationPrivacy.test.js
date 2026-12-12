@@ -16,6 +16,9 @@ if (!route.includes('identityCardFrontFileId') || !route.includes('identityCardB
 if (!model.includes('identityReviewStatus') || !model.includes('needs_resubmission')) throw new Error('Identity review state and resubmission status must be persisted.');
 if (!identity.includes("createHmac('sha256'") || !identity.includes('aes-256-gcm')) throw new Error('National ID must be fingerprinted and encrypted at rest.');
 if (!adminProfiles.includes('fanni-registration-requests') || !adminProfiles.includes('decryptNationalId')) throw new Error('Administrators must have a private identity review endpoint.');
+if (!adminProfiles.includes("{ 'linkedTechnicians.fanniId': fanni._id }") || !adminProfiles.includes('new FanniCardLedger({ nationalIdHash')) throw new Error('Technician approval must recover linked legacy ledgers or create a protected ledger when missing.');
+if (!adminProfiles.includes('DUPLICATE_FANNI_CARD_REVIEW')) throw new Error('Technician approval must continue rejecting national IDs linked to another ledger.');
+if (!adminProfiles.includes('FANNI_CARD_LEDGER_MISMATCH')) throw new Error('Technician approval must not overwrite a shared ledger with a different national ID.');
 if (!route.includes("if (req.get('origin'))")) throw new Error('Browser-originated technician registration must be rejected.');
 if (!webAuth.includes('تسجيل الفنيين متاح من تطبيق ساتڤيو فقط')) throw new Error('Web registration submission must direct technicians to the app.');
 if (!webCore.includes('let forceTechnicianRegistration=false')) throw new Error('Registration deep links must not open the browser registration form.');

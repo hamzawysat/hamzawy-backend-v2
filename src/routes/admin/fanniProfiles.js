@@ -50,8 +50,12 @@ function createAdminFanniProfilesRouter({
       const rows = await Fanni.find({ role: 'fanni', archivedAt: null, status: 'قيد المراجعة', identityReviewStatus: { $in: ['pending', 'needs_resubmission'] } })
         .select('+identityCardFrontFileId +identityCardBackFileId +profilePhotoFileId').sort({ createdAt: 1 }).limit(MAX_LIST_LIMIT).lean();
       const ids = rows.map(item => item._id);
-      const ledgers = ids.length ? await FanniCardLedger.find({ fanniId: { $in: ids } }).select('+nationalIdEncrypted').lean() : [];
-      const byFanni = new Map(ledgers.map(item => [String(item.fanniId), item]));
+      const ledgers = ids.length ? await FanniCardLedger.find({ $or: [{ fanniId: { $in: ids } }, { 'linkedTechnicians.fanniId': { $in: ids } }] }).select('+nationalIdEncrypted').lean() : [];
+      const byFanni = new Map();
+      for (const ledger of ledgers) {
+        if (ledger.fanniId) byFanni.set(String(ledger.fanniId), ledger);
+        for (const linked of ledger.linkedTechnicians || []) if (linked.fanniId) byFanni.set(String(linked.fanniId), ledger);
+      }
       const requests = rows.map(item => {
         const ledger = byFanni.get(String(item._id));
         let nationalId = '';
@@ -76,16 +80,34 @@ function createAdminFanniProfilesRouter({
       if (!isValidNationalId(nationalId)) return res.status(400).json({ message: 'الرقم القومي يجب أن يكون صحيحًا ومكوّنًا من 14 رقمًا.' });
       const fanni = await Fanni.findOne({ _id: req.params.id, role: 'fanni', archivedAt: null, status: 'قيد المراجعة' });
       if (!fanni) return res.status(404).json({ message: 'طلب التسجيل غير موجود أو تمت مراجعته.' });
-      const ledger = await FanniCardLedger.findOne({ fanniId: fanni._id }).select('+nationalIdEncrypted');
-      if (!ledger) return res.status(409).json({ message: 'سجل الرقم القومي غير موجود. أعد إرسال بيانات البطاقة.' });
+      let ledger = await FanniCardLedger.findOne({ $or: [{ fanniId: fanni._id }, { 'linkedTechnicians.fanniId': fanni._id }] }).select('+nationalIdEncrypted');
       const nationalIdHash = cardHash(nationalId);
-      const duplicate = await FanniCardLedger.findOne({ nationalIdHash, _id: { $ne: ledger._id } }).select('_id');
-      if (duplicate) return res.status(409).json({ code: 'DUPLICATE_FANNI_CARD_REVIEW', message: 'الرقم القومي مرتبط بسجل فني آخر. يلزم فحص سجل التكرار قبل الموافقة.' });
-      ledger.nationalIdHash = nationalIdHash;
-      ledger.nationalIdEncrypted = encryptNationalId(nationalId);
-      ledger.fanniName = value.name;
-      ledger.extractedName = value.name;
-      ledger.status = 'مسجلة';
+      const duplicate = await FanniCardLedger.findOne({ nationalIdHash }).select('_id fanniId linkedTechnicians');
+      if (duplicate && (!ledger || String(duplicate._id) !== String(ledger._id))) {
+        return res.status(409).json({ code: 'DUPLICATE_FANNI_CARD_REVIEW', message: 'الرقم القومي مرتبط بسجل فني آخر. يلزم فحص سجل التكرار قبل الموافقة.' });
+      }
+      if (!ledger) {
+        // Repair legacy/incomplete registrations only after manual comparison with both card sides.
+        ledger = new FanniCardLedger({ nationalIdHash, nationalIdEncrypted: encryptNationalId(nationalId), fanniId: fanni._id,
+          fanniName: value.name, extractedName: value.name,
+          linkedTechnicians: [{ fanniId: fanni._id, name: value.name, phone: fanni.phone }], status: 'مسجلة' });
+      } else {
+        const alreadyLinked = (ledger.linkedTechnicians || []).some(item => String(item.fanniId || '') === String(fanni._id));
+        if (!ledger.fanniId && !alreadyLinked) {
+          ledger.fanniId = fanni._id;
+          ledger.fanniName = value.name;
+          ledger.extractedName = value.name;
+        } else if (alreadyLinked && ledger.nationalIdHash !== nationalIdHash) {
+          return res.status(409).json({ code: 'FANNI_CARD_LEDGER_MISMATCH', message: 'الرقم القومي المدخل لا يطابق سجل البطاقة المرتبط بهذا الفني. راجع الرقم أو أعد إرسال صور البطاقة.' });
+        } else if (String(ledger.fanniId || '') === String(fanni._id)) {
+          ledger.fanniName = value.name;
+          ledger.extractedName = value.name;
+        }
+        ledger.nationalIdHash = nationalIdHash;
+        ledger.nationalIdEncrypted = encryptNationalId(nationalId);
+        ledger.status = 'مسجلة';
+        if (!alreadyLinked) ledger.linkedTechnicians.push({ fanniId: fanni._id, name: value.name, phone: fanni.phone });
+      }
       await ledger.save();
       fanni.name = value.name;
       fanni.status = 'معتمد';
