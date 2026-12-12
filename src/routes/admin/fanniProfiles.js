@@ -92,14 +92,21 @@ function createAdminFanniProfilesRouter({
           fanniName: value.name, extractedName: value.name,
           linkedTechnicians: [{ fanniId: fanni._id, name: value.name, phone: fanni.phone }], status: 'مسجلة' });
       } else {
+        const alreadyLinked = (ledger.linkedTechnicians || []).some(item => String(item.fanniId || '') === String(fanni._id));
+        if (!ledger.fanniId && !alreadyLinked) {
+          ledger.fanniId = fanni._id;
+          ledger.fanniName = value.name;
+          ledger.extractedName = value.name;
+        } else if (alreadyLinked && ledger.nationalIdHash !== nationalIdHash) {
+          return res.status(409).json({ code: 'FANNI_CARD_LEDGER_MISMATCH', message: 'الرقم القومي المدخل لا يطابق سجل البطاقة المرتبط بهذا الفني. راجع الرقم أو أعد إرسال صور البطاقة.' });
+        } else if (String(ledger.fanniId || '') === String(fanni._id)) {
+          ledger.fanniName = value.name;
+          ledger.extractedName = value.name;
+        }
         ledger.nationalIdHash = nationalIdHash;
         ledger.nationalIdEncrypted = encryptNationalId(nationalId);
-        ledger.fanniId = fanni._id;
-        ledger.fanniName = value.name;
-        ledger.extractedName = value.name;
         ledger.status = 'مسجلة';
-        const linked = (ledger.linkedTechnicians || []).some(item => String(item.fanniId || '') === String(fanni._id));
-        if (!linked) ledger.linkedTechnicians.push({ fanniId: fanni._id, name: value.name, phone: fanni.phone });
+        if (!alreadyLinked) ledger.linkedTechnicians.push({ fanniId: fanni._id, name: value.name, phone: fanni.phone });
       }
       await ledger.save();
       fanni.name = value.name;
