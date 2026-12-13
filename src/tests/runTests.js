@@ -4488,6 +4488,22 @@ async function run() {
     });
 
 
+  await test('client completion modal and admin completion action are wired to the guarded settlement flow', async () => {
+    const account = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-account.js'), 'utf8');
+    const clientActions = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-actions.js'), 'utf8');
+    const adminOrdersRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin/orders-render.js'), 'utf8');
+    const adminActions = fs.readFileSync(path.join(__dirname, '../../frontend/js/admin-entity-actions.js'), 'utf8');
+    const adminRoute = fs.readFileSync(path.join(__dirname, '../routes/admin/orders.js'), 'utf8');
+    assert.ok(account.includes('showPendingCompletionModal()'), 'customer order loading must trigger the pending-completion modal');
+    assert.ok(account.includes('role="dialog"') && account.includes('الفني أعلن انتهاء الخدمة'), 'customer modal must be accessible and explain the completion request');
+    assert.ok(account.includes("order.status==='بانتظار تأكيد العميل'&&order.completionDeclaredAt&&!order.clientConfirmedAt"), 'modal must only target unconfirmed technician completion declarations');
+    assert.ok(clientActions.includes('confirmClientCompletion(sn,fromModal=false)'), 'modal confirmation must reuse the existing customer confirmation API flow');
+    assert.ok(adminOrdersRender.includes("setPendingAction('${menuKey}','complete','تأكيد إنهاء الخدمة بواسطة الإدارة')"), 'admin order actions must expose completion confirmation');
+    assert.ok(adminActions.includes('/confirm-completion'), 'admin action must call the dedicated completion endpoint');
+    assert.ok(adminRoute.includes("router.post('/orders/:sn/confirm-completion', auth('admin')"), 'admin completion endpoint must require admin authentication');
+    assert.ok(adminRoute.includes("idempotencyKey: 'technician-settlement:' + String(order._id)"), 'admin settlement must reuse the unique transaction key to prevent duplicate payouts');
+    assert.ok(adminRoute.includes("order.warrantyExpiresAt = new Date(confirmedAt.getTime() + 14 * 24 * 60 * 60 * 1000)"), 'admin confirmation must start the 14-day warranty');
+  });
   await test('client service request shows clear prices, live quantity calculator, and visibly selected short payment options', async () => {
     const clientRender = fs.readFileSync(path.join(__dirname, '../../frontend/js/client-render.js'), 'utf8');
     assert.ok(clientRender.includes('تكلفة الخدمة:'), 'service request cards must label the amount as service cost');
