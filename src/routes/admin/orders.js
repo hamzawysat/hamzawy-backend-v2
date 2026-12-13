@@ -185,11 +185,21 @@ router.post('/orders/:sn/archive', auth('admin'), validate(Joi.object({
     if (!['تم الانتهاء', 'منتهي', 'ملغي'].includes(order.status) || order.status === 'بانتظار تأكيد العميل' || order.clientPaymentStatus === 'held') {
       return res.status(409).json({ message: 'لا يمكن أرشفة طلب غير نهائي أو مرتبط بمبلغ محجوز؛ أكمل دورة الطلب أو سوِّ المبلغ أولًا.' });
     }
-    order.status = 'مؤرشف';
-    order.adminActionNote = String(req.body.reason || 'أرشفة إدارية').trim().slice(0, 500);
-    order.adminActionAt = new Date();
-    order.adminActionBy = adminName(req);
-    await order.save();
+    const archivedAt = new Date();
+    const archivedOrder = await Order.findOneAndUpdate({
+      _id: order._id,
+      status: { $in: ['تم الانتهاء', 'منتهي', 'ملغي'] },
+      clientPaymentStatus: { $ne: 'held' }
+    }, {
+      $set: {
+        status: 'مؤرشف',
+        adminActionNote: String(req.body.reason || 'أرشفة إدارية').trim().slice(0, 500),
+        adminActionAt: archivedAt,
+        adminActionBy: adminName(req)
+      }
+    }, { new: true, runValidators: true });
+    if (!archivedOrder) return res.status(409).json({ message: 'تغيرت حالة الطلب أو أصبح مرتبطًا بمبلغ محجوز؛ لم تتم الأرشفة.' });
+    Object.assign(order, archivedOrder.toObject());
     await dismissOrderNotifications(order._id, order.sn, order);
     await writeAdminAudit(req, 'أرشفة طلب', 'orders', sn, `reason=${order.adminActionNote}`);
     return res.json({ message: 'تمت أرشفة الطلب', order: { sn: order.sn, status: order.status } });
@@ -216,7 +226,7 @@ router.post('/orders/bulk-delete', auth('admin'), validate(Joi.object({
       if (hasFinancialTransaction) { skipped.push({ sn, reason: 'مرتبط بحركة مالية؛ لم يُحذف حفاظًا على السجل المالي' }); continue; }
       const deleted = await Order.deleteOne({
         _id: order._id, status: 'قيد المراجعة', commissionCharged: { $ne: true },
-        assignedFanni: { $in: [null] },
+        assignedFanni: { $in: [null] }, clientPaymentStatus: { $ne: 'held' },
         $or: [{ offers: { $exists: false } }, { offers: { $size: 0 } }]
       });
       if (deleted.deletedCount === 1) deletedSns.push(sn);
