@@ -35,7 +35,7 @@ function createOrderLifecycleRouter({
   // Serialize technician acceptances through the technician document so two
   // concurrent transactions cannot reserve jobs in different areas.
   function normalizeWorkArea(value) {
-    return String(value || '').normalize('NFKC').trim().toLocaleLowerCase('ar-EG').replace(/\\s+/g, ' ');
+    return String(value || '').normalize('NFKC').trim().toLocaleLowerCase('ar-EG').replace(/\s+/g, ' ');
   }
 
   async function ensureSameAreaForActiveOrders(fanniId, requestedArea, session) {
