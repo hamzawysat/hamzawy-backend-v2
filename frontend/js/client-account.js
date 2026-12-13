@@ -244,10 +244,42 @@ async function initializeClientAccount(){
     render();
   }
 }
+function dismissPendingCompletionModal(sn){
+  const code=String(sn||'').trim().toUpperCase();
+  try{sessionStorage.setItem('satview_completion_modal_dismissed:'+code,'1');}catch(_){}
+  document.getElementById('client-completion-confirm-modal')?.remove();
+}
+function showPendingCompletionModal(){
+  if(!state.accountToken||!state.account||document.getElementById('client-completion-confirm-modal'))return;
+  const pending=(state.myOrders||[]).find(order=>order.status==='بانتظار تأكيد العميل'&&order.completionDeclaredAt&&!order.clientConfirmedAt);
+  if(!pending)return;
+  const sn=String(pending.sn||'').trim().toUpperCase();
+  try{if(sessionStorage.getItem('satview_completion_modal_dismissed:'+sn)==='1')return;}catch(_){}
+  const overlay=document.createElement('div');
+  overlay.id='client-completion-confirm-modal';
+  overlay.className='fixed inset-0 z-[10050] flex items-center justify-center bg-slate-950/70 p-4';
+  overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="client-completion-modal-title" class="w-full max-w-md rounded-3xl border border-amber-200 bg-white p-5 text-right shadow-2xl">'+
+    '<div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-3xl">✓</div>'+
+    '<h2 id="client-completion-modal-title" class="text-center text-lg font-black text-slate-900">الفني أعلن انتهاء الخدمة</h2>'+
+    '<p class="mt-3 text-sm font-bold leading-7 text-slate-700">طلبك <b dir="ltr">'+escHtml(sn)+'</b> بانتظار تأكيدك. راجع الخدمة، ثم أكد الاستلام حتى يبدأ ضمان الإصلاح لمدة 14 يومًا ويستطيع الفني استقبال شغلانات جديدة.</p>'+
+    '<div class="mt-4 grid gap-2">'+
+      '<button type="button" data-completion-action="confirm" class="w-full rounded-xl bg-emerald-700 p-3 text-sm font-extrabold text-white">تأكيد استلام الخدمة وبدء الضمان</button>'+
+      '<button type="button" data-completion-action="later" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-extrabold text-slate-700">سأراجع الطلب لاحقًا</button>'+
+      '<button type="button" data-completion-action="details" class="w-full rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm font-extrabold text-blue-800">عرض تفاصيل الطلب</button>'+
+    '</div></section>';
+  overlay.addEventListener('click',event=>{
+    const action=event.target.closest('[data-completion-action]')?.dataset.completionAction;
+    if(!action)return;
+    if(action==='later'){dismissPendingCompletionModal(sn);return;}
+    if(action==='details'){dismissPendingCompletionModal(sn);openAccountOrder(sn);return;}
+    if(action==='confirm'){overlay.remove();void confirmClientCompletion(sn,true);}
+  });
+  document.body.appendChild(overlay);
+}
 async function loadMyOrders(showLoading=true){
   if(!state.accountToken||!state.account)return;
   if(showLoading){state.accountOrdersLoading=true;render();}
-  try{var d=await API.getMyOrders();state.myOrders=Array.isArray(d.orders)?d.orders:[];}
+  try{var d=await API.getMyOrders();state.myOrders=Array.isArray(d.orders)?d.orders:[];showPendingCompletionModal();}
   catch(error){showToast(error.message||'تعذر تحميل طلباتك.');}
   finally{state.accountOrdersLoading=false;if(showLoading)render();}
 }
