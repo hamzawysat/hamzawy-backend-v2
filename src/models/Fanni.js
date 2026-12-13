@@ -144,6 +144,8 @@ const fanniSchema = new mongoose.Schema({
   archivedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Fanni', default: null },
   archivedByName: { type: String, trim: true, maxlength: 120, default: '' },
   archiveReason: { type: String, trim: true, maxlength: 1000, default: '' },
+  // Monotonic write lock used to serialize concurrent order acceptances.
+  orderAcceptanceLockVersion: { type: Number, default: 0, min: 0 },
   // Technician can pause new opportunities without affecting assigned jobs or chats.
   acceptingOrders: { type: Boolean, default: true, index: true },
   rejectionReason: { type: String, maxlength: 500 },
