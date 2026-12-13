@@ -88,7 +88,7 @@ router.post('/orders/:sn/confirm-completion', auth('admin'), async (req, res, ne
   let settlement = null;
   try {
     const sn = String(req.params.sn || '').trim().toUpperCase();
-    if (!/^SN\\d{6}$/.test(sn)) return res.status(400).json({ message: 'كود الطلب غير صالح' });
+    if (!/^SN\d{6}$/.test(sn)) return res.status(400).json({ message: 'كود الطلب غير صالح' });
     session = await mongoose.startSession();
     session.startTransaction();
     const order = await Order.findOne({ sn }).session(session);
