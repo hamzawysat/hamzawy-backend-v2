@@ -2913,9 +2913,9 @@ async function run() {
       assert.ok(pendingConfirmationOrder.completionDeclaredAt, 'technician completion must be timestamped for the customer confirmation flow');
       assert.equal((await Fanni.findById(fanni._id).lean()).walletBalance, 930, 'technician wallet must not be credited before customer confirmation');
       const completedJobsBeforeConfirmation = Number((await Fanni.findById(fanni._id).lean()).stats?.completedJobs || 0);
-      const blockedSecondOffer = await request(app).post('/api/orders/SN999999/offer')
+      const unavailableSecondOffer = await request(app).post('/api/orders/SN999999/offer')
         .set('Authorization', 'Bearer ' + fanniToken).send({ price: 700, message: 'عرض أثناء انتظار تأكيد العميل' });
-      assert.equal(blockedSecondOffer.status, 409, 'technician must remain blocked from new offers while customer confirmation is pending');
+      assert.equal(unavailableSecondOffer.status, 404, 'unknown order must remain unavailable; pending confirmation is now an active same-area assignment, not a blanket ban');
       const duplicateCompletion = await request(app).post('/api/orders/' + order.sn + '/complete')
         .set('Authorization', 'Bearer ' + fanniToken).send({});
       assert.equal(duplicateCompletion.status, 409, 'technician cannot complete a pending-confirmation order twice');
