@@ -29,9 +29,9 @@ assert.notEqual(adminStoreLimiter, -1, 'admin store media must have a dedicated 
 assert.notEqual(adminStoreMount, -1, 'admin store upload limiter must be mounted');
 assert.notEqual(adminStoreParser, -1, 'admin store raw parser must remain enabled');
 assert.ok(adminStoreLimiter < adminStoreMount && adminStoreMount < adminStoreParser, 'admin store limiter must run before raw body parsing');
-assert.match(server.slice(adminStoreLimiter, adminStoreMount), /windowMs:\\s*15\\s*\\*\\s*60\\s*\\*\\s*1000/);
-assert.match(server.slice(adminStoreLimiter, adminStoreMount), /limit:\\s*20/);
-assert.match(server.slice(adminStoreLimiter, adminStoreMount), /standardHeaders:\\s*true/);
-assert.match(server.slice(adminStoreLimiter, adminStoreMount), /legacyHeaders:\\s*false/);
+assert.match(server.slice(adminStoreLimiter, adminStoreMount), /windowMs:\s*15\s*\\*\s*60\s*\\*\s*1000/);
+assert.match(server.slice(adminStoreLimiter, adminStoreMount), /limit:\s*20/);
+assert.match(server.slice(adminStoreLimiter, adminStoreMount), /standardHeaders:\s*true/);
+assert.match(server.slice(adminStoreLimiter, adminStoreMount), /legacyHeaders:\s*false/);
 
 console.log('Registration and admin store upload rate-limit tests passed.');
