@@ -3564,6 +3564,202 @@ async function run() {
       }
     });
 
+    await test('concurrent wallet acceptance across two orders cannot overspend the customer balance', async () => {
+      const { ALL_SERVICES } = require('../config/professions');
+      const Service = require('../models/Service');
+      const Fanni = require('../models/Fanni');
+      const Client = require('../models/Client');
+      const Order = require('../models/Order');
+      const WalletTransaction = require('../models/WalletTransaction');
+      const jwt = require('jsonwebtoken');
+      const service = ALL_SERVICES[0];
+      let serviceDoc = await Service.findOne({ name: service });
+      const originalService = serviceDoc ? {
+        pricingType: serviceDoc.pricingType, priceMin: serviceDoc.priceMin, priceMax: serviceDoc.priceMax,
+        category: serviceDoc.category, isActive: serviceDoc.isActive
+      } : null;
+      const clientBefore = await Client.findById(clientId).lean();
+      const technicians = [];
+      const orderIds = [];
+      const suffix = String(Date.now());
+      const tokenFor = user => jwt.sign({
+        id: String(user._id), role: 'fanni', tokenVersion: Number(user.tokenVersion || 0)
+      }, process.env.JWT_SECRET, { expiresIn: '30d' });
+      try {
+        if (!serviceDoc) {
+          serviceDoc = await Service.create({
+            name: service, category: 'اختبار سباق المحفظة', isActive: true,
+            pricingType: 'fixed', priceMin: 300, priceMax: 300
+          });
+        } else {
+          serviceDoc.pricingType = 'fixed';
+          serviceDoc.priceMin = 300;
+          serviceDoc.priceMax = 300;
+          await serviceDoc.save();
+        }
+        await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 300, walletFrozen: false } });
+        for (let i = 0; i < 2; i++) {
+          const created = await request(app).post('/api/orders').set('Authorization', 'Bearer ' + clientToken)
+            .send({
+              service, area: 'المعادي', address: 'عنوان اختبار سباق المحفظة ' + i,
+              description: 'اختبار تنافس طلبين على رصيد يكفي طلبًا واحدًا فقط.',
+              paymentMethod: 'wallet', idempotencyKey: 'wallet-last-balance-' + suffix + '-' + i
+            });
+          assert.equal(created.status, 201, JSON.stringify(created.body));
+          const order = await Order.findOne({ sn: created.body.sn });
+          assert.ok(order);
+          order.status = 'تم النشر';
+          order.expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+          await order.save();
+          orderIds.push(order._id);
+        }
+        for (let i = 0; i < 2; i++) {
+          technicians.push(await Fanni.create({
+            name: 'فني سباق المحفظة ' + i, phone: '0101888' + suffix.slice(-6) + i,
+            passwordHash: 'test-hash', role: 'fanni', status: 'معتمد',
+            specialties: [service], areas: ['المعادي'], walletBalance: 1000, acceptingOrders: true,
+            technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
+          }));
+        }
+        const orders = await Order.find({ _id: { $in: orderIds } }).sort({ createdAt: 1 }).lean();
+        assert.equal(orders.length, 2);
+        const attempts = await Promise.all(orders.map((order, index) =>
+          request(app).post('/api/orders/' + order.sn + '/direct-accept')
+            .set('Authorization', 'Bearer ' + tokenFor(technicians[index])).send({})
+        ));
+        assert.equal(attempts.filter(item => item.status === 200).length, 1,
+          'exactly one order may reserve the only available 300 EGP');
+        assert.equal(attempts.filter(item => item.status === 409).length, 1,
+          'the other acceptance must fail as a conflict/insufficient-balance response');
+        const persisted = await Order.find({ _id: { $in: orderIds } }).lean();
+        const winners = persisted.filter(item => item.clientPaymentStatus === 'held');
+        const losers = persisted.filter(item => item.clientPaymentStatus !== 'held');
+        assert.equal(winners.length, 1);
+        assert.equal(losers.length, 1);
+        assert.ok(!losers[0].assignedFanni);
+        assert.equal(Number((await Client.findById(clientId).lean()).walletBalance), 0,
+          'the wallet must not become negative');
+        assert.equal(await WalletTransaction.countDocuments({ order: { $in: orderIds }, type: 'client_escrow_hold' }), 1);
+        assert.equal(await WalletTransaction.countDocuments({ order: { $in: orderIds }, type: 'commission' }), 1);
+        assert.equal(await WalletTransaction.countDocuments({ order: losers[0]._id }), 0,
+          'the losing order must have no financial ledger entries');
+        const commission = await WalletTransaction.findOne({ order: winners[0]._id, type: 'commission' }).lean();
+        const winner = technicians.find(item => String(item._id) === String(winners[0].assignedFanni));
+        const loser = technicians.find(item => String(item._id) !== String(winners[0].assignedFanni));
+        assert.ok(commission);
+        assert.equal(Number((await Fanni.findById(winner._id).lean()).walletBalance), 1000 + Number(commission.amount));
+        assert.equal(Number((await Fanni.findById(loser._id).lean()).walletBalance), 1000,
+          'the technician whose order lost must not be charged commission');
+      } finally {
+        if (orderIds.length) {
+          await WalletTransaction.deleteMany({ order: { $in: orderIds } });
+          await Order.deleteMany({ _id: { $in: orderIds } });
+        }
+        for (const technician of technicians) await Fanni.deleteOne({ _id: technician._id });
+        await Client.updateOne({ _id: clientId }, {
+          $set: { walletBalance: Number(clientBefore.walletBalance || 0), walletFrozen: Boolean(clientBefore.walletFrozen) }
+        });
+        if (originalService) await Service.updateOne({ _id: serviceDoc._id }, { $set: originalService });
+        else if (serviceDoc) await Service.deleteOne({ _id: serviceDoc._id });
+      }
+    });
+
+    await test('simultaneous customer completion confirmations settle once and preserve the original warranty', async () => {
+      const { ALL_SERVICES } = require('../config/professions');
+      const Service = require('../models/Service');
+      const Fanni = require('../models/Fanni');
+      const Client = require('../models/Client');
+      const Order = require('../models/Order');
+      const WalletTransaction = require('../models/WalletTransaction');
+      const jwt = require('jsonwebtoken');
+      const service = ALL_SERVICES[0];
+      let serviceDoc = await Service.findOne({ name: service });
+      const originalService = serviceDoc ? {
+        pricingType: serviceDoc.pricingType, priceMin: serviceDoc.priceMin, priceMax: serviceDoc.priceMax,
+        category: serviceDoc.category, isActive: serviceDoc.isActive
+      } : null;
+      const clientBefore = await Client.findById(clientId).lean();
+      let technician = null;
+      let orderId = null;
+      const suffix = String(Date.now());
+      try {
+        if (!serviceDoc) {
+          serviceDoc = await Service.create({
+            name: service, category: 'اختبار تأكيد الاستلام', isActive: true,
+            pricingType: 'fixed', priceMin: 300, priceMax: 300
+          });
+        } else {
+          serviceDoc.pricingType = 'fixed';
+          serviceDoc.priceMin = 300;
+          serviceDoc.priceMax = 300;
+          await serviceDoc.save();
+        }
+        await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 300, walletFrozen: false } });
+        technician = await Fanni.create({
+          name: 'فني اختبار تأكيد متزامن', phone: '0101777' + suffix.slice(-4),
+          passwordHash: 'test-hash', role: 'fanni', status: 'معتمد',
+          specialties: [service], areas: ['المعادي'], walletBalance: 1000, acceptingOrders: true,
+          technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
+        });
+        const technicianToken = jwt.sign({
+          id: String(technician._id), role: 'fanni', tokenVersion: Number(technician.tokenVersion || 0)
+        }, process.env.JWT_SECRET, { expiresIn: '30d' });
+        const created = await request(app).post('/api/orders').set('Authorization', 'Bearer ' + clientToken)
+          .send({
+            service, area: 'المعادي', address: 'عنوان اختبار تأكيد الاستلام',
+            description: 'اختبار تأكيد العميل مرتين بالتزامن ومنع تكرار التسوية.',
+            paymentMethod: 'wallet', idempotencyKey: 'concurrent-confirm-' + suffix
+          });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const order = await Order.findOne({ sn: created.body.sn });
+        assert.ok(order);
+        orderId = order._id;
+        order.status = 'تم النشر';
+        order.expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+        await order.save();
+        const accepted = await request(app).post('/api/orders/' + order.sn + '/direct-accept')
+          .set('Authorization', 'Bearer ' + technicianToken).send({});
+        assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+        const completed = await request(app).post('/api/orders/' + order.sn + '/complete')
+          .set('Authorization', 'Bearer ' + technicianToken).send({});
+        assert.equal(completed.status, 200, JSON.stringify(completed.body));
+        const [first, second] = await Promise.all([
+          request(app).post('/api/orders/' + order.sn + '/confirm-completion').set('Authorization', 'Bearer ' + clientToken).send({}),
+          request(app).post('/api/orders/' + order.sn + '/confirm-completion').set('Authorization', 'Bearer ' + clientToken).send({})
+        ]);
+        assert.ok([200, 409].includes(first.status), JSON.stringify(first.body));
+        assert.ok([200, 409].includes(second.status), JSON.stringify(second.body));
+        assert.ok([first, second].some(item => item.status === 200),
+          'at least one concurrent confirmation must complete successfully');
+        const persisted = await Order.findById(orderId).lean();
+        assert.equal(persisted.clientPaymentStatus, 'settled');
+        assert.ok(persisted.clientConfirmedAt);
+        assert.equal(persisted.warrantyExpiresAt.getTime() - persisted.warrantyStartsAt.getTime(), 14 * 24 * 60 * 60 * 1000);
+        assert.equal(await WalletTransaction.countDocuments({ order: orderId, type: 'client_escrow_hold' }), 1);
+        assert.equal(await WalletTransaction.countDocuments({ order: orderId, type: 'commission' }), 1);
+        assert.equal(await WalletTransaction.countDocuments({ order: orderId, type: 'technician_settlement' }), 1,
+          'two simultaneous confirmations must produce only one settlement ledger entry');
+        const settlement = await WalletTransaction.findOne({ order: orderId, type: 'technician_settlement' }).lean();
+        const commission = await WalletTransaction.findOne({ order: orderId, type: 'commission' }).lean();
+        assert.equal(Number(settlement.amount), 300);
+        assert.equal(Number((await Fanni.findById(technician._id).lean()).walletBalance),
+          1000 + Number(commission.amount) + 300,
+          'technician must receive the held amount once, after one commission deduction');
+        assert.equal(Number((await Client.findById(clientId).lean()).walletBalance), 0);
+      } finally {
+        if (orderId) {
+          await WalletTransaction.deleteMany({ order: orderId });
+          await Order.deleteOne({ _id: orderId });
+        }
+        if (technician) await Fanni.deleteOne({ _id: technician._id });
+        await Client.updateOne({ _id: clientId }, {
+          $set: { walletBalance: Number(clientBefore.walletBalance || 0), walletFrozen: Boolean(clientBefore.walletFrozen) }
+        });
+        if (originalService) await Service.updateOne({ _id: serviceDoc._id }, { $set: originalService });
+        else if (serviceDoc) await Service.deleteOne({ _id: serviceDoc._id });
+      }
+    });
+
     await test('cash-selected orders stay wallet-neutral for base price and every price increase', async () => {
       const { ALL_SERVICES } = require('../config/professions');
       const Fanni = require('../models/Fanni');
