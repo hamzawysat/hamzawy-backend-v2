@@ -199,7 +199,10 @@ router.post('/orders/:sn/archive', auth('admin'), validate(Joi.object({
       }
     }, { new: true, runValidators: true });
     if (!archivedOrder) return res.status(409).json({ message: 'تغيرت حالة الطلب أو أصبح مرتبطًا بمبلغ محجوز؛ لم تتم الأرشفة.' });
-    Object.assign(order, archivedOrder.toObject());
+    order.status = archivedOrder.status;
+    order.adminActionNote = archivedOrder.adminActionNote;
+    order.adminActionAt = archivedOrder.adminActionAt;
+    order.adminActionBy = archivedOrder.adminActionBy;
     await dismissOrderNotifications(order._id, order.sn, order);
     await writeAdminAudit(req, 'أرشفة طلب', 'orders', sn, `reason=${order.adminActionNote}`);
     return res.json({ message: 'تمت أرشفة الطلب', order: { sn: order.sn, status: order.status } });
