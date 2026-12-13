@@ -3866,7 +3866,7 @@ async function run() {
     await test('technician concurrent acceptances allow same-area jobs and reject cross-area jobs', async () => {
       const { ALL_SERVICES } = require('../config/professions');
       const Service = require('../models/Service');
-      const Region = require('../models/Region');
+      const { AREA_OPTIONS } = require('../config/areas');
       const Fanni = require('../models/Fanni');
       const Client = require('../models/Client');
       const Order = require('../models/Order');
@@ -3897,12 +3897,10 @@ async function run() {
           serviceDoc.priceMax = 300;
           await serviceDoc.save();
         }
-        const areas = (await Region.find({ isActive: true, isDeleted: { $ne: true } }).select('name').lean())
-          .map(item => String(item.name || '').trim()).filter(Boolean);
-        assert.ok(areas.length >= 2, 'the isolated test database must contain at least two active approved areas');
-        const areaA = areas.find(item => item === 'المعادي') || areas[0];
-        const areaB = areas.find(item => item !== areaA);
-        assert.ok(areaB && areaB !== areaA);
+        const areas = AREA_OPTIONS.map(item => String(item || '').trim()).filter(Boolean);
+        const areaA = areas.find(item => item === 'المعادي') || 'المعادي';
+        const areaB = areas.find(item => item === 'مدينة نصر') || areas.find(item => item !== areaA);
+        assert.ok(areaB && areaB !== areaA, 'the configured approved-area catalog must provide two distinct areas');
         const createCashOrder = async (area, key) => {
           const created = await request(app).post('/api/orders').set('Authorization', 'Bearer ' + clientToken)
             .send({
