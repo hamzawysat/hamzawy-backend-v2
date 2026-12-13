@@ -198,6 +198,17 @@ app.use(cors({
   optionsSuccessStatus: 204
 }));
 
+// Apply the registration upload limit before express.raw reads up to 15 MB
+// into memory. Keep enough attempts for the three required images and retries.
+const registrationMediaUploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'تم تجاوز عدد محاولات رفع الصور. انتظر قليلًا ثم حاول مرة أخرى.' }
+});
+app.use('/api/fanni/registration-media', registrationMediaUploadLimiter);
+
 // Parse image uploads as raw bytes before the JSON parser; both endpoints validate signatures.
 app.use('/api/admin/store/media', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }));
 app.use('/api/fanni/registration-media', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '15mb' }));
