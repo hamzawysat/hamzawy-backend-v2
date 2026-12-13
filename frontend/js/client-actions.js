@@ -432,15 +432,16 @@ async function changeFixedOrderToCash(sn){
   showToast(result?.message||'تم تغيير طريقة الدفع إلى كاش.','success');
  }catch(error){showToast(error?.message||'تعذر تغيير طريقة الدفع.','error');}
 }
-async function confirmClientCompletion(sn){
+async function confirmClientCompletion(sn,fromModal=false){
   const code=String(sn||'').trim().toUpperCase();
   if(!VALIDATORS.sn(code))return showToast('كود الطلب غير صحيح.');
-  if(!confirm('هل تؤكد استلام الخدمة؟ بعد التأكيد يبدأ ضمان الإصلاح لمدة 14 يومًا.'))return;
+  if(!fromModal&&!confirm('هل تؤكد استلام الخدمة؟ بعد التأكيد يبدأ ضمان الإصلاح لمدة 14 يومًا.'))return;
   try{
     await API.confirmCompletion(code);
     state.trackInput=code;
     await doTrack();
     if(state.accountToken&&state.account)await loadMyOrders(false);
+    document.getElementById('client-completion-confirm-modal')?.remove();
     showToast('تم تأكيد استلام الخدمة وبدأ ضمان الـ14 يومًا.','success');
   }catch(error){
     showToast(error.message||'تعذر تأكيد استلام الخدمة حاليًا.');
