@@ -887,6 +887,17 @@ router.post('/:sn/complete', auth(), async (req, res, next) => {
     });
   } catch (err) {
     if (session && session.inTransaction()) await session.abortTransaction().catch(() => {});
+    if (err?.code === 112 || err?.hasErrorLabel?.('TransientTransactionError')) {
+      const existing = await Order.findOne({ sn: String(req.params.sn || '').toUpperCase() })
+        .select('sn status assignedFanni clientPaymentStatus').lean();
+      if (existing && String(existing.assignedFanni || '') === String(req.userId) && existing.status === 'بانتظار تأكيد العميل') {
+        return res.json({
+          message: 'المهمة في انتظار تأكيد العميل بالفعل.',
+          order: { sn: existing.sn, status: existing.status, clientPaymentStatus: existing.clientPaymentStatus }
+        });
+      }
+      return res.status(409).json({ message: 'تغيرت حالة الطلب أثناء محاولة إنهاء الخدمة. حدّث الطلب قبل إعادة المحاولة.' });
+    }
     next(err);
   } finally {
     if (session) await session.endSession();
