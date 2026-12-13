@@ -80,7 +80,10 @@ async function submitOffer(){
  const price=Number(state.offerPrice);
  const message=clean(state.offerMessage,500);
 
- if(state.myOffers.some(o=>o?.accepted===true&&['تم اختيار فني','بانتظار تأكيد العميل'].includes(o?.orderStatus||o?.status))){toast('لديك مهمة جارية حاليًا. برجاء إنهاء المهمة الحالية أولًا قبل التقدم لأي طلب جديد.','error');return;}
+ const normalizeArea=value=>String(value||'').normalize('NFKC').trim().toLocaleLowerCase('ar-EG').replace(/\s+/g,' ');
+ const requestedArea=normalizeArea(state.offerModal.order?.area);
+ const activeAssignedOffers=state.myOffers.filter(item=>item?.accepted===true&&['تم اختيار فني','بانتظار تأكيد العميل'].includes(item?.orderStatus||item?.status));
+ if(activeAssignedOffers.some(item=>normalizeArea(item?.area||item?.order?.area)!==requestedArea)){toast('لديك طلب قائم في منطقة أخرى. يمكنك التقدم لطلبات من نفس منطقتك الحالية فقط حتى تأكيد إتمام الطلبات القائمة.','error');return;}
 
  const rule=state.offerModal.order||{};
  const min=Number(rule.servicePriceMin),max=Number(rule.servicePriceMax);
