@@ -32,6 +32,32 @@ function createOrderLifecycleRouter({
 }) {
   const router = express.Router();
 
+  // Serialize technician acceptances through the technician document so two
+  // concurrent transactions cannot reserve jobs in different areas.
+  function normalizeWorkArea(value) {
+    return String(value || '').normalize('NFKC').trim().toLocaleLowerCase('ar-EG').replace(/\\s+/g, ' ');
+  }
+
+  async function ensureSameAreaForActiveOrders(fanniId, requestedArea, session) {
+    const lockedFanni = await Fanni.findOneAndUpdate(
+      { _id: fanniId, role: 'fanni', archivedAt: null, status: 'معتمد' },
+      { $inc: { orderAcceptanceLockVersion: 1 } },
+      { new: true, session }
+    );
+    if (!lockedFanni) return { ok: false, message: 'حساب الفني غير متاح لقبول الطلب حاليًا.' };
+
+    const activeOrders = await Order.find({
+      assignedFanni: fanniId,
+      status: { $in: ['تم اختيار فني', 'بانتظار تأكيد العميل'] }
+    }).select('area').session(session).lean();
+
+    const targetArea = normalizeWorkArea(requestedArea);
+    if (!targetArea || activeOrders.some(item => normalizeWorkArea(item.area) !== targetArea)) {
+      return { ok: false, message: 'لديك طلب قائم في منطقة أخرى. يمكنك قبول طلبات إضافية داخل نفس المنطقة فقط، وبعد تأكيد إتمام جميع طلباتك يمكنك العمل في منطقة أخرى.' };
+    }
+    return { ok: true };
+  }
+
 router.post('/:sn/accept', async (req, res, next) => {
   let session;
   let responsePayload = null;
@@ -197,6 +223,12 @@ router.post('/:sn/accept', async (req, res, next) => {
       return res.status(409).json({
         message: 'الفني صاحب العرض لم يعد حسابه معتمدًا'
       });
+    }
+
+    const areaCheck = await ensureSameAreaForActiveOrders(fanniId, order.area, session);
+    if (!areaCheck.ok) {
+      await session.abortTransaction();
+      return res.status(409).json({ code: 'TECHNICIAN_ACTIVE_ORDERS_DIFFERENT_AREA', message: areaCheck.message });
     }
 
     const balanceBefore = Number(fanniBefore.walletBalance || 0);
@@ -426,13 +458,13 @@ router.post('/:sn/direct-accept', auth(), async (req, res, next) => {
       await session.abortTransaction(); return res.status(409).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'طريقة الدفع غير محددة في الطلب. اطلب من العميل تحديث الطلب.' });
     }
 
-    const activeTask = await Order.exists({ assignedFanni: req.userId, status: { $in: ['تم اختيار فني', 'بانتظار تأكيد العميل'] } }).session(session);
-    if (activeTask) { await session.abortTransaction(); return res.status(409).json({ message: 'لديك مهمة جارية حاليًا. أنهِ المهمة الحالية أولًا.' }); }
     const fanni = await Fanni.findOne({
       _id: req.userId, role: 'fanni', archivedAt: null, status: 'معتمد',
       isFrozen: { $ne: true }, acceptingOrders: { $ne: false }
     }).session(session);
     if (!fanni) { await session.abortTransaction(); return res.status(403).json({ message: 'حساب الفني غير متاح لاستقبال الطلبات حاليًا.' }); }
+    const areaCheck = await ensureSameAreaForActiveOrders(req.userId, order.area, session);
+    if (!areaCheck.ok) { await session.abortTransaction(); return res.status(409).json({ code: 'TECHNICIAN_ACTIVE_ORDERS_DIFFERENT_AREA', message: areaCheck.message }); }
     if (fanni.limits?.isLimited === true) { await session.abortTransaction(); return res.status(403).json({ message: 'حسابك عليه حدود تمنع قبول طلبات جديدة حاليًا.' }); }
     const requiredServices = Array.isArray(order.serviceItems) && order.serviceItems.length ? order.serviceItems.map(item => item.name) : [order.service];
     if (!requiredServices.every(name => fanniCanHandleService(fanni.specialties, name))) { await session.abortTransaction(); return res.status(403).json({ message: 'هذا الطلب يحتوي على خدمات خارج تخصصات حسابك المعتمدة.' }); }
