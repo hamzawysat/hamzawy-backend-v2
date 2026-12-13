@@ -18,4 +18,8 @@ assert.match(server.slice(limiter, mount), /limit:\s*15/);
 assert.match(server.slice(limiter, mount), /standardHeaders:\s*true/);
 assert.match(server.slice(limiter, mount), /legacyHeaders:\s*false/);
 
+const limiterMounts = [...server.matchAll(/app\.use\('\/api\/fanni\/registration-media',\s*\w+\);/g)];
+assert.equal(limiterMounts.length, 1, 'registration uploads must have exactly one rate limiter');
+assert.match(server, /registrationMediaUploadLimiter[\s\S]*?express\.raw\(\{ type: \['image\/jpeg', 'image\/png', 'image\/webp'\], limit: '15mb' \}\)/);
+
 console.log('Registration upload rate-limit tests passed.');
