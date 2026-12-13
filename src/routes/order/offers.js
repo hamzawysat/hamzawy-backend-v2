@@ -240,6 +240,19 @@ function createOrderOfferRouter({
         return res.status(404).json({ message: 'الطلب غير موجود' });
       }
 
+      const activeAssignedOrders = await Order.find({
+        assignedFanni: req.userId,
+        status: { $in: ['تم اختيار فني', 'بانتظار تأكيد العميل'] }
+      }).select('area').lean();
+      const normalizeArea = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('ar-EG').replace(/\\s+/g, ' ');
+      const requestedArea = normalizeArea(order.area);
+      if (activeAssignedOrders.some(item => normalizeArea(item.area) !== requestedArea)) {
+        return res.status(409).json({
+          code: 'TECHNICIAN_ACTIVE_ORDERS_DIFFERENT_AREA',
+          message: 'لديك طلب قائم في منطقة أخرى. يمكنك تقديم عروض وقبول طلبات إضافية داخل نفس المنطقة فقط.'
+        });
+      }
+
       const servicePricingType = order.servicePricingType || 'none';
       if (servicePricingType === 'fixed') return res.status(409).json({ code: 'FIXED_PRICE_DIRECT_ACCEPT_ONLY', message: 'الخدمة ذات السعر الثابت لا تحتاج عرض سعر. اضغط «قبول الطلب» مباشرة.' });
       if (servicePricingType === 'fixed' || servicePricingType === 'range') {
