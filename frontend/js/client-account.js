@@ -217,7 +217,7 @@ async function submitClientAccount(e){
     const invalidCredentials=!reg&&(error?.status===401||error?.status===400||/بيانات الدخول|كلمة المرور غير صحيحة|رقم الهاتف غير صحيح|invalid credentials|incorrect password/i.test(message));
     state.accountError=invalidCredentials?'رقم الهاتف أو كلمة المرور غير صحيحة.':(message||'تعذر إتمام العملية.');
   }
-  finally{state.accountLoading=false;render();}
+  finally{state.accountLoading=false;render();showPendingCompletionModal();}
 }
 async function initializeClientAccount(){
   if(!state.accountToken){render();return;}
@@ -242,6 +242,7 @@ async function initializeClientAccount(){
   }finally{
     state.accountInitializing=false;
     render();
+    showPendingCompletionModal();
   }
 }
 const CLIENT_COMPLETION_MODAL_DISMISSED=new Set();
