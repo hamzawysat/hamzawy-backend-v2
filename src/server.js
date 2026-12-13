@@ -209,6 +209,16 @@ const registrationMediaUploadLimiter = rateLimit({
 });
 app.use('/api/fanni/registration-media', registrationMediaUploadLimiter);
 
+// Limit admin store image uploads before express.raw allocates up to 5 MB per request.
+const adminStoreMediaUploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'تم تجاوز عدد محاولات رفع صور المتجر. حاول مرة أخرى بعد 15 دقيقة.' }
+});
+app.use('/api/admin/store/media', adminStoreMediaUploadLimiter);
+
 // Parse image uploads as raw bytes before the JSON parser; both endpoints validate signatures.
 app.use('/api/admin/store/media', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }));
 app.use('/api/fanni/registration-media', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '15mb' }));
