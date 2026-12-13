@@ -244,9 +244,10 @@ async function initializeClientAccount(){
     render();
   }
 }
+const CLIENT_COMPLETION_MODAL_DISMISSED=new Set();
 function dismissPendingCompletionModal(sn){
   const code=String(sn||'').trim().toUpperCase();
-  try{sessionStorage.setItem('satview_completion_modal_dismissed:'+code,'1');}catch(_){}
+  CLIENT_COMPLETION_MODAL_DISMISSED.add(code);
   document.getElementById('client-completion-confirm-modal')?.remove();
 }
 function showPendingCompletionModal(){
@@ -254,7 +255,7 @@ function showPendingCompletionModal(){
   const pending=(state.myOrders||[]).find(order=>order.status==='بانتظار تأكيد العميل'&&order.completionDeclaredAt&&!order.clientConfirmedAt);
   if(!pending)return;
   const sn=String(pending.sn||'').trim().toUpperCase();
-  try{if(sessionStorage.getItem('satview_completion_modal_dismissed:'+sn)==='1')return;}catch(_){}
+  if(CLIENT_COMPLETION_MODAL_DISMISSED.has(sn))return;
   const overlay=document.createElement('div');
   overlay.id='client-completion-confirm-modal';
   overlay.className='fixed inset-0 z-[10050] flex items-center justify-center bg-slate-950/70 p-4';
@@ -279,9 +280,9 @@ function showPendingCompletionModal(){
 async function loadMyOrders(showLoading=true){
   if(!state.accountToken||!state.account)return;
   if(showLoading){state.accountOrdersLoading=true;render();}
-  try{var d=await API.getMyOrders();state.myOrders=Array.isArray(d.orders)?d.orders:[];showPendingCompletionModal();}
+  try{var d=await API.getMyOrders();state.myOrders=Array.isArray(d.orders)?d.orders:[];}
   catch(error){showToast(error.message||'تعذر تحميل طلباتك.');}
-  finally{state.accountOrdersLoading=false;if(showLoading)render();}
+  finally{state.accountOrdersLoading=false;if(showLoading)render();showPendingCompletionModal();}
 }
 async function openAccountOrder(sn,jumpToChat=false){
   state.trackInput=sn;state.trackLoading=true;state.trackError='';state.tracked=null;if(typeof rememberClientTab==='function')rememberClientTab('track');state.tab='track';render();
