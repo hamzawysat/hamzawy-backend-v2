@@ -3615,7 +3615,7 @@ async function run() {
         }
         for (let i = 0; i < 2; i++) {
           technicians.push(await Fanni.create({
-            name: 'فني سباق المحفظة ' + i, phone: '0101888' + suffix.slice(-6) + i,
+            name: 'فني سباق المحفظة ' + i, phone: '0101' + suffix.slice(-6) + i,
             passwordHash: 'test-hash', role: 'fanni', status: 'معتمد',
             specialties: [service], areas: ['المعادي'], walletBalance: 1000, acceptingOrders: true,
             technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
