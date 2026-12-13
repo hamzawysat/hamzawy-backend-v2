@@ -150,7 +150,7 @@ function createAdminClientWalletRouter({auth,validate,Joi,mongoose,Client,Client
    try{await createNotification({recipientRole:'client',recipientId:outcome.clientId,type:'client_service_refunded',title:'تم استرداد قيمة الخدمة',message:'تم إعادة '+outcome.amount+' جنيه إلى محفظتك عن الطلب '+sn+'.',link:'/client.html?tab=wallet',dedupeKey:'client-service-refund-notice:'+String(outcome.orderId)});}catch(_){}
    if(outcome.fanniId){try{await createNotification({recipientRole:'fanni',recipientId:outcome.fanniId,type:'client_service_refunded',title:'تم إلغاء الطلب واسترداد قيمته',message:'قامت الإدارة بإلغاء الطلب '+sn+' واسترداد قيمته للعميل.',link:'/fanni',dedupeKey:'client-service-refund-fanni:'+String(outcome.orderId)});}catch(_){}}
    return res.json({message:'تم إلغاء الطلب واسترداد المبلغ إلى محفظة العميل بنجاح.',orderSN:sn,amount:outcome.amount,balance:outcome.balance,paymentStatus:'refunded',transactionNumber:outcome.transactionNumber||''});
-  }catch(e){if(e.code===11000)return res.status(409).json({message:'تم تسجيل استرداد هذا الطلب بالفعل؛ لم يتم تكرار إضافة الرصيد.'});return next(e);}
+  }catch(e){if(e.code===11000)return res.status(409).json({message:'تم تسجيل استرداد هذا الطلب بالفعل؛ لم يتم تكرار إضافة الرصيد.'});if(e?.code===112||e?.hasErrorLabel?.('TransientTransactionError'))return res.status(409).json({message:'تغيرت حالة الطلب أثناء محاولة الاسترداد بسبب عملية متزامنة. حدّث الطلب قبل إعادة المحاولة.'});return next(e);}
   finally{if(session)await session.endSession();}
  });
  router.get('/client-wallet/transactions/:clientId',auth('admin'),async(req,res,next)=>{

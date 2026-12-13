@@ -3760,6 +3760,228 @@ async function run() {
       }
     });
 
+    await test('admin refund and technician completion racing cannot both close or pay the same held order', async () => {
+      const { ALL_SERVICES } = require('../config/professions');
+      const Service = require('../models/Service');
+      const Fanni = require('../models/Fanni');
+      const Client = require('../models/Client');
+      const Order = require('../models/Order');
+      const WalletTransaction = require('../models/WalletTransaction');
+      const jwt = require('jsonwebtoken');
+      const service = ALL_SERVICES[0];
+      let serviceDoc = await Service.findOne({ name: service });
+      const originalService = serviceDoc ? {
+        pricingType: serviceDoc.pricingType, priceMin: serviceDoc.priceMin, priceMax: serviceDoc.priceMax,
+        category: serviceDoc.category, isActive: serviceDoc.isActive
+      } : null;
+      const clientBefore = await Client.findById(clientId).lean();
+      let technician = null;
+      let orderId = null;
+      const suffix = String(Date.now());
+      try {
+        if (!serviceDoc) {
+          serviceDoc = await Service.create({
+            name: service, category: 'اختبار سباق الاسترداد', isActive: true,
+            pricingType: 'fixed', priceMin: 300, priceMax: 300
+          });
+        } else {
+          serviceDoc.pricingType = 'fixed';
+          serviceDoc.priceMin = 300;
+          serviceDoc.priceMax = 300;
+          await serviceDoc.save();
+        }
+        await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 300, walletFrozen: false } });
+        technician = await Fanni.create({
+          name: 'فني اختبار سباق الاسترداد', phone: '0101666' + suffix.slice(-4),
+          passwordHash: 'test-hash', role: 'fanni', status: 'معتمد',
+          specialties: [service], areas: ['المعادي'], walletBalance: 1000, acceptingOrders: true,
+          technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
+        });
+        const technicianToken = jwt.sign({
+          id: String(technician._id), role: 'fanni', tokenVersion: Number(technician.tokenVersion || 0)
+        }, process.env.JWT_SECRET, { expiresIn: '30d' });
+        const created = await request(app).post('/api/orders').set('Authorization', 'Bearer ' + clientToken)
+          .send({
+            service, area: 'المعادي', address: 'عنوان اختبار سباق الاسترداد',
+            description: 'اختبار تعارض استرداد الإدارة مع إعلان الفني إنهاء الخدمة.',
+            paymentMethod: 'wallet', idempotencyKey: 'refund-complete-race-' + suffix
+          });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const order = await Order.findOne({ sn: created.body.sn });
+        assert.ok(order);
+        orderId = order._id;
+        order.status = 'تم النشر';
+        order.expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+        await order.save();
+        const accepted = await request(app).post('/api/orders/' + order.sn + '/direct-accept')
+          .set('Authorization', 'Bearer ' + technicianToken).send({});
+        assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+        const [refund, completion] = await Promise.all([
+          request(app).post('/api/admin/client-wallet/orders/' + order.sn + '/refund')
+            .set('Authorization', 'Bearer ' + adminToken)
+            .send({ reason: 'اختبار سباق الاسترداد مع إنهاء الفني' }),
+          request(app).post('/api/orders/' + order.sn + '/complete')
+            .set('Authorization', 'Bearer ' + technicianToken).send({})
+        ]);
+        assert.ok([200, 409].includes(refund.status), JSON.stringify(refund.body));
+        assert.ok([200, 409].includes(completion.status), JSON.stringify(completion.body));
+        assert.equal([refund, completion].filter(item => item.status === 200).length, 1,
+          'exactly one of refund or completion declaration may win the order-state race');
+        const persisted = await Order.findById(orderId).lean();
+        const refundCount = await WalletTransaction.countDocuments({ order: orderId, type: 'client_refund' });
+        const settlementCount = await WalletTransaction.countDocuments({ order: orderId, type: 'technician_settlement' });
+        if (refund.status === 200) {
+          assert.equal(persisted.status, 'ملغي');
+          assert.equal(persisted.clientPaymentStatus, 'refunded');
+          assert.equal(Number((await Client.findById(clientId).lean()).walletBalance), 300);
+          assert.equal(refundCount, 1);
+          assert.equal(settlementCount, 0, 'a refunded order must never also settle to the technician');
+        } else {
+          assert.equal(persisted.status, 'بانتظار تأكيد العميل');
+          assert.equal(persisted.clientPaymentStatus, 'held');
+          assert.equal(Number((await Client.findById(clientId).lean()).walletBalance), 0);
+          assert.equal(refundCount, 0, 'a completion-winning order must not also refund the customer');
+          const confirmed = await request(app).post('/api/orders/' + order.sn + '/confirm-completion')
+            .set('Authorization', 'Bearer ' + clientToken).send({});
+          assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
+          assert.equal(await WalletTransaction.countDocuments({ order: orderId, type: 'technician_settlement' }), 1,
+            'only customer confirmation may settle the held amount after technician completion');
+          assert.equal(await WalletTransaction.countDocuments({ order: orderId, type: 'client_refund' }), 0);
+          assert.equal(Number((await Client.findById(clientId).lean()).walletBalance), 0);
+        }
+      } finally {
+        if (orderId) {
+          await WalletTransaction.deleteMany({ order: orderId });
+          await Order.deleteOne({ _id: orderId });
+        }
+        if (technician) await Fanni.deleteOne({ _id: technician._id });
+        await Client.updateOne({ _id: clientId }, {
+          $set: { walletBalance: Number(clientBefore.walletBalance || 0), walletFrozen: Boolean(clientBefore.walletFrozen) }
+        });
+        if (originalService) await Service.updateOne({ _id: serviceDoc._id }, { $set: originalService });
+        else if (serviceDoc) await Service.deleteOne({ _id: serviceDoc._id });
+      }
+    });
+
+    await test('technician concurrent acceptances allow same-area jobs and reject cross-area jobs', async () => {
+      const { ALL_SERVICES } = require('../config/professions');
+      const Service = require('../models/Service');
+      const { AREA_OPTIONS } = require('../config/areas');
+      const Fanni = require('../models/Fanni');
+      const Client = require('../models/Client');
+      const Order = require('../models/Order');
+      const WalletTransaction = require('../models/WalletTransaction');
+      const jwt = require('jsonwebtoken');
+      const service = ALL_SERVICES[0];
+      let serviceDoc = await Service.findOne({ name: service });
+      const originalService = serviceDoc ? {
+        pricingType: serviceDoc.pricingType, priceMin: serviceDoc.priceMin, priceMax: serviceDoc.priceMax,
+        category: serviceDoc.category, isActive: serviceDoc.isActive
+      } : null;
+      const clientBefore = await Client.findById(clientId).lean();
+      const technicians = [];
+      const orderIds = [];
+      const suffix = String(Date.now());
+      const tokenFor = user => jwt.sign({
+        id: String(user._id), role: 'fanni', tokenVersion: Number(user.tokenVersion || 0)
+      }, process.env.JWT_SECRET, { expiresIn: '30d' });
+      try {
+        if (!serviceDoc) {
+          serviceDoc = await Service.create({
+            name: service, category: 'اختبار مناطق الفني', isActive: true,
+            pricingType: 'fixed', priceMin: 300, priceMax: 300
+          });
+        } else {
+          serviceDoc.pricingType = 'fixed';
+          serviceDoc.priceMin = 300;
+          serviceDoc.priceMax = 300;
+          await serviceDoc.save();
+        }
+        const areas = AREA_OPTIONS.map(item => String(item || '').trim()).filter(Boolean);
+        const areaA = areas.find(item => item === 'المعادي') || 'المعادي';
+        const areaB = areas.find(item => item === 'مدينة نصر') || areas.find(item => item !== areaA);
+        assert.ok(areaB && areaB !== areaA, 'the configured approved-area catalog must provide two distinct areas');
+        const createCashOrder = async (area, key) => {
+          const created = await request(app).post('/api/orders').set('Authorization', 'Bearer ' + clientToken)
+            .send({
+              service, area, address: 'عنوان اختبار المناطق ' + key,
+              description: 'اختبار قبول طلبات الفني داخل نفس المنطقة ومنع الانتقال المتزامن لمنطقة أخرى.',
+              paymentMethod: 'cash', idempotencyKey: key
+            });
+          assert.equal(created.status, 201, JSON.stringify(created.body));
+          const order = await Order.findOne({ sn: created.body.sn });
+          assert.ok(order);
+          order.status = 'تم النشر';
+          order.expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+          await order.save();
+          orderIds.push(order._id);
+          return order;
+        };
+        await Client.updateOne({ _id: clientId }, { $set: { walletFrozen: false } });
+        const sameAreaOrders = [
+          await createCashOrder(areaA, 'same-area-race-' + suffix + '-a'),
+          await createCashOrder(areaA, 'same-area-race-' + suffix + '-b')
+        ];
+        const sameAreaTechnician = await Fanni.create({
+          name: 'فني اختبار نفس المنطقة', phone: '0102' + suffix.slice(-6) + '1',
+          passwordHash: 'test-hash', role: 'fanni', status: 'معتمد',
+          specialties: [service], areas: [areaA, areaB], walletBalance: 1000, acceptingOrders: true,
+          technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
+        });
+        technicians.push(sameAreaTechnician);
+        const sameAreaToken = tokenFor(sameAreaTechnician);
+        const sameAreaResults = await Promise.all(sameAreaOrders.map(order =>
+          request(app).post('/api/orders/' + order.sn + '/direct-accept')
+            .set('Authorization', 'Bearer ' + sameAreaToken).send({})
+        ));
+        assert.ok(sameAreaResults.some(item => item.status === 200),
+          'at least one same-area acceptance must commit');
+        for (let i = 0; i < sameAreaResults.length; i++) {
+          if (sameAreaResults[i].status === 200) continue;
+          assert.equal(sameAreaResults[i].status, 409, JSON.stringify(sameAreaResults[i].body));
+          const retry = await request(app).post('/api/orders/' + sameAreaOrders[i].sn + '/direct-accept')
+            .set('Authorization', 'Bearer ' + sameAreaToken).send({});
+          assert.equal(retry.status, 200, JSON.stringify(retry.body));
+        }
+        const sameAreaPersisted = await Order.find({ _id: { $in: sameAreaOrders.map(item => item._id) } }).lean();
+        assert.equal(sameAreaPersisted.filter(item => String(item.assignedFanni) === String(sameAreaTechnician._id)).length, 2,
+          'the same technician must be able to accept both jobs in the same area after a transient collision is retried');
+
+        const differentAreaOrders = [
+          await createCashOrder(areaA, 'different-area-race-' + suffix + '-a'),
+          await createCashOrder(areaB, 'different-area-race-' + suffix + '-b')
+        ];
+        const differentAreaTechnician = await Fanni.create({
+          name: 'فني اختبار منطقتين', phone: '0102' + suffix.slice(-6) + '2',
+          passwordHash: 'test-hash', role: 'fanni', status: 'معتمد',
+          specialties: [service], areas: [areaA, areaB], walletBalance: 1000, acceptingOrders: true,
+          technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
+        });
+        technicians.push(differentAreaTechnician);
+        const differentAreaToken = tokenFor(differentAreaTechnician);
+        const differentAreaResults = await Promise.all(differentAreaOrders.map(order =>
+          request(app).post('/api/orders/' + order.sn + '/direct-accept')
+            .set('Authorization', 'Bearer ' + differentAreaToken).send({})
+        ));
+        assert.equal(differentAreaResults.filter(item => item.status === 200).length, 1,
+          'a technician must not concurrently accept orders in two different areas');
+        assert.equal(differentAreaResults.filter(item => item.status === 409).length, 1);
+        const differentAreaPersisted = await Order.find({ _id: { $in: differentAreaOrders.map(item => item._id) } }).lean();
+        assert.equal(differentAreaPersisted.filter(item => String(item.assignedFanni) === String(differentAreaTechnician._id)).length, 1);
+      } finally {
+        if (orderIds.length) {
+          await WalletTransaction.deleteMany({ order: { $in: orderIds } });
+          await Order.deleteMany({ _id: { $in: orderIds } });
+        }
+        for (const technician of technicians) await Fanni.deleteOne({ _id: technician._id });
+        await Client.updateOne({ _id: clientId }, {
+          $set: { walletBalance: Number(clientBefore.walletBalance || 0), walletFrozen: Boolean(clientBefore.walletFrozen) }
+        });
+        if (originalService) await Service.updateOne({ _id: serviceDoc._id }, { $set: originalService });
+        else if (serviceDoc) await Service.deleteOne({ _id: serviceDoc._id });
+      }
+    });
+
     await test('cash-selected orders stay wallet-neutral for base price and every price increase', async () => {
       const { ALL_SERVICES } = require('../config/professions');
       const Fanni = require('../models/Fanni');
