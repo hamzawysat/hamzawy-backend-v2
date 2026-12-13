@@ -445,6 +445,7 @@ async function confirmClientCompletion(sn,fromModal=false){
     showToast('تم تأكيد استلام الخدمة وبدأ ضمان الـ14 يومًا.','success');
   }catch(error){
     showToast(error.message||'تعذر تأكيد استلام الخدمة حاليًا.');
+    if(fromModal)showPendingCompletionModal();
   }
 }
 function chooseClientOrderPayment(sn,offerId){
