@@ -83,7 +83,7 @@ async function submitOffer(){
  const normalizeArea=value=>String(value||'').normalize('NFKC').trim().toLocaleLowerCase('ar-EG').replace(/\s+/g,' ');
  const requestedArea=normalizeArea(state.offerModal.order?.area);
  const activeAssignedOffers=state.myOffers.filter(item=>item?.accepted===true&&['تم اختيار فني','بانتظار تأكيد العميل'].includes(item?.orderStatus||item?.status));
- if(activeAssignedOffers.some(item=>normalizeArea(item?.area||item?.order?.area)!==requestedArea)){toast('لديك طلب قائم في منطقة أخرى. يمكنك التقدم لطلبات من نفس منطقتك الحالية فقط حتى تأكيد إتمام الطلبات القائمة.','error');return;}
+ if(activeAssignedOffers.some(item=>normalizeArea(item?.area||item?.order?.area||item?.client?.area||item?.clientArea)!==requestedArea)){toast('لديك طلب قائم في منطقة أخرى. يمكنك التقدم لطلبات من نفس منطقتك الحالية فقط حتى تأكيد إتمام الطلبات القائمة.','error');return;}
 
  const rule=state.offerModal.order||{};
  const min=Number(rule.servicePriceMin),max=Number(rule.servicePriceMax);
