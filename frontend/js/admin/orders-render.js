@@ -34,7 +34,7 @@ function renderOrders(){
                   ${canAssignOrders()?`<button onclick="event.stopPropagation();setPendingAction('${menuKey}','assign','تعيين فني')" class="dropdown-item">👷 تعيين فني</button>`:''}
                   ${o.status==='قيد المراجعة'&&!offers.length&&!o.assignedFanni&&!serviceItems.length?`<button onclick="event.stopPropagation();setPendingAction('${menuKey}','edit','تصحيح البيانات')" class="dropdown-item">✏️ تصحيح</button>`:''}
                   ${o.status==='بانتظار تأكيد العميل'&&o.completionDeclaredAt&&!o.clientConfirmedAt?`<button onclick="event.stopPropagation();setPendingAction('${menuKey}','complete','تأكيد إنهاء الخدمة بواسطة الإدارة')" class="dropdown-item text-emerald-700">✓ تأكيد إنهاء الخدمة</button>`:''}
-                  ${o.clientPaymentStatus==='held'?'<button onclick="event.stopPropagation();setPendingAction(\''+menuKey+'\',\'refund\',\'استرداد قيمة الخدمة\')" class="dropdown-item text-red-700">↩️ استرداد المبلغ للعميل</button>':''}
+                  ${o.clientPaymentStatus==='held'&&o.status==='تم اختيار فني'?'<button onclick="event.stopPropagation();setPendingAction(\''+menuKey+'\',\'refund\',\'استرداد قيمة الخدمة\')" class="dropdown-item text-red-700">↩️ استرداد المبلغ للعميل</button>':''}
                   <button onclick="event.stopPropagation();setPendingAction('${menuKey}','cancel','إلغاء الطلب')" class="dropdown-item">❌ إلغاء</button>
                   <button onclick="event.stopPropagation();setPendingAction('${menuKey}','archive','أرشفة')" class="dropdown-item">📦 أرشفة</button>
                   <div class="h-px bg-slate-100 my-1"></div>
