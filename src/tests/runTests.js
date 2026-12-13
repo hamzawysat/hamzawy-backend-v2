@@ -3982,6 +3982,112 @@ async function run() {
       }
     });
 
+    await test('wallet order balances reconcile exactly with escrow, commission and settlement ledger entries', async () => {
+      const { ALL_SERVICES } = require('../config/professions');
+      const Service = require('../models/Service');
+      const Fanni = require('../models/Fanni');
+      const Client = require('../models/Client');
+      const Order = require('../models/Order');
+      const WalletTransaction = require('../models/WalletTransaction');
+      const jwt = require('jsonwebtoken');
+      const service = ALL_SERVICES[0];
+      let serviceDoc = await Service.findOne({ name: service });
+      const originalService = serviceDoc ? {
+        pricingType: serviceDoc.pricingType, priceMin: serviceDoc.priceMin, priceMax: serviceDoc.priceMax,
+        category: serviceDoc.category, isActive: serviceDoc.isActive
+      } : null;
+      const clientBefore = await Client.findById(clientId).lean();
+      let technician = null;
+      let orderId = null;
+      const suffix = String(Date.now());
+      try {
+        if (!serviceDoc) {
+          serviceDoc = await Service.create({
+            name: service, category: 'اختبار مطابقة كشف الحساب', isActive: true,
+            pricingType: 'fixed', priceMin: 300, priceMax: 300
+          });
+        } else {
+          serviceDoc.pricingType = 'fixed';
+          serviceDoc.priceMin = 300;
+          serviceDoc.priceMax = 300;
+          await serviceDoc.save();
+        }
+        await Client.updateOne({ _id: clientId }, { $set: { walletBalance: 500, walletFrozen: false } });
+        technician = await Fanni.create({
+          name: 'فني اختبار مطابقة كشف الحساب', phone: '0101555' + suffix.slice(-4),
+          passwordHash: 'test-hash', role: 'fanni', status: 'معتمد',
+          specialties: [service], areas: ['المعادي'], walletBalance: 1000, acceptingOrders: true,
+          technicianGuidelinesAcceptedAt: new Date(), technicianGuidelinesVersion: '2026-10-20-v1'
+        });
+        const technicianToken = jwt.sign({
+          id: String(technician._id), role: 'fanni', tokenVersion: Number(technician.tokenVersion || 0)
+        }, process.env.JWT_SECRET, { expiresIn: '30d' });
+        const created = await request(app).post('/api/orders').set('Authorization', 'Bearer ' + clientToken)
+          .send({
+            service, area: 'المعادي', address: 'عنوان اختبار مطابقة كشف الحساب',
+            description: 'مطابقة رصيد العميل والفني مع حركات الحجز والعمولة والتسوية.',
+            paymentMethod: 'wallet', idempotencyKey: 'wallet-ledger-reconcile-' + suffix
+          });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const order = await Order.findOne({ sn: created.body.sn });
+        assert.ok(order);
+        orderId = order._id;
+        order.status = 'تم النشر';
+        order.expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+        await order.save();
+        const accepted = await request(app).post('/api/orders/' + order.sn + '/direct-accept')
+          .set('Authorization', 'Bearer ' + technicianToken).send({});
+        assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+        const completed = await request(app).post('/api/orders/' + order.sn + '/complete')
+          .set('Authorization', 'Bearer ' + technicianToken).send({});
+        assert.equal(completed.status, 200, JSON.stringify(completed.body));
+        const confirmed = await request(app).post('/api/orders/' + order.sn + '/confirm-completion')
+          .set('Authorization', 'Bearer ' + clientToken).send({});
+        assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
+
+        const persisted = await Order.findById(orderId).lean();
+        const entries = await WalletTransaction.find({ order: orderId }).sort({ createdAt: 1 }).lean();
+        assert.equal(entries.length, 3, 'the wallet order must have exactly one hold, commission and settlement entry');
+        const hold = entries.find(item => item.type === 'client_escrow_hold');
+        const commission = entries.find(item => item.type === 'commission');
+        const settlement = entries.find(item => item.type === 'technician_settlement');
+        assert.ok(hold && commission && settlement);
+        assert.equal(Number(hold.amount), -300);
+        assert.equal(Number(hold.balanceBefore), 500);
+        assert.equal(Number(hold.balanceAfter), 200);
+        assert.equal(Number(hold.balanceAfter), Number(hold.balanceBefore) + Number(hold.amount),
+          'customer escrow movement must reconcile arithmetically');
+        assert.equal(Number(commission.balanceAfter), Number(commission.balanceBefore) + Number(commission.amount),
+          'technician commission movement must reconcile arithmetically');
+        assert.equal(Number(settlement.amount), 300);
+        assert.equal(Number(settlement.balanceAfter), Number(settlement.balanceBefore) + Number(settlement.amount),
+          'technician settlement movement must reconcile arithmetically');
+        assert.equal(Number(settlement.balanceBefore), Number(commission.balanceAfter),
+          'technician settlement must begin from the post-commission balance');
+        assert.equal(persisted.clientPaymentTransactionNumber, hold.transactionNumber);
+        assert.equal(persisted.commissionTransactionNumber, commission.transactionNumber);
+        assert.equal(persisted.technicianSettlementTransactionNumber, settlement.transactionNumber);
+        assert.equal(persisted.clientPaymentStatus, 'settled');
+        assert.equal(Number((await Client.findById(clientId).lean()).walletBalance), 200,
+          'customer ending balance must equal starting balance less the escrow hold');
+        assert.equal(Number((await Fanni.findById(technician._id).lean()).walletBalance), Number(settlement.balanceAfter),
+          'technician ending balance must equal the final ledger balance');
+        assert.equal(Number((await Fanni.findById(technician._id).lean()).walletBalance),
+          1000 + Number(commission.amount) + Number(settlement.amount));
+      } finally {
+        if (orderId) {
+          await WalletTransaction.deleteMany({ order: orderId });
+          await Order.deleteOne({ _id: orderId });
+        }
+        if (technician) await Fanni.deleteOne({ _id: technician._id });
+        await Client.updateOne({ _id: clientId }, {
+          $set: { walletBalance: Number(clientBefore.walletBalance || 0), walletFrozen: Boolean(clientBefore.walletFrozen) }
+        });
+        if (originalService) await Service.updateOne({ _id: serviceDoc._id }, { $set: originalService });
+        else if (serviceDoc) await Service.deleteOne({ _id: serviceDoc._id });
+      }
+    });
+
     await test('cash-selected orders stay wallet-neutral for base price and every price increase', async () => {
       const { ALL_SERVICES } = require('../config/professions');
       const Fanni = require('../models/Fanni');
