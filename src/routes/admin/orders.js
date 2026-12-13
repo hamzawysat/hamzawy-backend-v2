@@ -82,6 +82,75 @@ router.patch('/orders/:sn/correct', auth('admin'), validate(Joi.object({
   } catch (err) { next(err); }
 });
 
+router.post('/orders/:sn/confirm-completion', auth('admin'), async (req, res, next) => {
+  let session;
+  let completedOrder = null;
+  let settlement = null;
+  try {
+    const sn = String(req.params.sn || '').trim().toUpperCase();
+    if (!/^SN\\d{6}$/.test(sn)) return res.status(400).json({ message: 'كود الطلب غير صالح' });
+    session = await mongoose.startSession();
+    session.startTransaction();
+    const order = await Order.findOne({ sn }).session(session);
+    if (!order) { await session.abortTransaction(); return res.status(404).json({ message: 'الطلب غير موجود' }); }
+    if (order.clientConfirmedAt) {
+      await session.abortTransaction();
+      return res.json({ message: 'تم تأكيد إنهاء الخدمة لهذا الطلب بالفعل.', order: { sn: order.sn, status: order.status, clientConfirmedAt: order.clientConfirmedAt, warrantyExpiresAt: order.warrantyExpiresAt } });
+    }
+    if (order.status !== 'بانتظار تأكيد العميل' || !order.completionDeclaredAt || !order.assignedFanni) {
+      await session.abortTransaction();
+      return res.status(409).json({ message: 'لا يمكن تأكيد الإنهاء إداريًا إلا بعد إعلان الفني إنهاء الخدمة ووجود فني معيّن.' });
+    }
+    if (order.clientPaymentStatus === 'held') {
+      const amount = Number(order.clientPaymentAmount || 0);
+      if (!Number.isFinite(amount) || amount <= 0) { await session.abortTransaction(); return res.status(409).json({ message: 'المبلغ المحجوز غير صالح؛ لم يتم تأكيد الإنهاء أو صرف أي رصيد.' }); }
+      const fanni = await Fanni.findOne({ _id: order.assignedFanni, role: 'fanni' }).session(session);
+      if (!fanni) { await session.abortTransaction(); return res.status(409).json({ message: 'تعذر العثور على الفني المعيّن؛ لم يتم صرف المبلغ.' }); }
+      const balanceBefore = Number(fanni.walletBalance || 0);
+      const updatedFanni = await Fanni.findOneAndUpdate({ _id: fanni._id, role: 'fanni' }, { $inc: { walletBalance: amount } }, { new: true, session, runValidators: true });
+      if (!updatedFanni) { await session.abortTransaction(); return res.status(409).json({ message: 'تعذر تحديث محفظة الفني؛ لم يتم تأكيد الإنهاء.' }); }
+      const settlementTransaction = new WalletTransaction({
+        fanni: fanni._id, order: order._id, orderSN: order.sn, type: 'technician_settlement', amount,
+        balanceBefore, balanceAfter: Number(updatedFanni.walletBalance),
+        description: 'صرف مستحقات تنفيذ الطلب ' + order.sn + ' بعد تأكيد الإدارة إنهاء الخدمة',
+        idempotencyKey: 'technician-settlement:' + String(order._id)
+      });
+      await settlementTransaction.save({ session });
+      order.technicianSettlementTransactionNumber = settlementTransaction.transactionNumber;
+      order.clientPaymentStatus = 'settled';
+      order.technicianSettledAt = new Date();
+      settlement = { amount, transactionNumber: settlementTransaction.transactionNumber };
+    }
+    const confirmedAt = new Date();
+    order.status = 'تم الانتهاء';
+    order.clientConfirmedAt = confirmedAt;
+    order.warrantyStartsAt = confirmedAt;
+    order.warrantyExpiresAt = new Date(confirmedAt.getTime() + 14 * 24 * 60 * 60 * 1000);
+    order.warrantyStatus = 'active';
+    order.adminActionNote = 'تأكيد إنهاء الخدمة بواسطة الإدارة';
+    order.adminActionAt = confirmedAt;
+    order.adminActionBy = adminName(req);
+    await order.save({ session });
+    const completedFanni = await Fanni.findOneAndUpdate({ _id: order.assignedFanni, role: 'fanni' }, { $inc: { 'stats.completedJobs': 1 } }, { new: true, session, runValidators: true });
+    if (!completedFanni) { await session.abortTransaction(); return res.status(409).json({ message: 'تعذر تثبيت إكمال المهمة للفني.' }); }
+    const { refreshReferralProgress } = require('../../services/referralRewards');
+    await refreshReferralProgress({ kind: 'fanni', inviteeId: completedFanni._id, mongoose, session });
+    if (order.clientAccount) await refreshReferralProgress({ kind: 'client', inviteeId: order.clientAccount, mongoose, session });
+    completedOrder = order;
+    await session.commitTransaction();
+    await writeAdminAudit(req, 'تأكيد إنهاء الخدمة بواسطة الإدارة', 'orders', sn, 'الفني: ' + String(order.assignedFanniName || order.assignedFanni) + '؛ تسوية: ' + (settlement ? settlement.amount : 0));
+    await dismissOrderNotifications(order._id, order.sn, order);
+    try {
+      await createNotification({ recipientRole: 'fanni', recipientId: order.assignedFanni, type: 'admin_completion_confirmed', title: 'الإدارة أكدت إنهاء الخدمة', message: settlement ? 'أكدت الإدارة إنهاء الطلب ' + sn + ' وتم تحويل مستحقاتك إلى محفظتك. بدأ ضمان الإصلاح لمدة 14 يومًا.' : 'أكدت الإدارة إنهاء الطلب ' + sn + '. يمكنك استقبال شغلانات جديدة. بدأ ضمان الإصلاح لمدة 14 يومًا.', link: '/fanni', dedupeKey: 'admin-completion-confirmed-fanni:' + String(order._id) });
+      if (order.clientAccount) await createNotification({ recipientRole: 'client', recipientId: order.clientAccount, type: 'admin_completion_confirmed', title: 'تم تأكيد إنهاء الخدمة', message: 'أكدت الإدارة إنهاء الطلب ' + sn + '. بدأ ضمان الإصلاح لمدة 14 يومًا.', link: '/client?tab=orders', dedupeKey: 'admin-completion-confirmed-client:' + String(order._id) });
+    } catch (notificationError) { console.error('Admin completion notification failed:', notificationError.message); }
+    return res.json({ message: settlement ? 'تم تأكيد إنهاء الخدمة وتحويل مستحقات الفني وبدء ضمان 14 يومًا.' : 'تم تأكيد إنهاء الخدمة وإتاحة الفني وبدء ضمان 14 يومًا.', order: { sn: order.sn, status: order.status, clientConfirmedAt: order.clientConfirmedAt, warrantyStartsAt: order.warrantyStartsAt, warrantyExpiresAt: order.warrantyExpiresAt, technicianSettlementTransactionNumber: order.technicianSettlementTransactionNumber || '', clientPaymentStatus: order.clientPaymentStatus }, settlement });
+  } catch (err) {
+    if (session && session.inTransaction()) await session.abortTransaction().catch(() => {});
+    if (err && err.code === 11000) return res.status(409).json({ message: 'تم تسجيل تسوية هذا الطلب بالفعل؛ لم يتم تكرار صرف المستحقات.' });
+    return next(err);
+  } finally { if (session) await session.endSession(); }
+});
 router.post('/orders/:sn/cancel', auth('admin'), validate(Joi.object({
   reason: reasonSchema.optional()
 })), async (req, res, next) => {
