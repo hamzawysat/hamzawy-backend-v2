@@ -207,10 +207,6 @@ function createOrderOfferRouter({
         });
       }
   
-      const activeTask = await Order.exists({ assignedFanni: req.userId, status: { $in: ['تم اختيار فني', 'بانتظار تأكيد العميل'] } });
-      if (activeTask) {
-        return res.status(409).json({ message: 'لديك مهمة جارية حاليًا. برجاء إنهاء المهمة الحالية أولًا قبل التقدم لأي طلب جديد.' });
-      }
   
       const schema = Joi.object({
         price: Joi.number().positive().max(1000000).required(),
@@ -242,6 +238,19 @@ function createOrderOfferRouter({
 
       if (!order) {
         return res.status(404).json({ message: 'الطلب غير موجود' });
+      }
+
+      const activeAssignedOrders = await Order.find({
+        assignedFanni: req.userId,
+        status: { $in: ['تم اختيار فني', 'بانتظار تأكيد العميل'] }
+      }).select('area').lean();
+      const normalizeArea = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('ar-EG').replace(/\\s+/g, ' ');
+      const requestedArea = normalizeArea(order.area);
+      if (activeAssignedOrders.some(item => normalizeArea(item.area) !== requestedArea)) {
+        return res.status(409).json({
+          code: 'TECHNICIAN_ACTIVE_ORDERS_DIFFERENT_AREA',
+          message: 'لديك طلب قائم في منطقة أخرى. يمكنك تقديم عروض وقبول طلبات إضافية داخل نفس المنطقة فقط.'
+        });
       }
 
       const servicePricingType = order.servicePricingType || 'none';
