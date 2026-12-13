@@ -181,15 +181,28 @@ router.post('/orders/:sn/archive', auth('admin'), validate(Joi.object({
     if (!/^SN\d{6}$/.test(sn)) return res.status(400).json({ message: 'كود الطلب غير صالح' });
     const order = await Order.findOne({ sn });
     if (!order) return res.status(404).json({ message: 'الطلب غير موجود' });
-    if (['قيد المراجعة', 'تم النشر', 'وصلتك عروض', 'تم اختيار فني'].includes(order.status)) {
-      return res.status(409).json({ message: 'لا يمكن أرشفة طلب نشط؛ ألغِ الطلب أو أنهِه أولًا' });
-    }
     if (order.status === 'مؤرشف') return res.status(409).json({ message: 'الطلب مؤرشف بالفعل' });
-    order.status = 'مؤرشف';
-    order.adminActionNote = String(req.body.reason || 'أرشفة إدارية').trim().slice(0, 500);
-    order.adminActionAt = new Date();
-    order.adminActionBy = adminName(req);
-    await order.save();
+    if (!['تم الانتهاء', 'منتهي', 'ملغي'].includes(order.status) || order.status === 'بانتظار تأكيد العميل' || order.clientPaymentStatus === 'held') {
+      return res.status(409).json({ message: 'لا يمكن أرشفة طلب غير نهائي أو مرتبط بمبلغ محجوز؛ أكمل دورة الطلب أو سوِّ المبلغ أولًا.' });
+    }
+    const archivedAt = new Date();
+    const archivedOrder = await Order.findOneAndUpdate({
+      _id: order._id,
+      status: { $in: ['تم الانتهاء', 'منتهي', 'ملغي'] },
+      clientPaymentStatus: { $ne: 'held' }
+    }, {
+      $set: {
+        status: 'مؤرشف',
+        adminActionNote: String(req.body.reason || 'أرشفة إدارية').trim().slice(0, 500),
+        adminActionAt: archivedAt,
+        adminActionBy: adminName(req)
+      }
+    }, { new: true, runValidators: true });
+    if (!archivedOrder) return res.status(409).json({ message: 'تغيرت حالة الطلب أو أصبح مرتبطًا بمبلغ محجوز؛ لم تتم الأرشفة.' });
+    order.status = archivedOrder.status;
+    order.adminActionNote = archivedOrder.adminActionNote;
+    order.adminActionAt = archivedOrder.adminActionAt;
+    order.adminActionBy = archivedOrder.adminActionBy;
     await dismissOrderNotifications(order._id, order.sn, order);
     await writeAdminAudit(req, 'أرشفة طلب', 'orders', sn, `reason=${order.adminActionNote}`);
     return res.json({ message: 'تمت أرشفة الطلب', order: { sn: order.sn, status: order.status } });
@@ -201,22 +214,22 @@ router.post('/orders/bulk-delete', auth('admin'), validate(Joi.object({
 }).required()), async (req, res, next) => {
   try {
     const sns = req.body.sns;
-    const found = await Order.find({ sn: { $in: sns } }).select('_id sn status offers assignedFanni commissionCharged').lean();
+    const found = await Order.find({ sn: { $in: sns } }).select('_id sn status offers assignedFanni commissionCharged clientPaymentStatus').lean();
     const foundBySn = new Map(found.map(order => [String(order.sn).toUpperCase(), order]));
     const deletedSns = [];
     const skipped = [];
     for (const sn of sns) {
       const order = foundBySn.get(sn);
       if (!order) { skipped.push({ sn, reason: 'الطلب غير موجود أو تم حذفه مسبقًا' }); continue; }
-      const protectedStatuses = ['تم النشر', 'وصلتك عروض', 'تم اختيار فني', 'تم الانتهاء', 'منتهي'];
-      if (protectedStatuses.includes(order.status) || order.assignedFanni || order.commissionCharged === true || (Array.isArray(order.offers) && order.offers.length > 0)) {
-        skipped.push({ sn, reason: 'طلب نشط أو مرتبط بعرض أو فني؛ لم يُحذف حفاظًا على السجل' }); continue;
+      const protectedStatuses = ['تم النشر', 'وصلتك عروض', 'تم اختيار فني', 'بانتظار تأكيد العميل', 'تم الانتهاء', 'منتهي'];
+      if (protectedStatuses.includes(order.status) || order.assignedFanni || order.clientPaymentStatus === 'held' || order.commissionCharged === true || (Array.isArray(order.offers) && order.offers.length > 0)) {
+        skipped.push({ sn, reason: 'طلب نشط أو مرتبط بعرض أو فني أو مبلغ محجوز؛ لم يُحذف حفاظًا على دورة الطلب' }); continue;
       }
-      const hasCommissionTransaction = await WalletTransaction.exists({ order: order._id, type: 'commission' });
-      if (hasCommissionTransaction) { skipped.push({ sn, reason: 'مرتبط بحركة مالية؛ لم يُحذف' }); continue; }
+      const hasFinancialTransaction = await WalletTransaction.exists({ order: order._id });
+      if (hasFinancialTransaction) { skipped.push({ sn, reason: 'مرتبط بحركة مالية؛ لم يُحذف حفاظًا على السجل المالي' }); continue; }
       const deleted = await Order.deleteOne({
         _id: order._id, status: 'قيد المراجعة', commissionCharged: { $ne: true },
-        assignedFanni: { $in: [null] },
+        assignedFanni: { $in: [null] }, clientPaymentStatus: { $ne: 'held' },
         $or: [{ offers: { $exists: false } }, { offers: { $size: 0 } }]
       });
       if (deleted.deletedCount === 1) deletedSns.push(sn);
@@ -236,14 +249,18 @@ router.delete('/orders/:sn', auth('admin'), async (req, res, next) => {
     if (!/^[A-Za-z0-9_-]{3,30}$/.test(sn)) { return res.status(400).json({ message: 'رقم الطلب غير صالح' }); }
     const order = await Order.findOne({ sn });
     if (!order) { return res.status(404).json({ message: 'الطلب غير موجود' }); }
-    const hasCommissionTransaction = await WalletTransaction.exists({ order: order._id, type: 'commission' });
+    const hasFinancialTransaction = await WalletTransaction.exists({ order: order._id });
     const hasAssignedFanni = Boolean(order.assignedFanni);
     const hasOffers = Array.isArray(order.offers) && order.offers.length > 0;
-    const hasCommission = order.commissionCharged === true || Boolean(hasCommissionTransaction);
-    const protectedStatuses = ['تم اختيار فني', 'تم الانتهاء'];
+    const hasCommission = order.commissionCharged === true;
+    const protectedStatuses = ['تم النشر', 'وصلتك عروض', 'تم اختيار فني', 'بانتظار تأكيد العميل', 'تم الانتهاء', 'منتهي'];
     const hasProtectedStatus = protectedStatuses.includes(order.status);
-    const summary = { status: String(order.status || ''), hasAssignedFanni, offersCount: Array.isArray(order.offers) ? order.offers.length : 0, commissionCharged: order.commissionCharged === true, hasCommissionTransaction: Boolean(hasCommissionTransaction), hasFinancialOrTechnicianLinks: hasAssignedFanni || hasOffers || hasCommission || hasProtectedStatus };
-    const deleted = await Order.deleteOne({ _id: order._id });
+    const hasHeldPayment = order.clientPaymentStatus === 'held';
+    const summary = { status: String(order.status || ''), hasAssignedFanni, offersCount: Array.isArray(order.offers) ? order.offers.length : 0, commissionCharged: hasCommission, hasFinancialTransaction: Boolean(hasFinancialTransaction), hasHeldPayment, hasFinancialOrTechnicianLinks: hasAssignedFanni || hasOffers || hasCommission || hasFinancialTransaction || hasHeldPayment || hasProtectedStatus };
+    if (!['قيد المراجعة', 'ملغي', 'مؤرشف'].includes(order.status) || summary.hasFinancialOrTechnicianLinks) {
+      return res.status(409).json({ message: 'لا يمكن حذف طلب مرتبط بفني أو عرض أو مبلغ أو حركة مالية، أو ما زال ضمن دورة التنفيذ.' , summary });
+    }
+    const deleted = await Order.deleteOne({ _id: order._id, status: order.status, assignedFanni: { $in: [null] }, commissionCharged: { $ne: true }, clientPaymentStatus: { $ne: 'held' } });
     if (deleted.deletedCount !== 1) { return res.status(409).json({ message: 'لم يتم حذف الطلب. حدّث القائمة وحاول مرة أخرى.' }); }
     await writeAdminAudit(req, 'حذف طلب إداري', 'orders', String(order.sn), JSON.stringify(summary));
     return res.json({ message: summary.hasFinancialOrTechnicianLinks ? 'تم حذف الطلب بعد التأكيد. احتُفظ بسجلات الحركات المالية وطلبات الشحن.' : 'تم حذف الطلب بنجاح.', deleted: 1, sn: order.sn, summary });
