@@ -244,7 +244,7 @@ function createOrderOfferRouter({
         assignedFanni: req.userId,
         status: { $in: ['تم اختيار فني', 'بانتظار تأكيد العميل'] }
       }).select('area').lean();
-      const normalizeArea = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('ar-EG').replace(/\\s+/g, ' ');
+      const normalizeArea = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('ar-EG').replace(/\s+/g, ' ');
       const requestedArea = normalizeArea(order.area);
       if (activeAssignedOrders.some(item => normalizeArea(item.area) !== requestedArea)) {
         return res.status(409).json({
