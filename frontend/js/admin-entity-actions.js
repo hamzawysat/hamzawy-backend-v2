@@ -62,7 +62,7 @@ async function refundClientService(sn){
 }
 async function confirmAdminOrderCompletion(sn){
   sn=String(sn||'').trim().toUpperCase();
-  if(!/^SN\\d{6}$/.test(sn)){showToast('كود الطلب غير صحيح','error');return;}
+  if(!/^SN\d{6}$/.test(sn)){showToast('كود الطلب غير صحيح','error');return;}
   const order=(state.orders||[]).find(item=>String(item.sn||'').toUpperCase()===sn);
   if(!order||order.status!=='بانتظار تأكيد العميل'||!order.completionDeclaredAt||order.clientConfirmedAt){showToast('الطلب ليس بانتظار تأكيد إنهاء الخدمة','warning');return;}
   if(!confirm('تأكيد إنهاء الخدمة للطلب '+sn+' بواسطة الإدارة؟ سيتم إتاحة الفني لشغلانات جديدة، وتسوية المبلغ المحجوز إن وجد، وبدء ضمان 14 يومًا.'))return;
