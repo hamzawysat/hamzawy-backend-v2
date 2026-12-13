@@ -770,6 +770,27 @@ router.post('/:sn/confirm-completion', async (req, res, next) => {
     if (err && err.code === 11000) {
       return res.status(409).json({ message: 'تم تسجيل تسوية هذا الطلب بالفعل؛ لم يتم تكرار صرف المستحقات.' });
     }
+    if (err?.code === 112 || err?.hasErrorLabel?.('TransientTransactionError')) {
+      const latestOrder = await Order.findOne({ sn: String(req.params.sn || '').toUpperCase() }).lean();
+      if (latestOrder && latestOrder.clientConfirmedAt && await verifyClientToken(req, latestOrder)) {
+        return res.json({
+          message: 'تم تأكيد استلام الخدمة بالفعل.',
+          order: {
+            sn: latestOrder.sn,
+            clientPaymentTransactionNumber: latestOrder.clientPaymentTransactionNumber || '',
+            technicianSettlementTransactionNumber: latestOrder.technicianSettlementTransactionNumber || '',
+            clientConfirmedAt: latestOrder.clientConfirmedAt,
+            warrantyStartsAt: latestOrder.warrantyStartsAt,
+            warrantyExpiresAt: latestOrder.warrantyExpiresAt,
+            warrantyStatus: latestOrder.warrantyStatus,
+            clientPaymentStatus: latestOrder.clientPaymentStatus
+          }
+        });
+      }
+      return res.status(409).json({
+        message: 'تأكيد استلام الخدمة جارٍ بالفعل أو تعذر تثبيته بسبب محاولة متزامنة. حدّث الطلب ثم أعد المحاولة.'
+      });
+    }
     return next(err);
   } finally {
     if (session) await session.endSession();
