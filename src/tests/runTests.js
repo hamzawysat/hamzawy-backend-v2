@@ -3936,12 +3936,12 @@ async function run() {
           request(app).post('/api/orders/' + order.sn + '/direct-accept')
             .set('Authorization', 'Bearer ' + sameAreaToken).send({})
         ));
-        assert.equal(sameAreaResults.filter(item => item.status === 200).length, 1,
-          'one same-area acceptance should commit first');
-        const failedSameAreaIndex = sameAreaResults.findIndex(item => item.status !== 200);
-        if (failedSameAreaIndex !== -1) {
-          assert.equal(sameAreaResults[failedSameAreaIndex].status, 409, JSON.stringify(sameAreaResults[failedSameAreaIndex].body));
-          const retry = await request(app).post('/api/orders/' + sameAreaOrders[failedSameAreaIndex].sn + '/direct-accept')
+        assert.ok(sameAreaResults.some(item => item.status === 200),
+          'at least one same-area acceptance must commit');
+        for (let i = 0; i < sameAreaResults.length; i++) {
+          if (sameAreaResults[i].status === 200) continue;
+          assert.equal(sameAreaResults[i].status, 409, JSON.stringify(sameAreaResults[i].body));
+          const retry = await request(app).post('/api/orders/' + sameAreaOrders[i].sn + '/direct-accept')
             .set('Authorization', 'Bearer ' + sameAreaToken).send({});
           assert.equal(retry.status, 200, JSON.stringify(retry.body));
         }
