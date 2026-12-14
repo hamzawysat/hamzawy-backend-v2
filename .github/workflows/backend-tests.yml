@@ -12,7 +12,7 @@ on:
       - 'package-lock.json'
       - '.github/workflows/**'
   push:
-    branches: [main, feat/fanni-manual-id-review-profile-photo-20261122, security/google-deceptive-pages-20261214]
+    branches: [main, feat/fanni-manual-id-review-profile-photo-20261122]
     paths:
       - 'frontend/**'
       - 'frontend-dist/**'
@@ -48,7 +48,7 @@ jobs:
       - name: Install isolated browser test runner
         run: |
           npm install --prefix /tmp/sonaa-playwright --no-save --ignore-scripts playwright@1.55.0
-          /tmp/sonaa-playwright/node_modules/.bin/playwright install --with-deps chromium
+          /tmp/sonaa-playwright/node_modules/.bin/playwright install chromium
       - name: Run independent admin artifact browser smoke test
         run: NODE_PATH=/tmp/sonaa-playwright/node_modules node scripts/admin-artifact-smoke.cjs
       - name: Check for high and critical dependency vulnerabilities
