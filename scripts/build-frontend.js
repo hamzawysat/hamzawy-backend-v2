@@ -49,7 +49,7 @@ async function main() {
   const postcss = require(path.join(modules, 'postcss'));
   const tailwindConfig = require(path.join(root, 'tailwind.config.js'));
   const tailwindResult = await postcss([tailwindcss(tailwindConfig)]).process(
-    ['@tailwind base;', '@tailwind components;', '@tailwind utilities;'].join('\\n'),
+    ['@tailwind base;', '@tailwind components;', '@tailwind utilities;'].join('\n'),
     { from: path.join(root, 'frontend/tailwind.input.css') }
   );
   const generatedCss = path.join(output, 'css', 'tailwind.generated.css');
