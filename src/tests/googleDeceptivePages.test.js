@@ -58,9 +58,13 @@ assert.match(build, /tailwind\.generated\.css/);
 
 const store = read('src/routes/store.js');
 assert.match(store, /function isTrustedStoreImageUrl/);
-assert.match(store, /imageUrl\.startsWith\(mediaPrefix\)/);
-assert.match(store, /imageUrl\.startsWith\('\/images\/'\)/);
+assert.match(store, /normalizeTrustedStoreImageUrl/);
 assert.doesNotMatch(store, /imageUrl\.startsWith\('http:\/\/'\)|imageUrl\.startsWith\('https:\/\/'\)/);
+const storeImageUrl = read('src/utils/storeImageUrl.js');
+assert.match(storeImageUrl, /STORE_ORIGIN = 'https:\/\/www\.hamzawy-sat\.dynv6\.net'/);
+assert.match(storeImageUrl, /parsed\.origin !== STORE_ORIGIN/);
+assert.match(storeImageUrl, /STORE_MEDIA_PATH/);
+assert.match(storeImageUrl, /pathname\.startsWith\('\/images\/'\)/);
 
 const admin = read('src/routes/admin.js');
 assert.match(admin, /const adminBootstrapLimiter = rateLimit\(/);
