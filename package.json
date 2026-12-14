@@ -9,8 +9,7 @@
     "build": "node scripts/build-frontend.js",
     "cleanup:legacy-order-notifications": "node scripts/cleanup-legacy-order-notifications.js",
     "migrate:subscriptions:models": "node scripts/migrate-subscription-models.js",
-    "build:admin": "node scripts/build-admin.js",
-    "postinstall": "node scripts/build-frontend.js"
+    "build:admin": "node scripts/build-admin.js"
   },
   "dependencies": {
     "bcryptjs": "2.4.3",
