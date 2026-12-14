@@ -209,7 +209,7 @@ router.post('/client/request', clientAuth, async (req, res, next) => {
         dedupeKey: 'subscription-request:' + String(subscription._id)
       });
       return res.status(202).json({
-        message: 'تم تسجيل طلب الاشتراك بطريقة ' + (value.paymentMethod === 'wallet' ? 'محفظة ساتڤيو' : 'تحويل الأموال') + '. سيظهر الطلب لدى الإدارة، ولن يتم الخصم أو التفعيل قبل المراجعة.',
+        message: 'تم تسجيل طلب الاشتراك بطريقة ' + (value.paymentMethod === 'wallet' ? 'محفظة التطبيق' : 'تحويل الأموال') + '. سيظهر الطلب لدى الإدارة، ولن يتم الخصم أو التفعيل قبل المراجعة.',
         subscription: safeClient(subscription.toObject())
       });
     } finally {
