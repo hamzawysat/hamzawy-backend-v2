@@ -19,12 +19,14 @@ const router = express.Router();
 // Store images must be served by this site; never expose arbitrary remote image URLs.
 function isTrustedStoreImageUrl(value) {
   const imageUrl = String(value || '').trim();
-  const isStoreMedia = /^\\/api\\/store\\/media\\/[a-f0-9]{24}$/i.test(imageUrl);
+  const mediaPrefix = '/api/store/media/';
+  const isStoreMedia = imageUrl.startsWith(mediaPrefix) &&
+    /^[a-f0-9]{24}$/i.test(imageUrl.slice(mediaPrefix.length));
   const isSiteImage = imageUrl.startsWith('/images/') &&
     !imageUrl.startsWith('//') &&
-    !imageUrl.includes('..') &&
-    !imageUrl.includes('\\\\') &&
-    /^[A-Za-z0-9/_\\-.]+$/.test(imageUrl.slice(1));
+    imageUrl.slice(1).split('/').every(part =>
+      part && part !== '.' && part !== '..' && /^[A-Za-z0-9._-]+$/.test(part)
+    );
   return isStoreMedia || isSiteImage;
 }
 const orderSchema = Joi.object({
