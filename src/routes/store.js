@@ -18,7 +18,9 @@ const { notifyAdmins, createNotification } = require('../utils/notifications');
 const router = express.Router();
 
 // Keep public store images on SATVIEW's own origin; reject arbitrary remote hosts.
-const isTrustedStoreImageUrl = value => Boolean(normalizeTrustedStoreImageUrl(value));
+function isTrustedStoreImageUrl(value) {
+  return Boolean(normalizeTrustedStoreImageUrl(value));
+}
 const orderSchema = Joi.object({
   productId: Joi.string().hex().length(24).required(),
   quantity: Joi.number().integer().min(1).max(1000).default(1),
