@@ -1032,7 +1032,7 @@ async function run() {
       const r = await request(app).get('/download')
         .set('Host', 'www.hamzawy-sat.dynv6.net');
       assert.equal(r.status, 200);
-      assert.match(r.text, /تحميل تطبيق ساتڤيو/);
+      assert.match(r.text, /تحميل تطبيق SATVIEW/);
     });
 
     await test('official links page uses the unified local SATVIEW logo without external image dependencies', async () => {
@@ -1083,7 +1083,8 @@ async function run() {
       const reportOnly = r.headers['content-security-policy-report-only'] || '';
       assert.ok(enforced.includes("script-src 'self' 'unsafe-inline'"));
       assert.ok(enforced.includes('https://www.hamzawy-sat.dynv6.net'));
-      assert.ok(reportOnly.includes("script-src 'self' https://cdn.tailwindcss.com"));
+      assert.ok(reportOnly.includes("script-src 'self' 'unsafe-inline'"));
+      assert.ok(!reportOnly.includes("https://cdn.tailwindcss.com"));
       assert.ok(reportOnly.includes('https://www.hamzawy-sat.dynv6.net'));
       assert.ok(reportOnly.includes("script-src-attr 'none'"));
       assert.ok(!reportOnly.includes("script-src 'self' 'unsafe-inline'"));
