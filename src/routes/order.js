@@ -348,7 +348,8 @@ router.use(createOrderTrackingRouter({
   auth,
   isRootAdmin,
   canAccessAdmin,
-  fanniCanHandleService
+  fanniCanHandleService,
+  fanniWorksInArea
 }));
 
 module.exports = router;
