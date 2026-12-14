@@ -4,6 +4,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { normalizeStoreCategoryName, buildStoreCategories } = require('../../utils/storeCategories');
 const { dismissStoreOrderNotifications } = require('../../utils/notifications');
+const { downloadTrustedGoogleThumbnail } = require('../../utils/storeExternalImageMigration');
 
 function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTransaction, StoreProduct, StoreOrder, AdminConfig, notifyAdmins, createNotification, writeAdminAudit }) {
   const router = express.Router();
@@ -76,6 +77,93 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
     adminNote: Joi.string().trim().max(1000).allow('').default(''),
     paymentMethod: Joi.string().valid('غير محدد', 'محفظة العميل', 'محفظة الفني', 'عند الاستلام', 'تحويل').optional()
   }).unknown(false);
+
+  // One-time, manually invoked admin migration. It never runs during startup/deploy.
+  router.post('/store/migrate-external-images', auth('admin'), async (req, res, next) => {
+    const runToken = new mongoose.Types.ObjectId().toString();
+    try {
+      if (!mongoose.connection.db) return res.status(503).json({ message: 'قاعدة البيانات غير متاحة حاليًا.' });
+      const lock = await AdminConfig.findOneAndUpdate(
+        { key: 'main', 'storeExternalImageMigration.status': { $nin: ['running', 'completed'] } },
+        { $set: { storeExternalImageMigration: { status: 'running', runToken, startedAt: new Date(), startedBy: String(req.user?._id || '') } } },
+        { new: true, upsert: true, setDefaultsOnInsert: true }
+      );
+      if (!lock || lock.storeExternalImageMigration?.runToken !== runToken) {
+        const previous = await AdminConfig.findOne({ key: 'main' }).select('storeExternalImageMigration').lean();
+        return res.status(409).json({
+          message: previous?.storeExternalImageMigration?.status === 'completed'
+            ? 'تم تنفيذ ترحيل صور المتجر من قبل؛ لن يتم تشغيله مرة ثانية.'
+            : 'عملية ترحيل صور المتجر قيد التنفيذ بالفعل.',
+          migration: previous?.storeExternalImageMigration || null
+        });
+      }
+
+      const candidates = await StoreProduct.find({
+        imageUrl: { $regex: /^https?:\\/\\//i },
+        $or: [{ imageFileId: null }, { imageFileId: { $exists: false } }]
+      }).select('_id name imageUrl imageFileId').lean();
+      const report = { totalExternal: candidates.length, transferred: 0, failed: [], skipped: [] };
+      const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'media' });
+
+      for (const product of candidates) {
+        let uploadedId = null;
+        try {
+          const downloaded = await downloadTrustedGoogleThumbnail(product.imageUrl);
+          const extension = downloaded.contentType === 'image/jpeg' ? '.jpg' : downloaded.contentType === 'image/png' ? '.png' : '.webp';
+          const upload = bucket.openUploadStream('store-product-migrated-' + String(product._id) + extension, {
+            contentType: downloaded.contentType,
+            metadata: {
+              purpose: 'store-product',
+              contentType: downloaded.contentType,
+              uploadedBy: String(req.user?._id || ''),
+              migration: 'manual-external-store-images',
+              sourceHost: 'encrypted-tbn0.gstatic.com',
+              createdAt: new Date()
+            }
+          });
+          await new Promise((resolve, reject) => {
+            upload.once('finish', resolve);
+            upload.once('error', reject);
+            upload.end(downloaded.buffer);
+          });
+          uploadedId = upload.id;
+          const localUrl = '/api/store/media/' + String(uploadedId);
+          const updated = await StoreProduct.updateOne(
+            { _id: product._id, imageUrl: product.imageUrl, $or: [{ imageFileId: null }, { imageFileId: { $exists: false } }] },
+            { $set: { imageFileId: uploadedId, imageUrl: localUrl } }
+          );
+          if (updated.modifiedCount !== 1) {
+            await bucket.delete(uploadedId).catch(() => {});
+            report.skipped.push({ name: product.name, reason: 'تغير سجل المنتج أثناء الترحيل؛ لم يتم استبدال صورته.' });
+            continue;
+          }
+          report.transferred += 1;
+        } catch (error) {
+          if (uploadedId) await bucket.delete(uploadedId).catch(() => {});
+          report.failed.push({ name: product.name, reason: String(error.message || 'فشل غير معروف').slice(0, 300) });
+        }
+      }
+
+      const completedAt = new Date();
+      const migration = { status: 'completed', runToken, startedAt: lock.storeExternalImageMigration.startedAt, completedAt, startedBy: String(req.user?._id || ''), report };
+      await AdminConfig.updateOne({ key: 'main', 'storeExternalImageMigration.runToken': runToken }, { $set: { storeExternalImageMigration: migration } });
+      await writeAdminAudit(req, 'ترحيل يدوي لمرة واحدة لصور منتجات المتجر الخارجية', 'store', 'external-image-migration', JSON.stringify({ totalExternal: report.totalExternal, transferred: report.transferred, failed: report.failed.length, skipped: report.skipped.length }));
+      return res.set('Cache-Control', 'no-store').json({ message: 'انتهى فحص وترحيل صور المنتجات الخارجية.', migration });
+    } catch (error) {
+      await AdminConfig.updateOne(
+        { key: 'main', 'storeExternalImageMigration.runToken': runToken },
+        { $set: { 'storeExternalImageMigration.status': 'interrupted', 'storeExternalImageMigration.error': String(error.message || 'فشل غير معروف').slice(0, 500), 'storeExternalImageMigration.interruptedAt': new Date() } }
+      ).catch(() => {});
+      return next(error);
+    }
+  });
+
+  router.get('/store/migrate-external-images/report', auth('admin'), async (req, res, next) => {
+    try {
+      const config = await AdminConfig.findOne({ key: 'main' }).select('storeExternalImageMigration').lean();
+      return res.set('Cache-Control', 'no-store').json({ migration: config?.storeExternalImageMigration || null });
+    } catch (error) { return next(error); }
+  });
 
   router.post('/store/media', auth('admin'), async (req, res, next) => {
     try {
