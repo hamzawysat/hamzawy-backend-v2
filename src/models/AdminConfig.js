@@ -15,6 +15,7 @@ const historySchema = new mongoose.Schema({
 const adminConfigSchema = new mongoose.Schema({
   key: { type: String, unique: true, default: 'main', required: true },
   storeAdRotationSeconds: { type: Number, min: 5, max: 60, default: 5 },
+  storeExternalImageMigration: { type: mongoose.Schema.Types.Mixed, default: null },
   storeCategories: [{
     name: { type: String, trim: true, maxlength: 80, required: true },
     imageUrl: { type: String, trim: true, maxlength: 1000, default: '' },
