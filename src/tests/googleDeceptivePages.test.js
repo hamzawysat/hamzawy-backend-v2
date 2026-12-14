@@ -42,6 +42,8 @@ for (const file of ['frontend/client.html', 'frontend/fanni.html']) {
 
 const build = read('scripts/build-frontend.js');
 assert.match(build, /tailwindcss@3\.4\.17/);
+assert.ok(build.includes('lucide@0.468.0'));
+assert.ok(build.includes('lucide.min.js'));
 assert.match(build, /bcryptjs\/dist\/bcrypt\.min\.js/);
 assert.match(build, /tailwind\.generated\.css/);
 
