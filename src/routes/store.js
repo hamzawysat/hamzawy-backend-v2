@@ -19,8 +19,13 @@ const router = express.Router();
 // Store images must be served by this site; never expose arbitrary remote image URLs.
 function isTrustedStoreImageUrl(value) {
   const imageUrl = String(value || '').trim();
-  return /^\\/api\\/store\\/media\\/[a-f0-9]{24}$/i.test(imageUrl) ||
-    /^\\/images\\/(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9][A-Za-z0-9/_\\-.]*$/i.test(imageUrl);
+  const isStoreMedia = /^\\/api\\/store\\/media\\/[a-f0-9]{24}$/i.test(imageUrl);
+  const isSiteImage = imageUrl.startsWith('/images/') &&
+    !imageUrl.startsWith('//') &&
+    !imageUrl.includes('..') &&
+    !imageUrl.includes('\\\\') &&
+    /^[A-Za-z0-9/_\\-.]+$/.test(imageUrl.slice(1));
+  return isStoreMedia || isSiteImage;
 }
 const orderSchema = Joi.object({
   productId: Joi.string().hex().length(24).required(),
@@ -104,7 +109,7 @@ router.get('/products', async (req, res, next) => {
     ]);
     const configuredSeconds = Number(config?.storeAdRotationSeconds);
     const adRotationSeconds = Number.isInteger(configuredSeconds) && configuredSeconds >= 5 && configuredSeconds <= 60 ? configuredSeconds : 5;
-    const publicProducts = products.map(product => ({ ...product, category: String(product.category || 'غير مصنف').trim() || 'غير مصنف', imageUrl: product.imageFileId ? '/api/store/media/' + String(product.imageFileId) : (product.imageUrl || '') }));
+    const publicProducts = products.map(product => ({ ...product, category: String(product.category || 'غير مصنف').trim() || 'غير مصنف', imageUrl: product.imageFileId ? '/api/store/media/' + String(product.imageFileId) : (isTrustedStoreImageUrl(product.imageUrl) ? String(product.imageUrl).trim() : '') }));
     const categories = buildStoreCategories(publicProducts, config?.storeCategories);
     return res.set('Cache-Control', 'no-store').json({ products: publicProducts, categories, adRotationSeconds });
   } catch (error) { return next(error); }
