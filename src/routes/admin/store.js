@@ -85,16 +85,18 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
         StoreProduct.find({ imageUrl: { $regex: /^https?:\/\//i }, $or: [{ imageFileId: null }, { imageFileId: { $exists: false } }] }).select('_id name imageUrl isAdvertised').lean(),
         AdminConfig.findOne({ key: 'main' }).select('storeCategories').lean()
       ]);
+      const migrationUtils = require('../../utils/storeExternalImageMigration');
+      const externalProducts = products.filter(product => migrationUtils.getExternalImageHost(product.imageUrl));
       const domains = new Map();
       const add = (url, kind) => {
-        const host = require('../../utils/storeExternalImageMigration').getExternalImageHost(url);
+        const host = migrationUtils.getExternalImageHost(url);
         if (!host) return;
         if (!domains.has(host)) domains.set(host, { host, products: 0, advertisements: 0, categories: 0, total: 0 });
         const row = domains.get(host);
         row[kind] += 1;
         row.total += 1;
       };
-      products.forEach(product => {
+      externalProducts.forEach(product => {
         add(product.imageUrl, 'products');
         if (product.isAdvertised) add(product.imageUrl, 'advertisements');
       });
@@ -106,9 +108,9 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
         dryRun: true,
         message: 'فحص فقط؛ لم يتم تنزيل أو تعديل أي صورة.',
         totals: {
-          products: products.length,
-          advertisements: products.filter(product => product.isAdvertised).length,
-          categories: (Array.isArray(config?.storeCategories) ? config.storeCategories : []).filter(category => !category?.imageFileId && require('../../utils/storeExternalImageMigration').getExternalImageHost(category?.imageUrl)).length
+          products: externalProducts.length,
+          advertisements: externalProducts.filter(product => product.isAdvertised).length,
+          categories: (Array.isArray(config?.storeCategories) ? config.storeCategories : []).filter(category => !category?.imageFileId && migrationUtils.getExternalImageHost(category?.imageUrl)).length
         },
         domains: sorted
       });
