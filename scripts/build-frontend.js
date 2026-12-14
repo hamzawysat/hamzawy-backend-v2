@@ -78,6 +78,9 @@ async function main() {
   fs.copyFileSync(bcryptBundle, path.join(localVendorDir, 'bcrypt.min.js'));
   const lucideBundle = path.join(modules, 'lucide', 'dist', 'umd', 'lucide.min.js');
   fs.copyFileSync(lucideBundle, path.join(localVendorDir, 'lucide.min.js'));
+  fs.copyFileSync(path.join(modules, 'lucide', 'LICENSE'), path.join(localVendorDir, 'LUCIDE-LICENSE.txt'));
+  fs.copyFileSync(path.join(path.dirname(require.resolve('bcryptjs')), 'LICENSE'), path.join(localVendorDir, 'BCRYPTJS-LICENSE.txt'));
+  fs.copyFileSync(path.join(modules, 'tailwindcss', 'LICENSE'), path.join(output, 'css', 'TAILWIND-LICENSE.txt'));
 
   const sourceFiles = walk(output);
   let before = 0;
