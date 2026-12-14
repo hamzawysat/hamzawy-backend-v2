@@ -228,6 +228,7 @@ if(!window.__hamzawyStoreEditDraftListener){
 let storeProductsLoadSequence=0;
 async function loadStoreProducts(){
   const requestId=++storeProductsLoadSequence;
+  void loadExternalStoreImageMigrationReport();
   state.storeProductsLoading=true;
   state.storeAdSettingsLoading=true;
   state.storeAdSettingsLoadError='';
