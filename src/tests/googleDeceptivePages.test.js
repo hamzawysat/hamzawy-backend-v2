@@ -13,10 +13,10 @@ assert.match(invite, /openButton\.addEventListener\('click'/);
 assert.match(invite, /downloadButton\.href=DOWNLOAD_URL\+'\?claim='/);
 assert.doesNotMatch(invite, /window\.location\.replace/);
 const inviteFlow = invite.slice(invite.indexOf('function preserveTechnicianInvite()'));
-assert.match(inviteFlow, /openButton\\.addEventListener\\('click',function\\(\\)\\{/);
+assert.match(inviteFlow, /openButton\.addEventListener\('click',function\(\)\{/);
 const inviteBeforeExplicitClick = inviteFlow.split("openButton.addEventListener('click'")[0];
-assert.doesNotMatch(inviteBeforeExplicitClick, /location\\s*\\.\\s*(?:replace|assign|href)\\s*=|window\\s*\\.\\s*open\\s*\\(/);
-assert.doesNotMatch(inviteFlow, /location\\s*\\.\\s*(?:replace|assign)\\s*=|window\\s*\\.\\s*open\\s*\\(/);
+assert.doesNotMatch(inviteBeforeExplicitClick, /location\s*\.\s*(?:replace|assign|href)\s*=|window\s*\.\s*open\s*\(/);
+assert.doesNotMatch(inviteFlow, /location\s*\.\s*(?:replace|assign)\s*=|window\s*\.\s*open\s*\(/);
 
 const download = read('frontend/download.html');
 assert.match(download, /HSsat\.apk/);
@@ -89,7 +89,7 @@ for (const file of [
   assert.ok(fs.statSync(path.join(root, file)).size > 0, 'built frontend artifact is empty: ' + file);
 }
 assert.match(read('frontend-dist/download.html'), /abbbf52892c842055c30f74cbccefa72fdf01bcc5c39dd61f481018102106c56/);
-assert.match(read('frontend-dist/client.html'), /\\/css\\/tailwind\\.generated\\.css/);
-assert.match(read('frontend-dist/fanni.html'), /\\/js\\/vendor\\/bcrypt\\.min\\.js/);
+assert.match(read('frontend-dist/client.html'), /\/css\/tailwind\.generated\.css/);
+assert.match(read('frontend-dist/fanni.html'), /\/js\/vendor\/bcrypt\.min\.js/);
 
 console.log('Google deceptive-pages security checks passed.');
