@@ -17,14 +17,16 @@ function ensureTools() {
     'terser@5.43.1',
     'clean-css@5.3.3',
     'tailwindcss@3.4.17',
-    'postcss@8.5.6'
+    'postcss@8.5.6',
+    'lucide@0.468.0'
   ];
   const marker = path.join(modules, 'html-minifier-terser', 'package.json');
   const terserMarker = path.join(modules, 'terser', 'package.json');
   const cssMarker = path.join(modules, 'clean-css', 'package.json');
   const tailwindMarker = path.join(modules, 'tailwindcss', 'package.json');
   const postcssMarker = path.join(modules, 'postcss', 'package.json');
-  if (fs.existsSync(marker) && fs.existsSync(terserMarker) && fs.existsSync(cssMarker) && fs.existsSync(tailwindMarker) && fs.existsSync(postcssMarker)) return;
+  const lucideMarker = path.join(modules, 'lucide', 'package.json');
+  if (fs.existsSync(marker) && fs.existsSync(terserMarker) && fs.existsSync(cssMarker) && fs.existsSync(tailwindMarker) && fs.existsSync(postcssMarker) && fs.existsSync(lucideMarker)) return;
   fs.mkdirSync(toolsDir, { recursive: true });
   execFileSync('npm', [
     'install', '--prefix', toolsDir, '--no-save', '--no-package-lock',
@@ -65,6 +67,8 @@ async function main() {
   const localVendorDir = path.join(output, 'js', 'vendor');
   fs.mkdirSync(localVendorDir, { recursive: true });
   fs.copyFileSync(bcryptBundle, path.join(localVendorDir, 'bcrypt.min.js'));
+  const lucideBundle = path.join(modules, 'lucide', 'dist', 'umd', 'lucide.min.js');
+  fs.copyFileSync(lucideBundle, path.join(localVendorDir, 'lucide.min.js'));
 
   const sourceFiles = walk(output);
   let before = 0;
