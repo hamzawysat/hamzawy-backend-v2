@@ -40,6 +40,11 @@ for (const file of ['frontend/client.html', 'frontend/fanni.html']) {
   assert.doesNotMatch(html, /cdn\.jsdelivr\.net\/npm\/bcryptjs/);
 }
 
+const packageJson = JSON.parse(read('package.json'));
+const packageLock = JSON.parse(read('package-lock.json'));
+assert.equal(packageJson.dependencies.bcryptjs, '2.4.3');
+assert.equal(packageLock.packages[''].dependencies.bcryptjs, '2.4.3');
+
 const build = read('scripts/build-frontend.js');
 assert.match(build, /tailwindcss@3\.4\.17/);
 assert.ok(build.includes('lucide@0.468.0'));
