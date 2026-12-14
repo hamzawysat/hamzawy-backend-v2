@@ -27,6 +27,42 @@ function createAdminPlatformRouter({
 }) {
   const router = express.Router();
   const requireValidLeadId = value => require('mongoose').isValidObjectId(value);
+  const CONVERSION_LOCK_TIMEOUT_MS = 10 * 60 * 1000;
+
+  async function claimLeadConversion(Model, id) {
+    const token = require('crypto').randomUUID();
+    const staleBefore = new Date(Date.now() - CONVERSION_LOCK_TIMEOUT_MS);
+    const claimed = await Model.findOneAndUpdate({
+      _id: id,
+      convertedOrderId: null,
+      $or: [
+        { conversionToken: { $exists: false } },
+        { conversionToken: null },
+        { conversionStartedAt: { $lte: staleBefore } }
+      ]
+    }, {
+      $set: { conversionToken: token, conversionStartedAt: new Date() }
+    }, { new: true, strict: false });
+    return claimed ? token : null;
+  }
+
+  async function finishLeadConversion(Model, id, token, order) {
+    const updated = await Model.findOneAndUpdate({
+      _id: id, convertedOrderId: null, conversionToken: token
+    }, {
+      $set: { convertedOrderId: order._id, convertedOrderSN: order.sn, convertedAt: new Date() },
+      $unset: { conversionToken: 1, conversionStartedAt: 1 }
+    }, { new: true, strict: false });
+    if (!updated) throw new Error('Could not finalize the lead conversion claim.');
+  }
+
+  async function releaseLeadConversion(Model, id, token) {
+    await Model.updateOne(
+      { _id: id, conversionToken: token },
+      { $unset: { conversionToken: 1, conversionStartedAt: 1 } },
+      { strict: false }
+    );
+  }
 
 
   const DEFAULT_WORK_LEAD_TERMS = ['عايز فني كاميرات','تركيب كاميرات مراقبة','تركيب طبق دش','تغيير ليدات شاشة','تصليح شاشة','فني نجار','تركيب ريسيفر'];
@@ -95,29 +131,44 @@ function createAdminPlatformRouter({
       const phone = normalizePhone(lead.phone || '');
       if (!phone) return res.status(400).json({ message: 'أضف رقم هاتف صحيحًا لليد قبل تحويله إلى طلب' });
       if (!(await isActiveService(Service, lead.service))) return res.status(400).json({ message: 'الخدمة لم تعد مفعلة في كتالوج المنصة؛ حدّث بيانات الليد قبل التحويل' });
-      const makeSN = () => 'SN' + String(Math.floor(100000 + Math.random() * 900000));
-      let order = null;
-      for (let attempt = 0; attempt < 8 && !order; attempt++) {
-        try {
-          order = await Order.create({
-            sn: makeSN(),
-            service: lead.service,
-            area: lead.area,
-            clientName: lead.clientName || 'عميل من ليدات الشغل',
-            clientPhone: phone,
-            description: lead.description,
-            status: 'قيد المراجعة',
-            areaMatchingEnabled: false
-          });
-        } catch (err) {
-          if (err.code !== 11000 || attempt === 7) throw err;
-        }
+
+      const conversionToken = await claimLeadConversion(WorkLead, lead._id);
+      if (!conversionToken) {
+        const current = await WorkLead.findById(lead._id);
+        if (current?.convertedOrderId) return res.status(409).json({ message: 'تم تحويل الليد إلى طلب بالفعل: ' + current.convertedOrderSN });
+        return res.status(409).json({ message: 'جاري تحويل الليد بالفعل. انتظر انتهاء العملية قبل إعادة المحاولة.' });
       }
-      lead.convertedOrderId = order._id;
-      lead.convertedOrderSN = order.sn;
-      lead.convertedAt = new Date();
-      await lead.save();
-      await writeAdminAudit(req, 'تحويل ليد إلى طلب شغل', 'work_leads', String(lead._id), 'تم إنشاء الطلب ' + order.sn);
+
+      let order = null;
+      try {
+        const makeSN = () => 'SN' + String(Math.floor(100000 + Math.random() * 900000));
+        for (let attempt = 0; attempt < 8 && !order; attempt++) {
+          try {
+            order = await Order.create({
+              sn: makeSN(),
+              service: lead.service,
+              area: lead.area,
+              clientName: lead.clientName || 'عميل من ليدات الشغل',
+              clientPhone: phone,
+              description: lead.description,
+              status: 'قيد المراجعة',
+              areaMatchingEnabled: true
+            });
+          } catch (err) {
+            if (err.code !== 11000 || attempt === 7) throw err;
+          }
+        }
+        if (!order) throw new Error('تعذر إنشاء الطلب من الليد.');
+        await finishLeadConversion(WorkLead, lead._id, conversionToken, order);
+      } catch (err) {
+        if (order) await Order.deleteOne({ _id: order._id }).catch(() => {});
+        await releaseLeadConversion(WorkLead, lead._id, conversionToken);
+        throw err;
+      }
+
+      // Keep the converted order in review. The existing admin publication endpoint
+      // performs the normal publish transition and sends matching-area opportunities.
+      await writeAdminAudit(req, 'تحويل ليد إلى طلب شغل', 'work_leads', String(lead._id), 'تم إنشاء الطلب ' + order.sn + ' للمراجعة قبل النشر');
       return res.status(201).json({ message: 'تم تحويل الليد إلى طلب شغل قيد المراجعة: ' + order.sn, order: { id: order._id, sn: order.sn } });
     } catch (err) { next(err); }
   });
@@ -160,29 +211,45 @@ function createAdminPlatformRouter({
       const phone = normalizePhone(comment.phone || '');
       if (!phone) return res.status(400).json({ message: 'رقم الهاتف غير صالح؛ حدّث بيانات صاحب التعليق' });
       if (!(await isActiveService(Service, comment.service))) return res.status(400).json({ message: 'الخدمة لم تعد مفعلة في كتالوج المنصة؛ حدّث بيانات صاحب التعليق' });
-      const makeSN = () => 'SN' + String(Math.floor(100000 + Math.random() * 900000));
-      let order = null;
-      for (let attempt = 0; attempt < 8 && !order; attempt++) {
-        try {
-          order = await Order.create({
-            sn: makeSN(),
-            service: comment.service,
-            area: comment.area,
-            clientName: comment.clientName,
-            clientPhone: phone,
-            description: comment.commentText || ('عميل تواصل من بوست جلب العملاء: ' + comment.postText).slice(0, 1000),
-            status: 'قيد المراجعة',
-            areaMatchingEnabled: false
-          });
-        } catch (err) {
-          if (err.code !== 11000 || attempt === 7) throw err;
-        }
+
+      const conversionToken = await claimLeadConversion(AcquisitionComment, comment._id);
+      if (!conversionToken) {
+        const current = await AcquisitionComment.findById(comment._id);
+        if (current?.convertedOrderId) return res.status(409).json({ message: 'تم تحويله إلى طلب بالفعل: ' + current.convertedOrderSN });
+        return res.status(409).json({ message: 'جاري تحويل صاحب التعليق بالفعل. انتظر انتهاء العملية قبل إعادة المحاولة.' });
       }
-      comment.convertedOrderId = order._id;
-      comment.convertedOrderSN = order.sn;
-      comment.convertedAt = new Date();
-      await comment.save();
-      await writeAdminAudit(req, 'تحويل صاحب تعليق إلى طلب شغل', 'acquisition_comments', String(comment._id), 'تم إنشاء الطلب ' + order.sn);
+
+      let order = null;
+      try {
+        const makeSN = () => 'SN' + String(Math.floor(100000 + Math.random() * 900000));
+        const description = comment.commentText || ('عميل تواصل من بوست جلب العملاء: ' + comment.postText).slice(0, 1000);
+        for (let attempt = 0; attempt < 8 && !order; attempt++) {
+          try {
+            order = await Order.create({
+              sn: makeSN(),
+              service: comment.service,
+              area: comment.area,
+              clientName: comment.clientName,
+              clientPhone: phone,
+              description,
+              status: 'قيد المراجعة',
+              areaMatchingEnabled: true
+            });
+          } catch (err) {
+            if (err.code !== 11000 || attempt === 7) throw err;
+          }
+        }
+        if (!order) throw new Error('تعذر إنشاء الطلب من صاحب التعليق.');
+        await finishLeadConversion(AcquisitionComment, comment._id, conversionToken, order);
+      } catch (err) {
+        if (order) await Order.deleteOne({ _id: order._id }).catch(() => {});
+        await releaseLeadConversion(AcquisitionComment, comment._id, conversionToken);
+        throw err;
+      }
+
+      // Keep the converted order in review so the normal admin publication path
+      // can review it and notify only technicians matching its service and area.
+      await writeAdminAudit(req, 'تحويل صاحب تعليق إلى طلب شغل', 'acquisition_comments', String(comment._id), 'تم إنشاء الطلب ' + order.sn + ' للمراجعة قبل النشر');
       return res.status(201).json({ message: 'تم تحويل صاحب التعليق إلى طلب شغل قيد المراجعة: ' + order.sn, order: { id: order._id, sn: order.sn } });
     } catch (err) { next(err); }
   });

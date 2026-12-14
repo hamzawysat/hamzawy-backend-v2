@@ -240,6 +240,22 @@ function updateVoiceTimer(){const elapsed=Math.floor((Date.now()-voiceRecordingS
 async function startVoiceRecording(){if(state.voiceRecording)return;if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')return showToast('تسجيل الصوت غير مدعوم؛ اكتب وصف المشكلة.');try{voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});const mimeType=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(type=>MediaRecorder.isTypeSupported?.(type));const recorder=new MediaRecorder(voiceStream,mimeType?{mimeType}:undefined);state.voiceChunks=[];state.voiceRecording=true;state.voiceBlob=null;state.voiceRecordingData='';if(state.voiceUrl.startsWith('blob:'))URL.revokeObjectURL(state.voiceUrl);state.voiceUrl='';state.voiceRecorder=recorder;voiceRecordingStartedAt=Date.now();render();updateVoiceTimer();stopVoiceTimer();voiceRecordingTimer=setInterval(updateVoiceTimer,250);recorder.ondataavailable=e=>{if(e.data?.size)state.voiceChunks.push(e.data)};recorder.onerror=()=>{stopVoiceTimer();showToast('حصلت مشكلة أثناء التسجيل؛ حاول مرة أخرى.');stopVoiceRecording()};recorder.onstop=async()=>{stopVoiceTimer();try{const type=recorder.mimeType||state.voiceChunks.find(chunk=>chunk.type)?.type||'audio/webm';const blob=new Blob(state.voiceChunks,{type});if(!blob.size||blob.size>360000)throw Error('التسجيل فارغ أو حجمه كبير؛ سجّل فويس أقصر.');state.voiceBlob=blob;state.voiceRecordingData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(blob)});state.voiceUrl=state.voiceRecordingData}catch(e){state.voiceBlob=null;state.voiceRecordingData='';showToast(e.message||'تعذر تجهيز التسجيل؛ حاول مرة أخرى.')}finally{state.voiceRecording=false;state.voiceRecorder=null;voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;state.voiceChunks=[];render()}};recorder.start(250)}catch(e){stopVoiceTimer();voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;state.voiceRecording=false;state.voiceRecorder=null;showToast('اسمح باستخدام الميكروفون أو اكتب وصف المشكلة.');render()}}
 function stopVoiceRecording(){stopVoiceTimer();if(state.voiceRecorder&&state.voiceRecorder.state!=='inactive')state.voiceRecorder.stop()}
 function clearVoiceRecording(){if(state.voiceRecording)stopVoiceRecording();stopVoiceTimer();if(state.voiceUrl.startsWith('blob:'))URL.revokeObjectURL(state.voiceUrl);state.voiceBlob=null;state.voiceUrl='';state.voiceRecordingData='';state.voiceChunks=[];render()}
+function preparePendingOrderRequest(submission,forceNew=false){
+  const fingerprint=JSON.stringify(submission);
+  if(!forceNew&&state.pendingOrderFingerprint===fingerprint&&state.pendingOrderKey)return state.pendingOrderKey;
+  let saved=null;
+  if(!forceNew){
+    try{saved=JSON.parse(sessionStorage.getItem('sonaa_pending_order_request')||'null');}catch(_){}
+  }
+  if(saved&&saved.fingerprint===fingerprint&&typeof saved.key==='string'&&saved.key){
+    state.pendingOrderKey=saved.key;
+  }else{
+    state.pendingOrderKey=(window.crypto&&typeof window.crypto.randomUUID==='function')?window.crypto.randomUUID():'order-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  }
+  state.pendingOrderFingerprint=fingerprint;
+  try{sessionStorage.setItem('sonaa_pending_order_request',JSON.stringify({fingerprint,key:state.pendingOrderKey}));}catch(_){}
+  return state.pendingOrderKey;
+}
 async function createOrder(){
   if(!state.account||!state.accountToken){showToast('سجّل دخولك بحساب العميل قبل إرسال الطلب.');render();return;}
   if(state.loading)return;
@@ -265,26 +281,17 @@ async function createOrder(){
     const isFixedPrice=services.every(item=>CATEGORIES.find(category=>category.services.includes(item.service))?.servicePricingByName?.[item.service]?.pricingType==='fixed');
     const paymentMethod=state.paymentMethod||'cash';
     const submission={clientName:accountName,service:services[0].service,services,area:state.area,address:state.address,phone:accountPhone,budget:state.budget,description:state.desc,voiceRecordingData:state.voiceRecordingData,paymentMethod};
-    const fingerprint=JSON.stringify(submission);
-    if(state.pendingOrderFingerprint!==fingerprint){
-      let saved=null;
-      try{saved=JSON.parse(sessionStorage.getItem('sonaa_pending_order_request')||'null');}catch(_){}
-      if(saved&&saved.fingerprint===fingerprint&&typeof saved.key==='string'){
-        state.pendingOrderKey=saved.key;
-      }else{
-        state.pendingOrderKey=(window.crypto&&typeof window.crypto.randomUUID==='function')?window.crypto.randomUUID():'order-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-      }
-      state.pendingOrderFingerprint=fingerprint;
-      try{sessionStorage.setItem('sonaa_pending_order_request',JSON.stringify({fingerprint,key:state.pendingOrderKey}));}catch(_){}
-    }
+    let requestKey=preparePendingOrderRequest(submission);
     let data;
     try{
-      data=await API.createOrder({...submission,budget:'',idempotencyKey:state.pendingOrderKey});
+      data=await API.createOrder({...submission,budget:'',idempotencyKey:requestKey});
     }catch(error){
       if(!isFixedPrice||paymentMethod!=='wallet'||error.code!=='CLIENT_WALLET_INSUFFICIENT_FOR_FIXED_ORDER')throw error;
       if(!confirm('رصيد محفظتك غير كافٍ لسعر الخدمة الثابت. هل تريد تغيير طريقة الدفع إلى كاش؟'))throw error;
       state.paymentMethod='cash';
-      data=await API.createOrder({...submission,paymentMethod:'cash',budget:'',idempotencyKey:state.pendingOrderKey});
+      const cashSubmission={...submission,paymentMethod:'cash'};
+      requestKey=preparePendingOrderRequest(cashSubmission,true);
+      data=await API.createOrder({...cashSubmission,budget:'',idempotencyKey:requestKey});
     }
     state.pendingOrderKey='';state.pendingOrderFingerprint='';
     try{sessionStorage.removeItem('sonaa_pending_order_request');}catch(_){}
