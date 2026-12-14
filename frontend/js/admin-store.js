@@ -382,6 +382,41 @@ function startStoreOrderCountPolling(){
   });
 }
 (function attachStoreOrdersCount(){const item=(typeof ADMIN_SECTIONS!=='undefined'?ADMIN_SECTIONS:[]).flatMap(section=>section.tabs||[]).find(tab=>tab.id==='storeOrders');if(item)item.count=()=>Math.max(0,Number(state.storeOrdersPendingCount)||0);})();
+async function migrateExternalStoreImages(){
+  if(state.storeExternalImageMigrationBusy||state.storeExternalImageMigrationComplete)return;
+  if(!confirmAdminAction('سيتم فحص صور المنتجات ذات الروابط الخارجية ومحاولة نقل الصور المدعومة إلى تخزين ساتڤيو المحلي. العملية يدوية لمرة واحدة، ولن تُحذف الصورة القديمة عند فشل النقل. هل تريد المتابعة؟'))return;
+  state.storeExternalImageMigrationBusy=true;
+  render();
+  try{
+    const result=await tryApi(['/api/admin/store/migrate-external-images'],{method:'POST',body:JSON.stringify({})});
+    const report=result?.migration?.report||{};
+    state.storeExternalImageMigrationComplete=true;
+    const failures=Array.isArray(report.failed)?report.failed:[];
+    const skipped=Array.isArray(report.skipped)?report.skipped:[];
+    const lines=[
+      'إجمالي المنتجات ذات الصور الخارجية: '+(Number(report.totalExternal)||0),
+      'تم نقلها بنجاح: '+(Number(report.transferred)||0),
+      'فشل التنزيل أو التحقق: '+failures.length,
+      'لم يتم تحديثها بسبب تغير السجل: '+skipped.length
+    ];
+    if(failures.length)lines.push('', 'المنتجات التي فشل نقل صورها:', ...failures.map(item=>'• '+String(item.name||'منتج غير معروف')+' — '+String(item.reason||'سبب غير محدد')));
+    if(skipped.length)lines.push('', 'المنتجات التي تم تخطيها:', ...skipped.map(item=>'• '+String(item.name||'منتج غير معروف')+' — '+String(item.reason||'')));
+    window.alert(lines.join('\\n'));
+    showToast('انتهت عملية نقل الصور. راجع تقرير النتائج.','success');
+    await loadStoreProducts();
+  }catch(error){
+    showToast(error?.message||'تعذر تنفيذ ترحيل صور المتجر.','error');
+  }finally{
+    state.storeExternalImageMigrationBusy=false;
+    if(state.tab==='store')render();
+  }
+}
+async function loadExternalStoreImageMigrationReport(){
+  try{
+    const result=await tryApi(['/api/admin/store/migrate-external-images/report'],{cache:'no-store'});
+    state.storeExternalImageMigrationComplete=result?.migration?.status==='completed';
+  }catch(_){}
+}
 async function saveStoreAdRotationSeconds(){const seconds=Number(document.getElementById('store-ad-rotation-seconds')?.value);if(![5,10,15,20,30,45,60].includes(seconds))return showToast('اختار مدة صحيحة لعرض الصورة','error');try{const result=await tryApi(['/api/admin/store/ad-settings'],{method:'PUT',body:JSON.stringify({rotationSeconds:seconds})});state.storeAdRotationSeconds=Number(result.rotationSeconds)||seconds;state.storeAdSettingsLoaded=true;state.storeAdSettingsLoadError='';showToast('تم حفظ مدة عرض صور الإعلان');render();}catch(error){showToast(error.message||'تعذر حفظ مدة الإعلان','error');}}
 function toggleStoreProductForm(){persistStoreProductEditSession(null);state.storeProductEditingId=null;state.storeProductFormOpen=state.storeProductFormOpen!==true;render();}
 function cancelStoreProductEdit(){persistStoreProductEditSession(null);state.storeProductEditingId=null;state.storeProductFormOpen=false;state.storeAdminView='products';state.storeProductSub='list';state.storeAdminView='products';state.storeProductSub='list';state.storeNewProductAsAdvertisement=false;render();}
@@ -495,7 +530,7 @@ function renderStore(){
   const allProductsSelected=allProductIds.length>0&&selectedAllCount===allProductIds.length;
   const bulkBar='<div class="premium-panel p-3 space-y-3"><div class="flex items-center justify-between gap-3 flex-wrap"><label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" '+(allProductsSelected?'checked':'')+' '+(!allProductIds.length||state.storeBulkBusy?'disabled':'')+' data-ids="'+escHtml(JSON.stringify(allProductIds))+'" onchange="toggleStoreVisibleSelection(this.checked,this.dataset.ids)"> تحديد كل المنتجات ('+allProductIds.length+')</label><span class="text-xs font-bold text-slate-600">المحدد: '+selectedCount+'</span><button type="button" onclick="clearStoreSelection()" '+(!selectedCount||state.storeBulkBusy?'disabled':'')+' class="rounded-lg border px-3 py-2 text-xs disabled:opacity-40">إلغاء التحديد</button></div>'+(selectedCount?'<div class="flex flex-wrap gap-2"><button type="button" onclick="bulkStoreDelete()" '+(state.storeBulkBusy?'disabled':'')+' class="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 disabled:opacity-40">حذف المحدد نهائيًا مع الصور</button><button type="button" onclick="bulkStoreHide()" '+(state.storeBulkBusy?'disabled':'')+' class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-40">إخفاء المحدد</button><button type="button" onclick="bulkStoreShow()" '+(state.storeBulkBusy?'disabled':'')+' class="rounded-lg border px-3 py-2 text-xs disabled:opacity-40">إظهار المحدد</button><button type="button" onclick="bulkStoreAdvertise()" '+(state.storeBulkBusy?'disabled':'')+' class="rounded-lg border px-3 py-2 text-xs disabled:opacity-40">نشر إعلان للمحدد</button><button type="button" onclick="bulkStoreUnadvertise()" '+(state.storeBulkBusy?'disabled':'')+' class="rounded-lg border px-3 py-2 text-xs disabled:opacity-40">إيقاف إعلان المحدد</button><button type="button" onclick="bulkStoreMoveCategory()" '+(state.storeBulkBusy?'disabled':'')+' class="rounded-lg border px-3 py-2 text-xs disabled:opacity-40">نقل المحدد لقسم</button></div>':'<p class="text-[10px] text-slate-500">حدد منتجًا أو أكثر لتفعيل الإجراءات الجماعية.</p>')+(state.storeBulkBusy?'<p class="text-[10px] text-blue-700">جارٍ تنفيذ العملية… لا تضغط مرة أخرى.</p>':'')+'</div>';  const undoBar='';
   const searchBar='<div class="w-full"><label class="block text-xs font-bold text-slate-700 mb-2">بحث ذكي في المنتجات</label><input class="field w-full" type="search" placeholder="ابحث بالاسم أو القسم أو الوصف أو المواصفات أو السعر أو المخزون..." value="'+escHtml(state.storeSearch||'')+'" oninput="setStoreSearch(this.value)" /><div class="mt-2 flex items-center justify-between gap-2 flex-wrap text-[10px] text-slate-500"><span>يعرض '+filteredProducts.length+' من '+products.length+' منتج</span><span>مخزون قليل: '+lowStockCount+'</span><button type="button" class="underline font-bold" onclick="setStoreFilterCat(\'\');setStoreSearch(\'\')">مسح البحث والفلاتر</button></div></div>';
-  const productsList='<section class="premium-panel p-4 space-y-3"><div class="flex items-center justify-between gap-2 flex-wrap"><b class="text-sm">المنتجات الحالية</b><span class="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-600">'+(state.storeProductsLoading&&filteredProducts.length===0?'جاري التحميل':filteredProducts.length+' منتج')+'</span></div>'+bulkBar+undoBar+searchBar+refreshStatus+(state.storeProductsLoading&&products.length===0?'<div class="premium-panel p-5 text-center text-sm text-slate-500">جاري تحميل المنتجات المحفوظة...</div>':state.storeProductsLoadError&&products.length===0?'<div class="premium-panel p-5 text-center text-sm text-rose-700">تعذر تحميل المنتجات المحفوظة. <button type="button" class="font-black underline" onclick="loadStoreProducts()">إعادة المحاولة</button></div>':!products.length?'<div class="premium-panel p-5 text-center text-sm text-slate-500">لا توجد منتجات بعد.</div>':!filteredProducts.length?'<div class="premium-panel p-5 text-center text-sm text-slate-500">لا توجد نتائج مطابقة للبحث أو القسم المحدد.</div>':cards)+'</section>';
+  const productsList='<section class="premium-panel p-4 space-y-3"><div class="flex items-center justify-between gap-2 flex-wrap"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm">المنتجات الحالية</b><button type="button" class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-900 disabled:opacity-50" onclick="migrateExternalStoreImages()" '+(state.storeExternalImageMigrationBusy||state.storeExternalImageMigrationComplete?'disabled':'')+' >ترحيل الصور الخارجية يدويًا</button></div><span class="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-600">'+(state.storeProductsLoading&&filteredProducts.length===0?'جاري التحميل':filteredProducts.length+' منتج')+'</span></div>'+bulkBar+undoBar+searchBar+refreshStatus+(state.storeProductsLoading&&products.length===0?'<div class="premium-panel p-5 text-center text-sm text-slate-500">جاري تحميل المنتجات المحفوظة...</div>':state.storeProductsLoadError&&products.length===0?'<div class="premium-panel p-5 text-center text-sm text-rose-700">تعذر تحميل المنتجات المحفوظة. <button type="button" class="font-black underline" onclick="loadStoreProducts()">إعادة المحاولة</button></div>':!products.length?'<div class="premium-panel p-5 text-center text-sm text-slate-500">لا توجد منتجات بعد.</div>':!filteredProducts.length?'<div class="premium-panel p-5 text-center text-sm text-slate-500">لا توجد نتائج مطابقة للبحث أو القسم المحدد.</div>':cards)+'</section>';
   const productManagement=(state.storeProductSub==='add'?form:(state.storeProductSub==='import'?csvImporter:productsList));
   if(typeof state.storeSettingsSub!=='string')state.storeSettingsSub='categories';
   const settingsSub=state.storeSettingsSub||'categories';
