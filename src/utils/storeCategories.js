@@ -1,5 +1,7 @@
 'use strict';
 
+const { normalizeTrustedStoreImageUrl } = require('./storeImageUrl');
+
 function normalizeStoreCategoryName(value) {
   return String(value || '').trim().replace(/\s+/g, ' ').slice(0, 80);
 }
@@ -10,7 +12,7 @@ function buildStoreCategories(products = [], configuredCategories = [], { includ
     const name = normalizeStoreCategoryName(entry?.name);
     if (!name) return;
     const imageFileId = entry?.imageFileId ? String(entry.imageFileId) : null;
-    const customImageUrl = imageFileId ? '/api/store/media/' + imageFileId : String(entry?.imageUrl || '').trim();
+    const customImageUrl = imageFileId ? '/api/store/media/' + imageFileId : normalizeTrustedStoreImageUrl(entry?.imageUrl);
     categories.set(name, {
       name,
       imageUrl: customImageUrl,
@@ -35,7 +37,7 @@ function buildStoreCategories(products = [], configuredCategories = [], { includ
     if (!category.fallbackImageUrl) {
       category.fallbackImageUrl = product?.imageFileId
         ? '/api/store/media/' + String(product.imageFileId)
-        : String(product?.imageUrl || '').trim();
+        : normalizeTrustedStoreImageUrl(product?.imageUrl);
     }
   });
 
