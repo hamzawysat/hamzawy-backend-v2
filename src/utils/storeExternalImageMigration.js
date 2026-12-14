@@ -18,7 +18,7 @@ function getExternalImageHost(rawUrl) {
   try {
     const parsed = new URL(String(rawUrl || ''));
     if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) return null;
-    const host = parsed.hostname.toLowerCase().replace(/\\.$/, '');
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
     if (!host || host === 'www.hamzawy-sat.dynv6.net' || host === 'hamzawy-sat.dynv6.net') return null;
     return host;
   } catch (_) { return null; }
@@ -28,7 +28,7 @@ function downloadAllowedStoreImage(rawUrl, allowedHosts = []) {
   return new Promise((resolve, reject) => {
     let parsed;
     try { parsed = new URL(String(rawUrl || '')); } catch (_) { return reject(new Error('رابط الصورة غير صالح')); }
-    const host = parsed.hostname.toLowerCase().replace(/\\.$/, '');
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
     const allowed = new Set((Array.isArray(allowedHosts) ? allowedHosts : []).map(value => String(value).toLowerCase().trim()));
     if (parsed.protocol !== 'https:' || !allowed.has(host) || parsed.username || parsed.password || parsed.port) {
       return reject(new Error('مصدر الصورة غير موجود ضمن النطاقات المعتمدة أو لا يستخدم HTTPS'));
