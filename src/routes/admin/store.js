@@ -82,7 +82,7 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
   router.get('/store/migrate-external-images/dry-run', auth('admin'), async (req, res, next) => {
     try {
       const [products, config] = await Promise.all([
-        StoreProduct.find({ imageUrl: { $regex: /^https?:\\/\\//i }, $or: [{ imageFileId: null }, { imageFileId: { $exists: false } }] }).select('_id name imageUrl isAdvertised').lean(),
+        StoreProduct.find({ imageUrl: { $regex: /^https?:\/\//i }, $or: [{ imageFileId: null }, { imageFileId: { $exists: false } }] }).select('_id name imageUrl isAdvertised').lean(),
         AdminConfig.findOne({ key: 'main' }).select('storeCategories').lean()
       ]);
       const domains = new Map();
@@ -138,7 +138,7 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
       const priorReport = previous?.storeExternalImageMigration?.report || null;
       const retryIds = priorReport && Array.isArray(priorReport.failed) ? priorReport.failed : null;
       const productQuery = {
-        imageUrl: { $regex: /^https?:\\/\\//i },
+        imageUrl: { $regex: /^https?:\/\//i },
         $or: [{ imageFileId: null }, { imageFileId: { $exists: false } }]
       };
       if (retryIds) {
