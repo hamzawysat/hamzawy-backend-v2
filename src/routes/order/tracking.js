@@ -115,7 +115,76 @@ function createOrderTrackingRouter({
     }
   }
   
-  router.get('/:sn/voice', auth(), async (req,res,next)=>{try{const sn=String(req.params.sn||'').toUpperCase();if(!validSN(sn))return res.status(400).json({message:'كود الطلب غير صحيح'});const order=await Order.findOne({sn}).select('+voiceRecordingData status service assignedFanni expiresAt').lean();if(!order||!order.voiceRecordingData)return res.status(404).json({message:'لا يوجد تسجيل صوتي لهذا الطلب.'});let permitted=false;const adminAccount=req.user?.role==='admin'||Boolean(req.user?.adminRole);if(adminAccount){const scopedReq={...req,path:'/'+sn+'/voice',method:'GET'};if(!isRootAdmin(req.user)&&!canAccessAdmin(req.user,scopedReq))return res.status(403).json({message:'ليس لديك صلاحية قراءة التسجيلات الصوتية.'});permitted=true;}if(!permitted&&req.user?.role==='fanni'&&req.user?.status==='معتمد'){const fanni=await Fanni.findOne({_id:req.userId,role:'fanni',status:'معتمد'}).select('specialties technicianGuidelinesAcceptedAt technicianGuidelinesVersion').lean();const assigned=order.status==='تم اختيار فني'&&String(order.assignedFanni)===String(req.userId);const available=ACTIVE_STATUSES.includes(order.status)&&order.expiresAt&&new Date(order.expiresAt)>new Date()&&fanni?.technicianGuidelinesAcceptedAt&&fanni?.technicianGuidelinesVersion&&fanniCanHandleService(fanni?.specialties||[],order.service);permitted=Boolean(assigned||available)}if(!permitted)return res.status(403).json({message:'التسجيل الصوتي غير متاح لهذا الحساب.'});const match=/^data:(audio\/(?:webm|ogg|mp4|mpeg|wav)(?:;codecs=[a-zA-Z0-9.-]+)?);base64,([A-Za-z0-9+/]+={0,2})$/.exec(order.voiceRecordingData);if(!match)return res.status(415).json({message:'صيغة التسجيل الصوتي غير مدعومة.'});const audio=Buffer.from(match[2],'base64');res.set('Content-Type',match[1].split(';')[0]);res.set('Content-Length',String(audio.length));res.set('Cache-Control','private, no-store');return res.send(audio)}catch(err){return next(err)}});
+  router.get('/:sn/voice', auth(), async (req, res, next) => {
+    try {
+      const sn = String(req.params.sn || '').toUpperCase();
+      if (!validSN(sn)) {
+        return res.status(400).json({ message: 'كود الطلب غير صحيح' });
+      }
+
+      const order = await Order.findOne({ sn })
+        .select('+voiceRecordingData status service serviceItems area assignedFanni expiresAt')
+        .lean();
+      if (!order || !order.voiceRecordingData) {
+        return res.status(404).json({ message: 'لا يوجد تسجيل صوتي لهذا الطلب.' });
+      }
+
+      let permitted = false;
+      const adminAccount = req.user?.role === 'admin' || Boolean(req.user?.adminRole);
+      if (adminAccount) {
+        const scopedReq = { ...req, path: '/' + sn + '/voice', method: 'GET' };
+        if (!isRootAdmin(req.user) && !canAccessAdmin(req.user, scopedReq)) {
+          return res.status(403).json({ message: 'ليس لديك صلاحية قراءة التسجيلات الصوتية.' });
+        }
+        permitted = true;
+      }
+
+      if (!permitted && req.user?.role === 'fanni') {
+        // Re-read approval and eligibility from the database on every audio request.
+        const fanni = await Fanni.findOne({
+          _id: req.userId,
+          role: 'fanni',
+          status: 'معتمد',
+          archivedAt: null
+        }).select('specialties areas technicianGuidelinesAcceptedAt technicianGuidelinesVersion').lean();
+
+        const requestedServices = Array.isArray(order.serviceItems) && order.serviceItems.length
+          ? order.serviceItems.map(item => item?.name).filter(Boolean)
+          : [order.service].filter(Boolean);
+        const handlesEveryService = requestedServices.length > 0 &&
+          requestedServices.every(service => fanniCanHandleService(fanni?.specialties || [], service));
+        const sameArea = Boolean(fanni && fanniWorksInArea(fanni.areas || [], order.area));
+        const assigned = order.status === 'تم اختيار فني' &&
+          String(order.assignedFanni || '') === String(req.userId);
+        const available = ACTIVE_STATUSES.includes(order.status) &&
+          order.expiresAt && new Date(order.expiresAt) > new Date() &&
+          fanni?.technicianGuidelinesAcceptedAt && fanni?.technicianGuidelinesVersion;
+
+        permitted = Boolean(
+          fanni &&
+          sameArea &&
+          handlesEveryService &&
+          (assigned || available)
+        );
+      }
+
+      if (!permitted) {
+        return res.status(403).json({ message: 'التسجيل الصوتي غير متاح لهذا الحساب.' });
+      }
+
+      const match = /^data:(audio\/(?:webm|ogg|mp4|mpeg|wav)(?:;codecs=[a-zA-Z0-9.-]+)?);base64,([A-Za-z0-9+/]+={0,2})$/.exec(order.voiceRecordingData);
+      if (!match) {
+        return res.status(415).json({ message: 'صيغة التسجيل الصوتي غير مدعومة.' });
+      }
+      const audio = Buffer.from(match[2], 'base64');
+      res.set('Content-Type', match[1].split(';')[0]);
+      res.set('Content-Length', String(audio.length));
+      res.set('Cache-Control', 'private, no-store');
+      return res.send(audio);
+    } catch (err) {
+      return next(err);
+    }
+  });
   router.get('/by-sn/:sn', trackOrder);
   router.get('/:sn', trackOrder);
 
