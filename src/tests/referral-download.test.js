@@ -52,7 +52,15 @@ assert.ok(technicianActions.includes("fetch('/api/referrals/prepare-fanni'"), 't
 assert.ok(technicianActions.includes('action=register&claim='), 'technician app deep link must carry the claim token');
 assert.ok(technicianActions.includes("openButton.addEventListener('click'"), 'opening the app must require an explicit button click');
 assert.ok(technicianActions.includes("downloadButton.href=DOWNLOAD_URL+'?claim='"), 'download button must preserve the claim token');
-assert.doesNotMatch(technicianActions, /window\.location\.replace|window\.location\.href=deepLink/, 'technician invite must not redirect automatically');
+const inviteFunctionMatch = technicianActions.match(/function preserveTechnicianInvite\(\)\{([\s\S]*?)\n\}\npreserveTechnicianInvite\(\);/);
+assert.ok(inviteFunctionMatch, 'technician invite startup function must be identifiable for automatic-navigation checks');
+const inviteFunction = inviteFunctionMatch[1];
+const explicitClickHandler = inviteFunction.match(/openButton\.addEventListener\('click',function\(\)\{([\s\S]*?)\}\);/);
+assert.ok(explicitClickHandler, 'opening the app must remain inside the explicit open-button click handler');
+assert.match(explicitClickHandler[1], /window\.location\.href\s*=/, 'the open-app deep link must be initiated by the user click');
+const inviteStartup = inviteFunction.replace(/openButton\.addEventListener\('click',function\(\)\{[\s\S]*?\}\);/, '');
+assert.doesNotMatch(inviteStartup, /(?:window\s*\.\s*)?location\s*\.\s*(?:replace|assign|href)\s*=|window\s*\.\s*open\s*\(/, 'technician invite page initialization must not navigate before a user action');
+assert.doesNotMatch(inviteFunction, /location\s*\.\s*replace\s*=|location\s*\.\s*assign\s*=|window\s*\.\s*open\s*\(/, 'technician invite must not use automatic navigation APIs');
 assert.ok(technicianActions.includes("DOWNLOAD_URL+'?claim='"), 'APK fallback must preserve the claim token');
 assert.ok(source.includes('/1.0.18/HSsat.apk'), 'download page must serve the exact current HSsat APK release');
 assert.ok(source.includes('/tag/1.0.18'), 'download page release label must match the APK version');
