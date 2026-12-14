@@ -8,6 +8,7 @@ const jwt = require('jsonwebtoken');
 const Joi = require('joi');
 const mongoose = require('mongoose');
 const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
 
 const Fanni = require('../models/Fanni');
 const FanniCardLedger = require('../models/FanniCardLedger');
@@ -174,7 +175,15 @@ function getLoginPhone(body) {
   return normalizePhone(raw);
 }
 
-router.post('/bootstrap', async (req, res, next) => {
+const adminBootstrapLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 100 : 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'تم تجاوز عدد محاولات إعداد الإدارة. حاول مرة أخرى بعد 15 دقيقة.' }
+});
+
+router.post('/bootstrap', adminBootstrapLimiter, async (req, res, next) => {
   try {
     const configuredSecret = String(process.env.ADMIN_SETUP_SECRET || '');
     const suppliedSecret = typeof req.body?.secret === 'string' ? req.body.secret : '';
