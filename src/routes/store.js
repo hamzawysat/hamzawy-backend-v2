@@ -15,6 +15,13 @@ const { clientAuth } = require('../middleware/clientAuth');
 const { notifyAdmins, createNotification } = require('../utils/notifications');
 
 const router = express.Router();
+
+// Store images must be served by this site; never expose arbitrary remote image URLs.
+function isTrustedStoreImageUrl(value) {
+  const imageUrl = String(value || '').trim();
+  return /^\\/api\\/store\\/media\\/[a-f0-9]{24}$/i.test(imageUrl) ||
+    /^\\/images\\/(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9][A-Za-z0-9/_\\-.]*$/i.test(imageUrl);
+}
 const orderSchema = Joi.object({
   productId: Joi.string().hex().length(24).required(),
   quantity: Joi.number().integer().min(1).max(1000).default(1),
@@ -71,10 +78,10 @@ router.get('/advertisement/current', async (req, res, next) => {
       .select('name price imageUrl imageFileId adPriority createdAt')
       .lean();
     const eligible = products
-      .map(product => ({ ...product, imageUrl: product.imageFileId ? '/api/store/media/' + String(product.imageFileId) : (product.imageUrl || '') }))
+      .map(product => ({ ...product, imageUrl: product.imageFileId ? '/api/store/media/' + String(product.imageFileId) : (isTrustedStoreImageUrl(product.imageUrl) ? String(product.imageUrl).trim() : '') }))
       .filter(product => {
         const imageUrl = String(product.imageUrl || '').trim();
-        return Boolean(String(product.name || '').trim()) && (imageUrl.startsWith('http://') || imageUrl.startsWith('https://') || new RegExp('^/api/store/media/[a-f0-9]{24}$', 'i').test(imageUrl));
+        return Boolean(String(product.name || '').trim()) && isTrustedStoreImageUrl(imageUrl);
       });
     const currentAdvertisement = eligible.length ? eligible[slot % eligible.length] : null;
     const nextChangeAt = (slot + 1) * rotationMs;
