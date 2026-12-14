@@ -18,5 +18,6 @@
       "src": "/(.*)",
       "dest": "src/server.js"
     }
-  ]
+  ],
+  "buildCommand": "npm run build"
 }

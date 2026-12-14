@@ -121,6 +121,9 @@ function requireApprovedFanni(req, res, next) {
 /*
  * Upload one side of a technician identity card to private MongoDB GridFS storage.
  * Files are not publicly addressable and are linked to an account only at registration.
+ * Keep this 15 MB raw-body path on GridFS (never local/serverless filesystem storage).
+ * On Vercel, requests above its default body cap require
+ * VERCEL_SUPPORT_LARGE_REQUEST_BODY=1 and a 4 GB Performance function allocation.
  */
 router.post('/registration-media', async (req, res, next) => {
   try {

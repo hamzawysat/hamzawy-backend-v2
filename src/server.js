@@ -305,6 +305,65 @@ async function ensureSubscriptionCollectionsMigrated() {
   return subscriptionCollectionsMigrationPromise;
 }
 
+// Vercel Cron sends Authorization: Bearer <CRON_SECRET>. Keep these routes
+// before the general /api database/maintenance middleware and compare secrets
+// in constant time. Without a configured secret, cron execution is disabled.
+function isAuthorizedCronRequest(req) {
+  const expected = String(process.env.CRON_SECRET || '');
+  const authorization = String(req.headers.authorization || '');
+  const supplied = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+  if (!expected || !supplied) return false;
+  const expectedBuffer = Buffer.from(expected);
+  const suppliedBuffer = Buffer.from(supplied);
+  return expectedBuffer.length === suppliedBuffer.length &&
+    require('crypto').timingSafeEqual(expectedBuffer, suppliedBuffer);
+}
+
+let notificationCronInFlight = null;
+let subscriptionCronInFlight = null;
+
+async function executeNotificationRetryJob() {
+  if (notificationCronInFlight) return notificationCronInFlight;
+  notificationCronInFlight = (async () => {
+    await connectDB();
+    return retryPendingNotificationDeliveries(25);
+  })();
+  try { return await notificationCronInFlight; }
+  finally { notificationCronInFlight = null; }
+}
+
+async function executeSubscriptionReminderJob() {
+  if (subscriptionCronInFlight) return subscriptionCronInFlight;
+  subscriptionCronInFlight = (async () => {
+    await connectDB();
+    await ensureSubscriptionCollectionsMigrated();
+    return runSubscriptionReminders();
+  })();
+  try { return await subscriptionCronInFlight; }
+  finally { subscriptionCronInFlight = null; }
+}
+
+function registerProtectedCronEndpoint(pathname, jobName, executeJob) {
+  app.get(pathname, async (req, res) => {
+    if (!process.env.CRON_SECRET) {
+      return res.status(503).json({ ok: false, code: 'CRON_SECRET_NOT_CONFIGURED' });
+    }
+    if (!isAuthorizedCronRequest(req)) {
+      return res.status(401).json({ ok: false, code: 'UNAUTHORIZED' });
+    }
+    try {
+      const result = await executeJob();
+      return res.status(200).json({ ok: true, job: jobName, result: result ?? null });
+    } catch (error) {
+      console.error(jobName + ' cron failed:', error.message);
+      return res.status(500).json({ ok: false, job: jobName, code: 'CRON_JOB_FAILED' });
+    }
+  });
+}
+
+registerProtectedCronEndpoint('/api/internal/cron/notifications', 'notification-retries', executeNotificationRetryJob);
+registerProtectedCronEndpoint('/api/internal/cron/subscription-reminders', 'subscription-reminders', executeSubscriptionReminderJob);
+
 // تأمين المسارات التي تعتمد على قاعدة البيانات.
 async function ensureDatabase(req, res, next) {
   try {
@@ -566,29 +625,32 @@ app.use(errorHandler);
 
 module.exports = app;
 
+// Keep the original long-running Railway worker cadence. The same job
+// functions are also invoked on-demand by the protected Vercel Cron endpoints.
+async function runNotificationRetries() {
+  try {
+    await executeNotificationRetryJob();
+  } catch (error) {
+    console.error('Notification retry worker failed:', error.message);
+  }
+}
+
+async function runSubscriptionReminderJob() {
+  try {
+    await executeSubscriptionReminderJob();
+  } catch (error) {
+    console.error('Subscription reminder worker failed:', error.message);
+  }
+}
+
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;
 
   app.listen(PORT, () => {
     console.log(`Sunaa server listening on port ${PORT}`);
-    const runNotificationRetries = async () => {
-      try {
-        await connectDB();
-        await retryPendingNotificationDeliveries(25);
-      } catch (error) {
-        console.error('Notification retry worker failed:', error.message);
-      }
-    };
     void runNotificationRetries();
     const notificationRetryTimer = setInterval(() => { void runNotificationRetries(); }, 30000);
     if (typeof notificationRetryTimer.unref === 'function') notificationRetryTimer.unref();
-    const runSubscriptionReminderJob = async () => {
-      try {
-        await connectDB();
-        await ensureSubscriptionCollectionsMigrated();
-        await runSubscriptionReminders();
-      } catch (error) { console.error('Subscription reminder worker failed:', error.message); }
-    };
     void runSubscriptionReminderJob();
     const subscriptionReminderTimer = setInterval(() => { void runSubscriptionReminderJob(); }, 6 * 60 * 60 * 1000);
     if (typeof subscriptionReminderTimer.unref === 'function') subscriptionReminderTimer.unref();
