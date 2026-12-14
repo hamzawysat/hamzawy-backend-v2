@@ -147,12 +147,15 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
         const productIds = retryIds.filter(item => item.kind === 'product' || item.kind === 'advertisement').map(item => item.id).filter(Boolean);
         productQuery._id = { $in: productIds.map(id => new mongoose.Types.ObjectId(id)) };
       }
-      const products = await StoreProduct.find(productQuery).select('_id name imageUrl isAdvertised').lean();
+      const rawProducts = await StoreProduct.find(productQuery).select('_id name imageUrl isAdvertised').lean();
+      const products = rawProducts.filter(product => approvedHosts.includes(migrationUtils.getExternalImageHost(product.imageUrl)));
+      const unapprovedProductCount = rawProducts.length - products.length;
       const config = await AdminConfig.findOne({ key: 'main' });
       const categories = Array.isArray(config?.storeCategories) ? config.storeCategories : [];
       const categoryFailures = retryIds ? retryIds.filter(item => item.kind === 'category').map(item => item.name) : null;
-      const categoryCandidates = categories.filter(category =>
-        !category.imageFileId && migrationUtils.getExternalImageHost(category.imageUrl) &&
+      const externalCategories = categories.filter(category => !category.imageFileId && migrationUtils.getExternalImageHost(category.imageUrl));
+      const categoryCandidates = externalCategories.filter(category =>
+        approvedHosts.includes(migrationUtils.getExternalImageHost(category.imageUrl)) &&
         (!categoryFailures || categoryFailures.includes(String(category.name)))
       );
       const report = {
@@ -160,6 +163,7 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
         productsFound: products.length,
         advertisementsFound: products.filter(product => product.isAdvertised).length,
         categoriesFound: categoryCandidates.length,
+        unapprovedImagesSkipped: unapprovedProductCount + externalCategories.length - categoryCandidates.length,
         productsTransferred: 0,
         advertisementsCovered: 0,
         categoriesTransferred: 0,
