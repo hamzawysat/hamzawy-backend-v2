@@ -78,78 +78,163 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
     paymentMethod: Joi.string().valid('غير محدد', 'محفظة العميل', 'محفظة الفني', 'عند الاستلام', 'تحويل').optional()
   }).unknown(false);
 
-  // One-time, manually invoked admin migration. It never runs during startup/deploy.
+  // Dry-run inventory: reads saved URLs only; performs no network requests or writes.
+  router.get('/store/migrate-external-images/dry-run', auth('admin'), async (req, res, next) => {
+    try {
+      const [products, config] = await Promise.all([
+        StoreProduct.find({ imageUrl: { $regex: /^https?:\\/\\//i }, $or: [{ imageFileId: null }, { imageFileId: { $exists: false } }] }).select('_id name imageUrl isAdvertised').lean(),
+        AdminConfig.findOne({ key: 'main' }).select('storeCategories').lean()
+      ]);
+      const domains = new Map();
+      const add = (url, kind) => {
+        const host = require('../../utils/storeExternalImageMigration').getExternalImageHost(url);
+        if (!host) return;
+        if (!domains.has(host)) domains.set(host, { host, products: 0, advertisements: 0, categories: 0, total: 0 });
+        const row = domains.get(host);
+        row[kind] += 1;
+        row.total += 1;
+      };
+      products.forEach(product => {
+        add(product.imageUrl, 'products');
+        if (product.isAdvertised) add(product.imageUrl, 'advertisements');
+      });
+      (Array.isArray(config?.storeCategories) ? config.storeCategories : []).forEach(category => {
+        if (!category?.imageFileId) add(category?.imageUrl, 'categories');
+      });
+      const sorted = Array.from(domains.values()).sort((a, b) => b.total - a.total || a.host.localeCompare(b.host));
+      return res.set('Cache-Control', 'no-store').json({
+        dryRun: true,
+        message: 'فحص فقط؛ لم يتم تنزيل أو تعديل أي صورة.',
+        totals: {
+          products: products.length,
+          advertisements: products.filter(product => product.isAdvertised).length,
+          categories: (Array.isArray(config?.storeCategories) ? config.storeCategories : []).filter(category => !category?.imageFileId && require('../../utils/storeExternalImageMigration').getExternalImageHost(category?.imageUrl)).length
+        },
+        domains: sorted
+      });
+    } catch (error) { return next(error); }
+  });
+
+  // Manual migration. Only explicitly approved hosts can be downloaded; allowlist remains empty until reviewed.
   router.post('/store/migrate-external-images', auth('admin'), async (req, res, next) => {
     const runToken = new mongoose.Types.ObjectId().toString();
+    const approvedHosts = [];
+    const migrationUtils = require('../../utils/storeExternalImageMigration');
     try {
       if (!mongoose.connection.db) return res.status(503).json({ message: 'قاعدة البيانات غير متاحة حاليًا.' });
+      if (!approvedHosts.length) return res.status(409).json({ message: 'لم يتم اعتماد أي نطاق بعد. نفّذ Dry Run وراجع قائمة النطاقات أولًا.' });
       await AdminConfig.updateOne({ key: 'main' }, { $setOnInsert: { key: 'main' } }, { upsert: true });
+      const previous = await AdminConfig.findOne({ key: 'main' }).select('storeExternalImageMigration storeCategories').lean();
+      if (previous?.storeExternalImageMigration?.status === 'running') {
+        return res.status(409).json({ message: 'عملية ترحيل صور المتجر قيد التنفيذ بالفعل.', migration: previous.storeExternalImageMigration });
+      }
       const lock = await AdminConfig.findOneAndUpdate(
-        { key: 'main', 'storeExternalImageMigration.status': { $nin: ['running', 'completed'] } },
+        { key: 'main', 'storeExternalImageMigration.status': { $ne: 'running' } },
         { $set: { storeExternalImageMigration: { status: 'running', runToken, startedAt: new Date(), startedBy: String(req.user?._id || '') } } },
         { new: true }
       );
-      if (!lock || lock.storeExternalImageMigration?.runToken !== runToken) {
-        const previous = await AdminConfig.findOne({ key: 'main' }).select('storeExternalImageMigration').lean();
-        return res.status(409).json({
-          message: previous?.storeExternalImageMigration?.status === 'completed'
-            ? 'تم تنفيذ ترحيل صور المتجر من قبل؛ لن يتم تشغيله مرة ثانية.'
-            : 'عملية ترحيل صور المتجر قيد التنفيذ بالفعل.',
-          migration: previous?.storeExternalImageMigration || null
-        });
-      }
+      if (!lock || lock.storeExternalImageMigration?.runToken !== runToken) return res.status(409).json({ message: 'تعذر حجز عملية الترحيل؛ حاول مرة أخرى.' });
 
-      const candidates = await StoreProduct.find({
-        imageUrl: { $regex: /^https?:\/\//i },
+      const priorReport = previous?.storeExternalImageMigration?.report || null;
+      const retryIds = priorReport && Array.isArray(priorReport.failed) ? priorReport.failed : null;
+      const productQuery = {
+        imageUrl: { $regex: /^https?:\\/\\//i },
         $or: [{ imageFileId: null }, { imageFileId: { $exists: false } }]
-      }).select('_id name imageUrl imageFileId').lean();
-      const report = { totalExternal: candidates.length, transferred: 0, failed: [], skipped: [] };
+      };
+      if (retryIds) {
+        const productIds = retryIds.filter(item => item.kind === 'product' || item.kind === 'advertisement').map(item => item.id).filter(Boolean);
+        productQuery._id = { $in: productIds.map(id => new mongoose.Types.ObjectId(id)) };
+      }
+      const products = await StoreProduct.find(productQuery).select('_id name imageUrl isAdvertised').lean();
+      const config = await AdminConfig.findOne({ key: 'main' });
+      const categories = Array.isArray(config?.storeCategories) ? config.storeCategories : [];
+      const categoryFailures = retryIds ? retryIds.filter(item => item.kind === 'category').map(item => item.name) : null;
+      const categoryCandidates = categories.filter(category =>
+        !category.imageFileId && migrationUtils.getExternalImageHost(category.imageUrl) &&
+        (!categoryFailures || categoryFailures.includes(String(category.name)))
+      );
+      const report = {
+        retryOnlyFailed: Boolean(retryIds),
+        productsFound: products.length,
+        advertisementsFound: products.filter(product => product.isAdvertised).length,
+        categoriesFound: categoryCandidates.length,
+        productsTransferred: 0,
+        advertisementsCovered: 0,
+        categoriesTransferred: 0,
+        failed: [],
+        skipped: []
+      };
       const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'media' });
+      const saveImage = async (url, filename, purpose) => {
+        const host = migrationUtils.getExternalImageHost(url);
+        if (!host || !approvedHosts.includes(host)) throw new Error('النطاق غير معتمد: ' + (host || 'رابط غير صالح'));
+        const downloaded = await migrationUtils.downloadAllowedStoreImage(url, approvedHosts);
+        const extension = downloaded.contentType === 'image/jpeg' ? '.jpg' : downloaded.contentType === 'image/png' ? '.png' : '.webp';
+        const upload = bucket.openUploadStream(filename + extension, {
+          contentType: downloaded.contentType,
+          metadata: { purpose, contentType: downloaded.contentType, uploadedBy: String(req.user?._id || ''), migration: 'manual-external-store-images', sourceHost: host, createdAt: new Date() }
+        });
+        await new Promise((resolve, reject) => {
+          upload.once('finish', resolve);
+          upload.once('error', reject);
+          upload.end(downloaded.buffer);
+        });
+        return upload.id;
+      };
 
-      for (const product of candidates) {
+      for (const product of products) {
         let uploadedId = null;
         try {
-          const downloaded = await downloadTrustedGoogleThumbnail(product.imageUrl);
-          const extension = downloaded.contentType === 'image/jpeg' ? '.jpg' : downloaded.contentType === 'image/png' ? '.png' : '.webp';
-          const upload = bucket.openUploadStream('store-product-migrated-' + String(product._id) + extension, {
-            contentType: downloaded.contentType,
-            metadata: {
-              purpose: 'store-product',
-              contentType: downloaded.contentType,
-              uploadedBy: String(req.user?._id || ''),
-              migration: 'manual-external-store-images',
-              sourceHost: 'encrypted-tbn0.gstatic.com',
-              createdAt: new Date()
-            }
-          });
-          await new Promise((resolve, reject) => {
-            upload.once('finish', resolve);
-            upload.once('error', reject);
-            upload.end(downloaded.buffer);
-          });
-          uploadedId = upload.id;
-          const localUrl = '/api/store/media/' + String(uploadedId);
+          uploadedId = await saveImage(product.imageUrl, 'store-product-migrated-' + String(product._id), 'store-product');
           const updated = await StoreProduct.updateOne(
             { _id: product._id, imageUrl: product.imageUrl, $or: [{ imageFileId: null }, { imageFileId: { $exists: false } }] },
-            { $set: { imageFileId: uploadedId, imageUrl: localUrl } }
+            { $set: { imageFileId: uploadedId, imageUrl: '/api/store/media/' + String(uploadedId) } }
           );
           if (updated.modifiedCount !== 1) {
             await bucket.delete(uploadedId).catch(() => {});
-            report.skipped.push({ name: product.name, reason: 'تغير سجل المنتج أثناء الترحيل؛ لم يتم استبدال صورته.' });
+            report.skipped.push({ kind: 'product', id: String(product._id), name: product.name, reason: 'تغير سجل المنتج أثناء الترحيل؛ لم يتم استبدال صورته.' });
             continue;
           }
-          report.transferred += 1;
+          report.productsTransferred += 1;
+          if (product.isAdvertised) report.advertisementsCovered += 1;
         } catch (error) {
           if (uploadedId) await bucket.delete(uploadedId).catch(() => {});
-          report.failed.push({ name: product.name, reason: String(error.message || 'فشل غير معروف').slice(0, 300) });
+          report.failed.push({ kind: product.isAdvertised ? 'advertisement' : 'product', id: String(product._id), name: product.name, reason: String(error.message || 'فشل غير معروف').slice(0, 300) });
+        }
+      }
+
+      for (const category of categoryCandidates) {
+        let uploadedId = null;
+        try {
+          uploadedId = await saveImage(category.imageUrl, 'store-category-migrated-' + Buffer.from(String(category.name)).toString('hex').slice(0, 48), 'store-category');
+          const currentConfig = await AdminConfig.findOne({ key: 'main' });
+          const currentCategories = Array.isArray(currentConfig?.storeCategories) ? currentConfig.storeCategories : [];
+          const target = currentCategories.find(item => normalizeStoreCategoryName(item?.name) === normalizeStoreCategoryName(category.name));
+          if (!target || String(target.imageUrl || '') !== String(category.imageUrl || '') || target.imageFileId) {
+            await bucket.delete(uploadedId).catch(() => {});
+            report.skipped.push({ kind: 'category', name: category.name, reason: 'تغير سجل القسم أثناء الترحيل؛ لم يتم استبدال صورته.' });
+            continue;
+          }
+          target.imageFileId = uploadedId;
+          target.imageUrl = '/api/store/media/' + String(uploadedId);
+          target.updatedAt = new Date();
+          currentConfig.markModified('storeCategories');
+          await currentConfig.save();
+          report.categoriesTransferred += 1;
+        } catch (error) {
+          if (uploadedId) await bucket.delete(uploadedId).catch(() => {});
+          report.failed.push({ kind: 'category', name: category.name, reason: String(error.message || 'فشل غير معروف').slice(0, 300) });
         }
       }
 
       const completedAt = new Date();
-      const migration = { status: 'completed', runToken, startedAt: lock.storeExternalImageMigration.startedAt, completedAt, startedBy: String(req.user?._id || ''), report };
+      const migration = {
+        status: 'completed', runToken, startedAt: lock.storeExternalImageMigration.startedAt,
+        completedAt, startedBy: String(req.user?._id || ''), approvedHosts, report
+      };
       await AdminConfig.updateOne({ key: 'main', 'storeExternalImageMigration.runToken': runToken }, { $set: { storeExternalImageMigration: migration } });
-      await writeAdminAudit(req, 'ترحيل يدوي لمرة واحدة لصور منتجات المتجر الخارجية', 'store', 'external-image-migration', JSON.stringify({ totalExternal: report.totalExternal, transferred: report.transferred, failed: report.failed.length, skipped: report.skipped.length }));
-      return res.set('Cache-Control', 'no-store').json({ message: 'انتهى فحص وترحيل صور المنتجات الخارجية.', migration });
+      await writeAdminAudit(req, 'ترحيل يدوي لصور منتجات وإعلانات وأقسام المتجر', 'store', 'external-image-migration', JSON.stringify(report));
+      return res.set('Cache-Control', 'no-store').json({ message: 'انتهى ترحيل الصور.', migration });
     } catch (error) {
       await AdminConfig.updateOne(
         { key: 'main', 'storeExternalImageMigration.runToken': runToken },
