@@ -20,13 +20,22 @@ function ensureTools() {
     'postcss@8.5.6',
     'lucide@0.468.0'
   ];
-  const marker = path.join(modules, 'html-minifier-terser', 'package.json');
-  const terserMarker = path.join(modules, 'terser', 'package.json');
-  const cssMarker = path.join(modules, 'clean-css', 'package.json');
-  const tailwindMarker = path.join(modules, 'tailwindcss', 'package.json');
-  const postcssMarker = path.join(modules, 'postcss', 'package.json');
-  const lucideMarker = path.join(modules, 'lucide', 'package.json');
-  if (fs.existsSync(marker) && fs.existsSync(terserMarker) && fs.existsSync(cssMarker) && fs.existsSync(tailwindMarker) && fs.existsSync(postcssMarker) && fs.existsSync(lucideMarker)) return;
+  const requiredVersions = {
+    'html-minifier-terser': '7.2.0',
+    terser: '5.43.1',
+    'clean-css': '5.3.3',
+    tailwindcss: '3.4.17',
+    postcss: '8.5.6',
+    lucide: '0.468.0'
+  };
+  const toolsReady = Object.entries(requiredVersions).every(([name, version]) => {
+    try {
+      return require(path.join(modules, name, 'package.json')).version === version;
+    } catch (_) {
+      return false;
+    }
+  });
+  if (toolsReady) return;
   fs.mkdirSync(toolsDir, { recursive: true });
   execFileSync('npm', [
     'install', '--prefix', toolsDir, '--no-save', '--no-package-lock',
