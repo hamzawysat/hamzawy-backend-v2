@@ -9,6 +9,8 @@ const Fanni = require('../models/Fanni');
 const SubscriptionPlan = require('../models/SubscriptionPlan');
 const { modelForType, findSubscriptions, findSubscriptionOne, findSubscriptionById } = require('../models/subscriptionRepository');
 const SubscriptionVisit = require('../models/SubscriptionVisit');
+const SubscriptionRequestLock = require('../models/SubscriptionRequestLock');
+const { acquireSubscriptionRequestLock, releaseSubscriptionRequestLock } = require('../utils/subscriptionRequestLock');
 const { auth } = require('../middleware/auth');
 const { clientAuth } = require('../middleware/clientAuth');
 const { createNotification, notifyAdmins } = require('../utils/notifications');
@@ -167,40 +169,52 @@ router.post('/client/request', clientAuth, async (req, res, next) => {
     if (error) return res.status(400).json({ message: 'حدد الباقة وطريقة الدفع قبل إرسال طلب الاشتراك.' });
     const plan = await SubscriptionPlan.findOne({ _id: value.planId, active: true }).lean();
     if (!plan) return res.status(404).json({ message: 'الباقة غير متاحة حاليًا.' });
-    const existing = await findSubscriptionOne({
-      client: req.clientId, plan: plan._id,
-      status: { $in: ['pending','active','paused'] },
-      endsAt: { $gte: new Date() }
-    }, { lean: true });
-    if (existing) return res.status(409).json({ message: existing.status === 'pending' ? 'لديك طلب اشتراك قيد مراجعة الإدارة بالفعل.' : 'لديك اشتراك قائم في هذه الباقة بالفعل.' });
-    if (value.paymentMethod === 'wallet') {
-      const client = await Client.findOne({ _id: req.clientId, archivedAt: null, status: 'نشط', walletFrozen: { $ne: true } }).select('walletBalance walletFrozen').lean();
-      if (!client) return res.status(403).json({ message: 'محفظتك غير متاحة حاليًا. اختار التحويل أو تواصل مع الإدارة.' });
-      if (Number(client.walletBalance || 0) < Number(plan.price || 0)) return res.status(409).json({ message: 'رصيد المحفظة غير كافٍ لقيمة الباقة. اختار التحويل أو اشحن المحفظة.' });
+
+    const lockKey = 'subscription-request:' + String(req.clientId) + ':' + String(plan._id);
+    const lockToken = await acquireSubscriptionRequestLock(SubscriptionRequestLock, lockKey);
+    if (!lockToken) return res.status(409).json({ message: 'طلب الاشتراك قيد المعالجة بالفعل. انتظر لحظة ثم حدّث الصفحة.' });
+    try {
+      const existing = await findSubscriptionOne({
+        client: req.clientId, plan: plan._id,
+        status: { $in: ['pending','active','paused'] },
+        endsAt: { $gte: new Date() }
+      }, { lean: true });
+      if (existing) return res.status(409).json({ message: existing.status === 'pending' ? 'لديك طلب اشتراك قيد مراجعة الإدارة بالفعل.' : 'لديك اشتراك قائم في هذه الباقة بالفعل.' });
+
+      // This is a read-only balance check. Charging remains in the existing admin
+      // approval transaction and is intentionally unchanged by this concurrency fix.
+      if (value.paymentMethod === 'wallet') {
+        const client = await Client.findOne({ _id: req.clientId, archivedAt: null, status: 'نشط', walletFrozen: { $ne: true } }).select('walletBalance walletFrozen').lean();
+        if (!client) return res.status(403).json({ message: 'محفظتك غير متاحة حاليًا. اختار التحويل أو تواصل مع الإدارة.' });
+        if (Number(client.walletBalance || 0) < Number(plan.price || 0)) return res.status(409).json({ message: 'رصيد المحفظة غير كافٍ لقيمة الباقة. اختار التحويل أو اشحن المحفظة.' });
+      }
+
+      const startsAt = new Date();
+      const Model = modelForType(plan.type);
+      const subscription = await Model.create({
+        code: makeCode(), type: plan.type, plan: plan._id, client: req.clientId,
+        clientName: String(req.client.name || ''), clientPhone: String(req.client.phone || ''),
+        amount: Number(plan.price || 0), durationDays: Number(plan.durationDays || 30),
+        startsAt, endsAt: new Date(startsAt.getTime() + Number(plan.durationDays || 30) * 86400000),
+        status: 'pending', paymentMethod: value.paymentMethod, paymentStatus: 'pending',
+        paymentRequestedAt: new Date(), visitsIncluded: Number(plan.visitCount || 0),
+        includedServices: plan.includedServices || [], excludedSupplies: plan.excludedSupplies || [],
+        allowedDevices: Number(plan.allowedDevices || 1), notes: value.notes,
+        history: [{ action: 'requested', note: 'طلب العميل الاشتراك بطريقة ' + (value.paymentMethod === 'wallet' ? 'محفظة التطبيق' : 'تحويل أموال'), by: 'العميل' }]
+      });
+      await notifyAdmins({
+        type: 'admin_subscription_request', title: 'طلب اشتراك جديد',
+        message: 'طلب العميل ' + String(req.client.name || '') + ' الاشتراك في ' + plan.name + ' — طريقة الدفع: ' + (value.paymentMethod === 'wallet' ? 'محفظة التطبيق' : 'تحويل أموال') + (value.notes ? ' — ملاحظات: ' + value.notes : ''),
+        link: '/admin?tab=commerceSubscriptions',
+        dedupeKey: 'subscription-request:' + String(subscription._id)
+      });
+      return res.status(202).json({
+        message: 'تم تسجيل طلب الاشتراك بطريقة ' + (value.paymentMethod === 'wallet' ? 'محفظة ساتڤيو' : 'تحويل الأموال') + '. سيظهر الطلب لدى الإدارة، ولن يتم الخصم أو التفعيل قبل المراجعة.',
+        subscription: safeClient(subscription.toObject())
+      });
+    } finally {
+      await releaseSubscriptionRequestLock(SubscriptionRequestLock, lockKey, lockToken);
     }
-    const startsAt = new Date();
-    const Model = modelForType(plan.type);
-    const subscription = await Model.create({
-      code: makeCode(), type: plan.type, plan: plan._id, client: req.clientId,
-      clientName: String(req.client.name || ''), clientPhone: String(req.client.phone || ''),
-      amount: Number(plan.price || 0), durationDays: Number(plan.durationDays || 30),
-      startsAt, endsAt: new Date(startsAt.getTime() + Number(plan.durationDays || 30) * 86400000),
-      status: 'pending', paymentMethod: value.paymentMethod, paymentStatus: 'pending',
-      paymentRequestedAt: new Date(), visitsIncluded: Number(plan.visitCount || 0),
-      includedServices: plan.includedServices || [], excludedSupplies: plan.excludedSupplies || [],
-      allowedDevices: Number(plan.allowedDevices || 1), notes: value.notes,
-      history: [{ action: 'requested', note: 'طلب العميل الاشتراك بطريقة ' + (value.paymentMethod === 'wallet' ? 'محفظة التطبيق' : 'تحويل أموال'), by: 'العميل' }]
-    });
-    await notifyAdmins({
-      type: 'admin_subscription_request', title: 'طلب اشتراك جديد',
-      message: 'طلب العميل ' + String(req.client.name || '') + ' الاشتراك في ' + plan.name + ' — طريقة الدفع: ' + (value.paymentMethod === 'wallet' ? 'محفظة التطبيق' : 'تحويل أموال') + (value.notes ? ' — ملاحظات: ' + value.notes : ''),
-      link: '/admin?tab=commerceSubscriptions',
-      dedupeKey: 'subscription-request:' + String(subscription._id)
-    });
-    return res.status(202).json({
-      message: 'تم تسجيل طلب الاشتراك بطريقة ' + (value.paymentMethod === 'wallet' ? 'محفظة التطبيق' : 'تحويل الأموال') + '. سيظهر الطلب لدى الإدارة، ولن يتم الخصم أو التفعيل قبل المراجعة.',
-      subscription: safeClient(subscription.toObject())
-    });
   } catch (e) { return next(e); }
 });
 
@@ -208,22 +222,32 @@ router.post('/client/request-renewal', clientAuth, async (req, res, next) => {
   try {
     const { error, value } = Joi.object({ subscriptionId: Joi.string().hex().length(24).required(), paymentMethod: Joi.string().valid('wallet','transfer').required() }).unknown(false).validate(req.body || {});
     if (error) return res.status(400).json({ message: 'حدد الاشتراك وطريقة الدفع قبل إرسال طلب التجديد.' });
-    const subscription = await findSubscriptionOne({ _id: value.subscriptionId, client: req.clientId, status: { $in: ['active','expired','paused'] } });
-    if (!subscription) return res.status(404).json({ message: 'الاشتراك غير موجود بحسابك أو لا يقبل التجديد.' });
-    if (subscription.renewalRequest?.requestedAt && subscription.renewalRequest.paymentStatus === 'pending') return res.status(409).json({ message: 'لديك طلب تجديد قيد المراجعة بالفعل.' });
-    const amount = Number(subscription.amount || 0);
-    if (!Number.isFinite(amount) || amount < 0) return res.status(409).json({ message: 'قيمة التجديد غير صحيحة. تواصل مع الإدارة.' });
-    if (value.paymentMethod === 'wallet') {
-      const client = await Client.findOne({ _id: req.clientId, status: 'نشط', walletFrozen: { $ne: true } }).select('walletBalance walletFrozen');
-      if (!client) return res.status(403).json({ message: 'المحفظة غير متاحة حاليًا. اختار التحويل أو تواصل مع الإدارة.' });
-      if (Number(client.walletBalance || 0) < amount) return res.status(409).json({ message: 'رصيد المحفظة غير كافٍ. اختار التحويل أو اشحن المحفظة.' });
+    const initial = await findSubscriptionOne({ _id: value.subscriptionId, client: req.clientId, status: { $in: ['active','expired','paused'] } });
+    if (!initial) return res.status(404).json({ message: 'الاشتراك غير موجود بحسابك أو لا يقبل التجديد.' });
+
+    const lockKey = 'subscription-renewal:' + String(initial._id);
+    const lockToken = await acquireSubscriptionRequestLock(SubscriptionRequestLock, lockKey);
+    if (!lockToken) return res.status(409).json({ message: 'طلب تجديد الاشتراك قيد المعالجة بالفعل.' });
+    try {
+      const subscription = await findSubscriptionOne({ _id: value.subscriptionId, client: req.clientId, status: { $in: ['active','expired','paused'] } });
+      if (!subscription) return res.status(404).json({ message: 'الاشتراك غير موجود بحسابك أو لا يقبل التجديد.' });
+      if (subscription.renewalRequest?.requestedAt && subscription.renewalRequest.paymentStatus === 'pending') return res.status(409).json({ message: 'لديك طلب تجديد قيد المراجعة بالفعل.' });
+      const amount = Number(subscription.amount || 0);
+      if (!Number.isFinite(amount) || amount < 0) return res.status(409).json({ message: 'قيمة التجديد غير صحيحة. تواصل مع الإدارة.' });
+      if (value.paymentMethod === 'wallet') {
+        const client = await Client.findOne({ _id: req.clientId, status: 'نشط', walletFrozen: { $ne: true } }).select('walletBalance walletFrozen');
+        if (!client) return res.status(403).json({ message: 'المحفظة غير متاحة حاليًا. اختار التحويل أو تواصل مع الإدارة.' });
+        if (Number(client.walletBalance || 0) < amount) return res.status(409).json({ message: 'رصيد المحفظة غير كافٍ. اختار التحويل أو اشحن المحفظة.' });
+      }
+      subscription.renewalRequest = { paymentMethod: value.paymentMethod, paymentStatus: 'pending', requestedAt: new Date(), amount };
+      subscription.history.push({ action: 'renewal_requested', note: 'طلب تجديد بطريقة ' + (value.paymentMethod === 'wallet' ? 'محفظة العميل' : 'تحويل أموال'), by: 'العميل' });
+      await subscription.save();
+      const paymentLabel = value.paymentMethod === 'wallet' ? 'محفظة العميل' : 'تحويل أموال';
+      await notifyAdmins({ type:'admin_subscription_renewal_request', title:'طلب تجديد اشتراك', message:'طلب العميل ' + String(req.client.name || '') + ' تجديد الاشتراك ' + subscription.code + ' — طريقة الدفع: ' + paymentLabel + ' — القيمة الحالية: ' + amount + ' جنيه', link:'/admin?tab=commerceSubscriptions', dedupeKey:'subscription-renewal-request:' + String(subscription._id) + ':' + String(subscription.renewalRequest.requestedAt.getTime()) });
+      return res.status(202).json({ message:'تم إرسال طلب التجديد بطريقة ' + paymentLabel + '. سيتم مراجعة الطلب وتأكيد السداد من الإدارة. لم يتم خصم أي مبلغ الآن.' });
+    } finally {
+      await releaseSubscriptionRequestLock(SubscriptionRequestLock, lockKey, lockToken);
     }
-    subscription.renewalRequest = { paymentMethod: value.paymentMethod, paymentStatus: 'pending', requestedAt: new Date(), amount };
-    subscription.history.push({ action: 'renewal_requested', note: 'طلب تجديد بطريقة ' + (value.paymentMethod === 'wallet' ? 'محفظة العميل' : 'تحويل أموال'), by: 'العميل' });
-    await subscription.save();
-    const paymentLabel = value.paymentMethod === 'wallet' ? 'محفظة العميل' : 'تحويل أموال';
-    await notifyAdmins({ type:'admin_subscription_renewal_request', title:'طلب تجديد اشتراك', message:'طلب العميل ' + String(req.client.name || '') + ' تجديد الاشتراك ' + subscription.code + ' — طريقة الدفع: ' + paymentLabel + ' — القيمة الحالية: ' + amount + ' جنيه', link:'/admin?tab=commerceSubscriptions', dedupeKey:'subscription-renewal-request:' + String(subscription._id) + ':' + String(subscription.renewalRequest.requestedAt.getTime()) });
-    return res.status(202).json({ message:'تم إرسال طلب التجديد بطريقة ' + paymentLabel + '. سيتم مراجعة الطلب وتأكيد السداد من الإدارة. لم يتم خصم أي مبلغ الآن.' });
   } catch (e) { return next(e); }
 });
 
@@ -233,15 +257,23 @@ router.post('/client/request-visit', clientAuth, async (req, res, next) => {
     if (error) return res.status(400).json({ message: 'بيانات طلب الزيارة غير صحيحة.' });
     const subscription = await findSubscriptionOne({ _id:value.subscriptionId, client:req.clientId, type:'maintenance', status:'active', endsAt:{ $gt:new Date() } }, { lean: true });
     if (!subscription) return res.status(404).json({ message:'لا يوجد اشتراك صيانة ساري على حسابك.' });
-    const existingVisit = await SubscriptionVisit.findOne({ subscription: subscription._id, client: req.clientId, status: { $in: ['requested','scheduled','in_progress','awaiting_client_confirmation'] } }).lean();
-    if (existingVisit) return res.status(409).json({ message: existingVisit.status === 'requested' ? 'لديك طلب زيارة قيد مراجعة الإدارة بالفعل.' : 'لديك زيارة صيانة قائمة بالفعل.' });
-    const visit = await SubscriptionVisit.create({ subscription: subscription._id, client: req.clientId, scheduledAt: value.preferredAt ? new Date(value.preferredAt) : new Date(), status: 'requested', workDescription: value.note || '', createdBy: 'العميل' });
-    await notifyAdmins({ type:'admin_subscription_visit_request', title:'طلب زيارة صيانة جديد', message:'طلب العميل ' + String(req.client.name||'') + ' زيارة للاشتراك ' + subscription.code + (value.note ? ' — '+value.note : ''), link:'/admin?tab=commerceSubscriptions&visitId='+String(visit._id), dedupeKey:'subscription-visit-request:'+String(visit._id) });
-    return res.status(202).json({ message:'تم حفظ طلب الزيارة وإرساله للإدارة، وسيتم التواصل معك لتحديد الموعد.', visit });
+
+    const lockKey = 'subscription-visit:' + String(subscription._id) + ':' + String(req.clientId);
+    const lockToken = await acquireSubscriptionRequestLock(SubscriptionRequestLock, lockKey);
+    if (!lockToken) return res.status(409).json({ message: 'طلب زيارة الصيانة قيد المعالجة بالفعل.' });
+    try {
+      const existingVisit = await SubscriptionVisit.findOne({ subscription: subscription._id, client: req.clientId, status: { $in: ['requested','scheduled','in_progress','awaiting_client_confirmation'] } }).lean();
+      if (existingVisit) return res.status(409).json({ message: existingVisit.status === 'requested' ? 'لديك طلب زيارة قيد مراجعة الإدارة بالفعل.' : 'لديك زيارة صيانة قائمة بالفعل.' });
+      const visit = await SubscriptionVisit.create({ subscription: subscription._id, client: req.clientId, scheduledAt: value.preferredAt ? new Date(value.preferredAt) : new Date(), status: 'requested', workDescription: value.note || '', createdBy: 'العميل' });
+      await notifyAdmins({ type:'admin_subscription_visit_request', title:'طلب زيارة صيانة جديد', message:'طلب العميل ' + String(req.client.name||'') + ' زيارة للاشتراك ' + subscription.code + (value.note ? ' — '+value.note : ''), link:'/admin?tab=commerceSubscriptions&visitId='+String(visit._id), dedupeKey:'subscription-visit-request:'+String(visit._id) });
+      return res.status(202).json({ message:'تم حفظ طلب الزيارة وإرساله للإدارة، وسيتم التواصل معك لتحديد الموعد.', visit });
+    } finally {
+      await releaseSubscriptionRequestLock(SubscriptionRequestLock, lockKey, lockToken);
+    }
   } catch(e) { return next(e); }
 });
 
-// Admin-only management API. Existing commerce subscriptions remain untouched.
+// Admin-only management API.// Admin-only management API. Existing commerce subscriptions remain untouched.
 router.get('/admin/plans', auth('admin'), async (req, res, next) => {
   try { return res.set('Cache-Control','no-store').json({ plans: await SubscriptionPlan.find({}).sort({ createdAt: -1 }).lean() }); }
   catch (e) { return next(e); }
@@ -551,8 +583,24 @@ router.post('/admin/visits', auth('admin'), async (req, res, next) => {
     if (!subscription || !technician) return res.status(404).json({ message: 'الاشتراك أو الفني غير موجود أو غير معتمد.' });
     if (subscription.type !== 'maintenance' || subscription.status !== 'active') return res.status(409).json({ message: 'يمكن إسناد الزيارات لاشتراك صيانة سنوية ساري فقط.' });
     if (value.visitId && !visit) return res.status(404).json({ message: 'طلب الزيارة غير موجود أو تم إسناده بالفعل.' });
-    if (visit) { visit.technician = technician._id; visit.scheduledAt = value.scheduledAt; visit.status = 'scheduled'; visit.createdBy = String(req.user?.name || 'الإدارة'); await visit.save(); }
-    else { visit = await SubscriptionVisit.create({ subscription: subscription._id, client: subscription.client, technician: technician._id, scheduledAt: value.scheduledAt, createdBy: String(req.user?.name || 'الإدارة') }); }
+    if (visit) {
+      visit.technician = technician._id;
+      visit.scheduledAt = value.scheduledAt;
+      visit.status = 'scheduled';
+      visit.createdBy = String(req.user?.name || 'الإدارة');
+      await visit.save();
+    } else {
+      const lockKey = 'subscription-visit:' + String(subscription._id) + ':' + String(subscription.client);
+      const lockToken = await acquireSubscriptionRequestLock(SubscriptionRequestLock, lockKey);
+      if (!lockToken) return res.status(409).json({ message: 'توجد زيارة أخرى قيد المعالجة لهذا الاشتراك.' });
+      try {
+        const existingVisit = await SubscriptionVisit.findOne({ subscription: subscription._id, client: subscription.client, status: { $in: ['requested','scheduled','in_progress','awaiting_client_confirmation'] } }).lean();
+        if (existingVisit) return res.status(409).json({ message: 'توجد زيارة قائمة بالفعل لهذا الاشتراك.' });
+        visit = await SubscriptionVisit.create({ subscription: subscription._id, client: subscription.client, technician: technician._id, scheduledAt: value.scheduledAt, createdBy: String(req.user?.name || 'الإدارة') });
+      } finally {
+        await releaseSubscriptionRequestLock(SubscriptionRequestLock, lockKey, lockToken);
+      }
+    }
     await createNotification({ recipientRole: 'fanni', recipientId: technician._id, type: 'subscription_visit_assigned', title: 'زيارة صيانة جديدة', message: 'تم إسناد زيارة لك للاشتراك ' + subscription.code, link: '/fanni' });
     await createNotification({ recipientRole: 'client', recipientId: subscription.client, type: 'subscription_visit_scheduled', title: 'تم تحديد موعد زيارة', message: 'موعد الزيارة ' + new Date(value.scheduledAt).toLocaleString('ar-EG'), link: '/client?tab=subscriptions' });
     return res.status(201).json({ message: 'تم إسناد الزيارة للفني.', visit });
