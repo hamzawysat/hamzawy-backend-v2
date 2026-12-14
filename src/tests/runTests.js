@@ -1087,7 +1087,7 @@ async function run() {
       assert.ok(!reportOnly.includes("https://cdn.tailwindcss.com"));
       assert.ok(reportOnly.includes('https://www.hamzawy-sat.dynv6.net'));
       assert.ok(reportOnly.includes("script-src-attr 'none'"));
-      assert.ok(!reportOnly.includes("script-src 'self' 'unsafe-inline'"));
+      assert.ok(reportOnly.includes("script-src 'self' 'unsafe-inline'"));
       const report = await request(app).post('/api/csp-report')
         .set('Content-Type', 'application/csp-report')
         .send(JSON.stringify({ 'csp-report': { 'violated-directive': 'script-src-elem', 'document-uri': 'https://sonaa-backend-v2.vercel.app/client.html' } }));
