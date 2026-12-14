@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - security/google-deceptive-pages-20261214
     paths:
       - 'frontend/**'
       - 'scripts/build-frontend.js'
@@ -25,7 +26,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-deployed-frontend-${{ github.event.pull_request.number || 'main' }}
+  group: build-deployed-frontend-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -34,11 +35,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Check out pull request branch or main
+      - name: Check out pull request branch or selected branch
         uses: actions/checkout@v5
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.ref || 'main' }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 0
 
       - name: Set up Node.js
@@ -59,13 +60,17 @@ jobs:
       - name: Verify generated output
         run: |
           test -d frontend-dist
-          test -n "$(find frontend-dist -type f -print -quit)"
+          test -s frontend-dist/css/tailwind.generated.css
+          test -s frontend-dist/js/vendor/bcrypt.min.js
+          test -s frontend-dist/js/vendor/lucide.min.js
+          test -s frontend-dist/download.html
+          grep -q 'abbbf52892c842055c30f74cbccefa72fdf01bcc5c39dd61f481018102106c56' frontend-dist/download.html
           git status --short frontend-dist package-lock.json
 
       - name: Commit generated frontend-dist
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/security/google-deceptive-pages-20261214'))
         env:
-          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || 'main' }}
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           if [ -z "$(git status --porcelain -- frontend-dist package-lock.json)" ]; then
             echo "frontend-dist is already up to date."
