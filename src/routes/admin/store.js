@@ -83,10 +83,11 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
     const runToken = new mongoose.Types.ObjectId().toString();
     try {
       if (!mongoose.connection.db) return res.status(503).json({ message: 'قاعدة البيانات غير متاحة حاليًا.' });
+      await AdminConfig.updateOne({ key: 'main' }, { $setOnInsert: { key: 'main' } }, { upsert: true });
       const lock = await AdminConfig.findOneAndUpdate(
         { key: 'main', 'storeExternalImageMigration.status': { $nin: ['running', 'completed'] } },
         { $set: { storeExternalImageMigration: { status: 'running', runToken, startedAt: new Date(), startedBy: String(req.user?._id || '') } } },
-        { new: true, upsert: true, setDefaultsOnInsert: true }
+        { new: true }
       );
       if (!lock || lock.storeExternalImageMigration?.runToken !== runToken) {
         const previous = await AdminConfig.findOne({ key: 'main' }).select('storeExternalImageMigration').lean();
@@ -99,7 +100,7 @@ function createAdminStoreRouter({ auth, Joi, mongoose, Client, Fanni, WalletTran
       }
 
       const candidates = await StoreProduct.find({
-        imageUrl: { $regex: /^https?:\\/\\//i },
+        imageUrl: { $regex: /^https?:\/\//i },
         $or: [{ imageFileId: null }, { imageFileId: { $exists: false } }]
       }).select('_id name imageUrl imageFileId').lean();
       const report = { totalExternal: candidates.length, transferred: 0, failed: [], skipped: [] };
