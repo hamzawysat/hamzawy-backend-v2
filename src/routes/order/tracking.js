@@ -15,7 +15,8 @@ function createOrderTrackingRouter({
   auth,
   isRootAdmin,
   canAccessAdmin,
-  fanniCanHandleService
+  fanniCanHandleService,
+  fanniWorksInArea
 }) {
   const router = express.Router();
 
