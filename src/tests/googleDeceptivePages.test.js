@@ -12,7 +12,11 @@ assert.match(invite, /fetch\('\/api\/referrals\/prepare-fanni'/);
 assert.match(invite, /openButton\.addEventListener\('click'/);
 assert.match(invite, /downloadButton\.href=DOWNLOAD_URL\+'\?claim='/);
 assert.doesNotMatch(invite, /window\.location\.replace/);
-assert.doesNotMatch(invite, /window\.location\.href=deepLink/);
+const inviteFlow = invite.slice(invite.indexOf('function preserveTechnicianInvite()'));
+assert.match(inviteFlow, /openButton\\.addEventListener\\('click',function\\(\\)\\{/);
+const inviteBeforeExplicitClick = inviteFlow.split("openButton.addEventListener('click'")[0];
+assert.doesNotMatch(inviteBeforeExplicitClick, /location\\s*\\.\\s*(?:replace|assign|href)\\s*=|window\\s*\\.\\s*open\\s*\\(/);
+assert.doesNotMatch(inviteFlow, /location\\s*\\.\\s*(?:replace|assign)\\s*=|window\\s*\\.\\s*open\\s*\\(/);
 
 const download = read('frontend/download.html');
 assert.match(download, /HSsat\.apk/);
@@ -73,5 +77,19 @@ const htmlFiles = fs.readdirSync(path.join(root, 'frontend')).filter((file) => f
 for (const file of htmlFiles) {
   assert.ok(!read('frontend/' + file).includes('new_gate.js'), file + ' must not load the legacy gate helper');
 }
+
+for (const file of [
+  'frontend-dist/css/tailwind.generated.css',
+  'frontend-dist/js/vendor/bcrypt.min.js',
+  'frontend-dist/js/vendor/lucide.min.js',
+  'frontend-dist/download.html',
+  'frontend-dist/js/fanni-app-only-actions.js'
+]) {
+  assert.ok(fs.existsSync(path.join(root, file)), 'built frontend artifact is missing: ' + file);
+  assert.ok(fs.statSync(path.join(root, file)).size > 0, 'built frontend artifact is empty: ' + file);
+}
+assert.match(read('frontend-dist/download.html'), /abbbf52892c842055c30f74cbccefa72fdf01bcc5c39dd61f481018102106c56/);
+assert.match(read('frontend-dist/client.html'), /\\/css\\/tailwind\\.generated\\.css/);
+assert.match(read('frontend-dist/fanni.html'), /\\/js\\/vendor\\/bcrypt\\.min\\.js/);
 
 console.log('Google deceptive-pages security checks passed.');
