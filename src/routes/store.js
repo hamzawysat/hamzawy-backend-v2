@@ -15,6 +15,20 @@ const { clientAuth } = require('../middleware/clientAuth');
 const { notifyAdmins, createNotification } = require('../utils/notifications');
 
 const router = express.Router();
+
+// Store images must be served by this site; never expose arbitrary remote image URLs.
+function isTrustedStoreImageUrl(value) {
+  const imageUrl = String(value || '').trim();
+  const mediaPrefix = '/api/store/media/';
+  const isStoreMedia = imageUrl.startsWith(mediaPrefix) &&
+    /^[a-f0-9]{24}$/i.test(imageUrl.slice(mediaPrefix.length));
+  const isSiteImage = imageUrl.startsWith('/images/') &&
+    !imageUrl.startsWith('//') &&
+    imageUrl.slice(1).split('/').every(part =>
+      part && part !== '.' && part !== '..' && /^[A-Za-z0-9._-]+$/.test(part)
+    );
+  return isStoreMedia || isSiteImage;
+}
 const orderSchema = Joi.object({
   productId: Joi.string().hex().length(24).required(),
   quantity: Joi.number().integer().min(1).max(1000).default(1),
@@ -71,10 +85,10 @@ router.get('/advertisement/current', async (req, res, next) => {
       .select('name price imageUrl imageFileId adPriority createdAt')
       .lean();
     const eligible = products
-      .map(product => ({ ...product, imageUrl: product.imageFileId ? '/api/store/media/' + String(product.imageFileId) : (product.imageUrl || '') }))
+      .map(product => ({ ...product, imageUrl: product.imageFileId ? '/api/store/media/' + String(product.imageFileId) : (isTrustedStoreImageUrl(product.imageUrl) ? String(product.imageUrl).trim() : '') }))
       .filter(product => {
         const imageUrl = String(product.imageUrl || '').trim();
-        return Boolean(String(product.name || '').trim()) && (imageUrl.startsWith('http://') || imageUrl.startsWith('https://') || new RegExp('^/api/store/media/[a-f0-9]{24}$', 'i').test(imageUrl));
+        return Boolean(String(product.name || '').trim()) && isTrustedStoreImageUrl(imageUrl);
       });
     const currentAdvertisement = eligible.length ? eligible[slot % eligible.length] : null;
     const nextChangeAt = (slot + 1) * rotationMs;
@@ -97,7 +111,7 @@ router.get('/products', async (req, res, next) => {
     ]);
     const configuredSeconds = Number(config?.storeAdRotationSeconds);
     const adRotationSeconds = Number.isInteger(configuredSeconds) && configuredSeconds >= 5 && configuredSeconds <= 60 ? configuredSeconds : 5;
-    const publicProducts = products.map(product => ({ ...product, category: String(product.category || 'غير مصنف').trim() || 'غير مصنف', imageUrl: product.imageFileId ? '/api/store/media/' + String(product.imageFileId) : (product.imageUrl || '') }));
+    const publicProducts = products.map(product => ({ ...product, category: String(product.category || 'غير مصنف').trim() || 'غير مصنف', imageUrl: product.imageFileId ? '/api/store/media/' + String(product.imageFileId) : (isTrustedStoreImageUrl(product.imageUrl) ? String(product.imageUrl).trim() : '') }));
     const categories = buildStoreCategories(publicProducts, config?.storeCategories);
     return res.set('Cache-Control', 'no-store').json({ products: publicProducts, categories, adRotationSeconds });
   } catch (error) { return next(error); }

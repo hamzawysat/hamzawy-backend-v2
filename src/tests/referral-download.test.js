@@ -22,8 +22,13 @@ assert.match(source, /HAMZAWY_CLIENT_REFERRAL:/, 'download page must copy the cl
 assert.match(source, /clientCode/);
 assert.match(built, /HAMZAWY_CLIENT_REFERRAL:/, 'built production download page must include client referral handoff');
 assert.match(source, /HAMZAWY_FANNI_CLAIM:/, 'download page must copy the exact marker understood by the Android app');
-assert.match(source, /navigator\.clipboard\.writeText\(clipboardValue\)/, 'download click must copy the claim before starting the APK download');
-assert.match(source, /data-continue-download/, 'clipboard-denied browsers must have a manual copy and continue fallback');
+assert.match(source, /navigator\.clipboard\.writeText\(clipboardValue\)/, 'claim copying must remain an explicit user action');
+assert.doesNotMatch(source, /data-continue-download|location\.assign|location\.replace|getInstalledRelatedApps/, 'copying a referral must never navigate or trigger a download');
+assert.match(source, /حجم الملف/);
+assert.match(source, /23,022,822/);
+assert.match(source, /abbbf52892c842055c30f74cbccefa72fdf01bcc5c39dd61f481018102106c56/);
+assert.match(source, /التطبيق من خارج Google Play/);
+assert.match(source, /ولو ظهر تحذير إنه ضار متكملش التثبيت/);
 assert.match(built, /HAMZAWY_FANNI_CLAIM:/, 'built production download page must include referral handoff');
 assert.doesNotMatch(source, /\\\\n<div class="referral-notice"/, 'HTML must not contain literal escaped newline sequences');
 
@@ -45,6 +50,17 @@ const technicianPage = fs.readFileSync(path.join(root, 'frontend/fanni.html'), '
 assert.ok(technicianPage.includes('fanni-app-only-actions.js'), 'technician dashboard must load the referral handoff script');
 assert.ok(technicianActions.includes("fetch('/api/referrals/prepare-fanni'"), 'technician invite must be converted into a server-side single-use claim');
 assert.ok(technicianActions.includes('action=register&claim='), 'technician app deep link must carry the claim token');
+assert.ok(technicianActions.includes("openButton.addEventListener('click'"), 'opening the app must require an explicit button click');
+assert.ok(technicianActions.includes("downloadButton.href=DOWNLOAD_URL+'?claim='"), 'download button must preserve the claim token');
+const inviteFunctionMatch = technicianActions.match(/function preserveTechnicianInvite\(\)\{([\s\S]*?)\n\}\npreserveTechnicianInvite\(\);/);
+assert.ok(inviteFunctionMatch, 'technician invite startup function must be identifiable for automatic-navigation checks');
+const inviteFunction = inviteFunctionMatch[1];
+const explicitClickHandler = inviteFunction.match(/openButton\.addEventListener\('click',function\(\)\{([\s\S]*?)\}\);/);
+assert.ok(explicitClickHandler, 'opening the app must remain inside the explicit open-button click handler');
+assert.match(explicitClickHandler[1], /window\.location\.href\s*=/, 'the open-app deep link must be initiated by the user click');
+const inviteStartup = inviteFunction.replace(/openButton\.addEventListener\('click',function\(\)\{[\s\S]*?\}\);/, '');
+assert.doesNotMatch(inviteStartup, /(?:window\s*\.\s*)?location\s*\.\s*(?:replace|assign|href)\s*=|window\s*\.\s*open\s*\(/, 'technician invite page initialization must not navigate before a user action');
+assert.doesNotMatch(inviteFunction, /location\s*\.\s*replace\s*=|location\s*\.\s*assign\s*=|window\s*\.\s*open\s*\(/, 'technician invite must not use automatic navigation APIs');
 assert.ok(technicianActions.includes("DOWNLOAD_URL+'?claim='"), 'APK fallback must preserve the claim token');
 assert.ok(source.includes('/1.0.18/HSsat.apk'), 'download page must serve the exact current HSsat APK release');
 assert.ok(source.includes('/tag/1.0.18'), 'download page release label must match the APK version');
@@ -72,11 +88,9 @@ assert.ok(source.includes('تحميل التطبيق'), 'download page must use 
 
 console.log('Client and technician referral APK download handoff checks passed.');
 
-assert.ok(source.includes('getInstalledRelatedApps'), 'download page must detect installed Android apps');
-assert.ok(source.includes('تحديث التطبيق'), 'download page must label outdated installations as updates');
-assert.ok(source.includes('فتح التطبيق'), 'download page must open an installed current app');
-assert.ok(source.includes('manifest.webmanifest'), 'download page must declare the related app manifest');
-assert.ok(built.includes('getInstalledRelatedApps'), 'built production page must include app detection');
+assert.doesNotMatch(source, /getInstalledRelatedApps|location\.assign|location\.replace/, 'download page must not detect installed apps or redirect automatically');
+assert.ok(source.includes('GitHub Releases الرسمي'), 'download page must identify the official release source');
+assert.ok(source.includes('HSsat.apk'), 'download page must show the exact APK filename');
 assert.ok(built.includes('/1.0.18/HSsat.apk'), 'built production page must use the exact HSsat release asset');
 const appManifest = JSON.parse(fs.readFileSync(path.join(root, 'frontend/manifest.webmanifest'), 'utf8'));
 assert.ok(appManifest.related_applications.some((app) => app.platform === 'play' && app.id === 'com.sonaa.app'), 'web manifest must identify the Android package');

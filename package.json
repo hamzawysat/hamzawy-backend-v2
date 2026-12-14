@@ -4,7 +4,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node src/tests/fixedPriceDirectAcceptance.test.js && node src/tests/technicianCatalogMigration.test.js && node src/tests/faqBulkImport.test.js && node src/tests/accountActivity.test.js && node src/tests/adminModalNavigation.test.js && node src/tests/browserClientOrderAccountFields.test.js && node src/tests/securityFixes.test.js && node src/tests/registrationMediaRateLimit.test.js && node src/tests/runTests.js && node src/tests/adminSubscriptionsUi.test.js && node src/tests/subscriptionReminders.test.js",
+    "test": "node src/tests/googleDeceptivePages.test.js && node src/tests/fixedPriceDirectAcceptance.test.js && node src/tests/technicianCatalogMigration.test.js && node src/tests/faqBulkImport.test.js && node src/tests/accountActivity.test.js && node src/tests/adminModalNavigation.test.js && node src/tests/browserClientOrderAccountFields.test.js && node src/tests/securityFixes.test.js && node src/tests/registrationMediaRateLimit.test.js && node src/tests/runTests.js && node src/tests/adminSubscriptionsUi.test.js && node src/tests/subscriptionReminders.test.js",
     "test:registration-ui": "node src/tests/fanniRegistrationScroll.test.js && node src/tests/fanniRegistrationPrivacy.test.js && node src/tests/referral-download.test.js",
     "build": "node scripts/build-frontend.js",
     "cleanup:legacy-order-notifications": "node scripts/cleanup-legacy-order-notifications.js",
@@ -12,7 +12,7 @@
     "build:admin": "node scripts/build-admin.js"
   },
   "dependencies": {
-    "bcryptjs": "^2.4.3",
+    "bcryptjs": "2.4.3",
     "body-parser": "^1.20.9",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",

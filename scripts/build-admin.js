@@ -4,6 +4,7 @@ const path = require('path');
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'frontend');
 const output = path.join(root, 'admin-dist');
+const builtFrontend = path.join(root, 'frontend-dist');
 const excludedPages = new Set(['index.html','client.html','fanni.html','technicians.html','customers.html','admin-setup.html','js/admin-setup.js']);
 
 function walk(dir) {
@@ -45,6 +46,14 @@ function referencedAssets(file, content) {
   }
   return [...found];
 }
+function resolveAssetSource(relative) {
+  const sourceFile = path.join(source, relative);
+  if (fs.existsSync(sourceFile) && fs.statSync(sourceFile).isFile()) return sourceFile;
+  // Generated assets (for example Tailwind CSS) live in frontend-dist after npm run build.
+  const builtFile = path.join(builtFrontend, relative);
+  if (fs.existsSync(builtFile) && fs.statSync(builtFile).isFile()) return builtFile;
+  return null;
+}
 function copyAndValidateDependencyClosure() {
   const queue = ['admin.html', 'password.html'], visited = new Set(), missing = new Set();
   while (queue.length) {
@@ -52,16 +61,16 @@ function copyAndValidateDependencyClosure() {
     if (visited.has(relative)) continue;
     visited.add(relative);
     if (excludedPages.has(relative)) { missing.add(relative + ' (excluded)'); continue; }
-    const sourceFile = path.join(source, relative);
-    if (!fs.existsSync(sourceFile) || !fs.statSync(sourceFile).isFile()) { missing.add(relative); continue; }
+    const sourceFile = resolveAssetSource(relative);
+    if (!sourceFile) { missing.add(relative); continue; }
     const destination = path.join(output, relative);
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(sourceFile, destination);
     if (!/\.(?:html?|css|js|mjs)$/i.test(relative)) continue;
     for (const asset of referencedAssets(relative, fs.readFileSync(sourceFile, 'utf8'))) {
       if (excludedPages.has(asset)) { missing.add(asset + ' (excluded)'); continue; }
-      const target = path.join(source, asset);
-      if (!fs.existsSync(target) || !fs.statSync(target).isFile()) missing.add(asset);
+      const target = resolveAssetSource(asset);
+      if (!target) missing.add(asset);
       else if (/\.(?:html?|css|js|mjs)$/i.test(asset)) queue.push(asset);
       else {
         const copied = path.join(output, asset);
