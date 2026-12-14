@@ -154,6 +154,12 @@ function createOrderCreationRouter({
       if (!['wallet', 'cash'].includes(paymentMethod)) {
         return res.status(428).json({ code: 'ORDER_PAYMENT_METHOD_REQUIRED', message: 'اختار طريقة الدفع: محفظة ساتڤيو أو كاش بعد انتهاء الخدمة.' });
       }
+      if (order && String(order.paymentMethod || '').trim() !== paymentMethod) {
+        return res.status(409).json({
+          code: 'ORDER_IDEMPOTENCY_KEY_PAYMENT_METHOD_MISMATCH',
+          message: 'مفتاح منع التكرار مستخدم بالفعل مع طريقة دفع مختلفة. أعد إرسال الطلب بمفتاح جديد.'
+        });
+      }
       if (servicePricingType === 'fixed') {
         if (!Number.isFinite(servicePriceMin) || servicePriceMin <= 0) {
           return res.status(409).json({ message: 'السعر الثابت للخدمة غير مضبوط. تواصل مع الإدارة قبل إنشاء الطلب.' });
