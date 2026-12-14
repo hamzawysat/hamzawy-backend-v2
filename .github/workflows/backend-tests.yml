@@ -12,7 +12,7 @@ on:
       - 'package-lock.json'
       - '.github/workflows/**'
   push:
-    branches: [main, feat/fanni-manual-id-review-profile-photo-20261122]
+    branches: [main, feat/fanni-manual-id-review-profile-photo-20261122, security/google-deceptive-pages-20261214]
     paths:
       - 'frontend/**'
       - 'frontend-dist/**'
