@@ -48,7 +48,7 @@ async function requestVoice({
     },
     mongoose: {},
     ACTIVE_STATUSES: ['تم النشر', 'وصلتك عروض'],
-    validSN: value => /^SN\\d{6}$/.test(value),
+    validSN: value => /^SN\d{6}$/.test(value),
     verifyClientToken: async () => false,
     publicOrder: value => ({ ...value }),
     publicRatings: value => value,
