@@ -15,12 +15,16 @@ function ensureTools() {
   const packages = [
     'html-minifier-terser@7.2.0',
     'terser@5.43.1',
-    'clean-css@5.3.3'
+    'clean-css@5.3.3',
+    'tailwindcss@3.4.17',
+    'postcss@8.5.6'
   ];
   const marker = path.join(modules, 'html-minifier-terser', 'package.json');
   const terserMarker = path.join(modules, 'terser', 'package.json');
   const cssMarker = path.join(modules, 'clean-css', 'package.json');
-  if (fs.existsSync(marker) && fs.existsSync(terserMarker) && fs.existsSync(cssMarker)) return;
+  const tailwindMarker = path.join(modules, 'tailwindcss', 'package.json');
+  const postcssMarker = path.join(modules, 'postcss', 'package.json');
+  if (fs.existsSync(marker) && fs.existsSync(terserMarker) && fs.existsSync(cssMarker) && fs.existsSync(tailwindMarker) && fs.existsSync(postcssMarker)) return;
   fs.mkdirSync(toolsDir, { recursive: true });
   execFileSync('npm', [
     'install', '--prefix', toolsDir, '--no-save', '--no-package-lock',
@@ -41,6 +45,22 @@ async function main() {
   const { minify: minifyHtml } = require(path.join(modules, 'html-minifier-terser'));
   const { minify: minifyJs } = require(path.join(modules, 'terser'));
   const CleanCSS = require(path.join(modules, 'clean-css'));
+  const tailwindcss = require(path.join(modules, 'tailwindcss'));
+  const postcss = require(path.join(modules, 'postcss'));
+  const tailwindConfig = require(path.join(root, 'tailwind.config.js'));
+  const tailwindResult = await postcss([tailwindcss(tailwindConfig)]).process(
+    '@tailwind base;\\n@tailwind components;\\n@tailwind utilities;',
+    { from: path.join(root, 'frontend/tailwind.input.css') }
+  );
+  const generatedCss = path.join(output, 'css', 'tailwind.generated.css');
+  fs.mkdirSync(path.dirname(generatedCss), { recursive: true });
+  fs.writeFileSync(generatedCss, tailwindResult.css, 'utf8');
+
+  // Serve bcryptjs from the same pinned npm dependency used by the backend.
+  const bcryptBundle = require.resolve('bcryptjs/dist/bcrypt.min.js');
+  const localVendorDir = path.join(output, 'js', 'vendor');
+  fs.mkdirSync(localVendorDir, { recursive: true });
+  fs.copyFileSync(bcryptBundle, path.join(localVendorDir, 'bcrypt.min.js'));
 
   fs.rmSync(output, { recursive: true, force: true });
   fs.cpSync(source, output, { recursive: true });
