@@ -45,9 +45,12 @@ async function main() {
   const { minify: minifyHtml } = require(path.join(modules, 'html-minifier-terser'));
   const { minify: minifyJs } = require(path.join(modules, 'terser'));
   const CleanCSS = require(path.join(modules, 'clean-css'));
-
   const tailwindcss = require(path.join(modules, 'tailwindcss'));
   const postcss = require(path.join(modules, 'postcss'));
+
+  fs.rmSync(output, { recursive: true, force: true });
+  fs.cpSync(source, output, { recursive: true });
+
   const tailwindConfig = require(path.join(root, 'tailwind.config.js'));
   const tailwindResult = await postcss([tailwindcss(tailwindConfig)]).process(
     ['@tailwind base;', '@tailwind components;', '@tailwind utilities;'].join('\n'),
@@ -62,10 +65,6 @@ async function main() {
   const localVendorDir = path.join(output, 'js', 'vendor');
   fs.mkdirSync(localVendorDir, { recursive: true });
   fs.copyFileSync(bcryptBundle, path.join(localVendorDir, 'bcrypt.min.js'));
-
-  fs.rmSync(output, { recursive: true, force: true });
-  fs.cpSync(source, output, { recursive: true });
-
 
   const sourceFiles = walk(output);
   let before = 0;
