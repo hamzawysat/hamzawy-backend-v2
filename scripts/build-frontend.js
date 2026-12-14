@@ -45,6 +45,7 @@ async function main() {
   const { minify: minifyHtml } = require(path.join(modules, 'html-minifier-terser'));
   const { minify: minifyJs } = require(path.join(modules, 'terser'));
   const CleanCSS = require(path.join(modules, 'clean-css'));
+
   const tailwindcss = require(path.join(modules, 'tailwindcss'));
   const postcss = require(path.join(modules, 'postcss'));
   const tailwindConfig = require(path.join(root, 'tailwind.config.js'));
@@ -64,6 +65,7 @@ async function main() {
 
   fs.rmSync(output, { recursive: true, force: true });
   fs.cpSync(source, output, { recursive: true });
+
 
   const sourceFiles = walk(output);
   let before = 0;
