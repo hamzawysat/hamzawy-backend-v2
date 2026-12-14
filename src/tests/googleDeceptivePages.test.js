@@ -27,6 +27,7 @@ const info = read('frontend/info.html');
 assert.doesNotMatch(info, /lucide@latest|unpkg\.com\/lucide/);
 assert.doesNotMatch(info, /cdn\.tailwindcss\.com/);
 assert.match(info, /renderSatviewIconFallback/);
+assert.match(info, /\\/js\\/vendor\\/lucide\\.min\\.js/);
 
 for (const file of ['frontend/client.html', 'frontend/fanni.html', 'frontend/admin.html', 'frontend/info.html']) {
   const html = read(file);
