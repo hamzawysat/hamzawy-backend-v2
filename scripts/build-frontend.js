@@ -54,7 +54,7 @@ async function main() {
   const tailwindConfig = require(path.join(root, 'tailwind.config.js'));
   const tailwindResult = await postcss([tailwindcss(tailwindConfig)]).process(
     ['@tailwind base;', '@tailwind components;', '@tailwind utilities;'].join('\n'),
-    { from: path.join(root, 'frontend/tailwind.input.css') }
+    { from: path.join(root, 'tailwind.input.css') }
   );
   const generatedCss = path.join(output, 'css', 'tailwind.generated.css');
   fs.mkdirSync(path.dirname(generatedCss), { recursive: true });
