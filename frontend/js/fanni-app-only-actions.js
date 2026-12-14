@@ -53,8 +53,7 @@ function preserveTechnicianInvite(){
  box.dir='rtl';
  box.style.cssText='position:relative;z-index:10;margin:16px auto;max-width:680px;padding:18px;border:1px solid #bfdbfe;border-radius:16px;background:#eff6ff;color:#1e3a8a;text-align:center;font-weight:800;font-size:14px;line-height:1.9;box-shadow:0 8px 24px rgba(15,23,42,.08)';
  box.textContent='جارٍ التحقق من كود الدعوة…';
- const host=document.getElementById('app')||document.body;
- host.prepend(box);
+ document.body.prepend(box);
  fetch('/api/referrals/prepare-fanni',{
   method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
   body:JSON.stringify({referralCode:code}),cache:'no-store',credentials:'same-origin'
