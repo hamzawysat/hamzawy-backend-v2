@@ -52,7 +52,7 @@ const LEGACY_HAMZAWY_HOSTS = new Set([
   'hamzawy-sat.vercel.app',
   'hamzawy-backend-v2-production.up.railway.app'
 ]);
-const HAMZAWY_NEW_ORIGIN = 'https://www.hamzawy-sat.dynv6.net';
+const HAMZAWY_NEW_ORIGIN = 'https://hamzawy-backend-v2.vercel.app';
 app.use((req, res, next) => {
   const requestHost = String(req.headers.host || '').split(':')[0].toLowerCase();
   const isPageRequest = req.method === 'GET' || req.method === 'HEAD';
@@ -97,7 +97,7 @@ app.use((req, res, next) => {
   <main>
     <h1>هذا الموقع القديم لم يعد يعمل.</h1>
     <p>برجاء زيارة موقع ساتڤيو من خلال الرابط التالي:</p>
-    <a href="https://www.hamzawy-sat.dynv6.net/">زيارة موقع ساتڤيو</a>
+    <a href="https://hamzawy-backend-v2.vercel.app/">زيارة موقع ساتڤيو</a>
   </main>
 </body>
 </html>`);
@@ -129,7 +129,7 @@ app.use(helmet({
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
       imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
       mediaSrc: ["'self'", 'blob:', 'data:'],
-      connectSrc: ["'self'", 'https://www.hamzawy-sat.dynv6.net', ...configuredOrigins],
+      connectSrc: ["'self'", 'https://hamzawy-backend-v2.vercel.app', ...configuredOrigins],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],
@@ -153,7 +153,7 @@ app.use((req, res, next) => {
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: data:",
-    "connect-src 'self' https://www.hamzawy-sat.dynv6.net " + configuredOrigins.join(' '),
+    "connect-src 'self' https://hamzawy-backend-v2.vercel.app " + configuredOrigins.join(' '),
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -182,7 +182,7 @@ app.post('/api/csp-report', cspReportLimiter,
 // an Origin header (for example native apps/server-to-server calls) remain valid.
 const allowedOrigins = new Set([
   ...configuredOrigins,
-  'https://www.hamzawy-sat.dynv6.net',
+  'https://hamzawy-backend-v2.vercel.app',
   ...(process.env.NODE_ENV === 'production'
     ? []
     : ['http://localhost:3000', 'http://localhost:5173'])
