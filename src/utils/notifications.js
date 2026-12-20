@@ -9,7 +9,7 @@ const AdminConfig = require('../models/AdminConfig');
 const { isAdminNotificationEnabled } = require('./adminNotificationPreferences');
 const { sendWebPushNotification } = require('./webPush');
 
-const CURRENT_PUBLIC_ORIGIN = 'https://www.hamzawy-sat.dynv6.net';
+const CURRENT_PUBLIC_ORIGIN = 'https://hamzawy-backend-v2.vercel.app';
 const LEGACY_PUBLIC_HOSTS = new Set(['hamzawy-backend-v2-production.up.railway.app', 'hamzawy-sat.vercel.app']);
 function adminPanelNotificationLink(tab = 'support') {
   const panelPath = String(process.env.ADMIN_PANEL_PATH || '').trim();
