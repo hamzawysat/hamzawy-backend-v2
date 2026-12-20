@@ -89,7 +89,9 @@ const faqsRoot=document.getElementById('faqs');
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const money=value=>new Intl.NumberFormat('ar-EG',{maximumFractionDigits:0}).format(value);
 function priceLabel(item){
- const min=Number(item.priceMin),max=Number(item.priceMax);
+ const hasMin=item.priceMin!==null&&item.priceMin!==undefined&&item.priceMin!=='';
+ const hasMax=item.priceMax!==null&&item.priceMax!==undefined&&item.priceMax!=='';
+ const min=hasMin?Number(item.priceMin):NaN,max=hasMax?Number(item.priceMax):NaN;
  if(item.pricingType==='fixed'&&Number.isFinite(min)) return 'السعر: '+money(min)+' جنيه';
  if(item.pricingType==='range'&&Number.isFinite(min)&&Number.isFinite(max)) return 'من '+money(min)+' إلى '+money(max)+' جنيه';
  if(item.pricingNote) return item.pricingNote;
@@ -106,10 +108,16 @@ async function loadServices(){
   const detailed=Array.isArray(data.servicesDetailed)?data.servicesDetailed:[];
   const byName=new Map(detailed.map(item=>[String(item.name).trim(),item]));
   const groups=Array.isArray(data.categories)?data.categories:[];
-  const cards=groups.flatMap(group=>(Array.isArray(group.services)?group.services:[]).map(name=>{
+  let cards=groups.flatMap(group=>(Array.isArray(group.services)?group.services:[]).map(name=>{
    const item=byName.get(String(name).trim())||{name,pricingType:'none'};
    return '<article class="card"><span class="icon">'+escapeHtml(group.emoji||'🔧')+'</span><h3>'+escapeHtml(name)+'</h3><p>'+escapeHtml(group.label||'خدمات ساتڤيو')+'</p><div class="price">'+escapeHtml(priceLabel(item))+'</div></article>';
   }));
+  const extras=[
+   {name:'تغيير ليدات الشاشة في المنزل',match:/ليد|led/i,emoji:'📺'},
+   {name:'تعليق الشاشات على الحائط',match:/تعليق.*شاش|شاش.*حائط/i,emoji:'🖥️'}
+  ];
+  const listedNames=groups.flatMap(group=>Array.isArray(group.services)?group.services:[]).join(' ');
+  cards=cards.concat(extras.filter(item=>!item.match.test(listedNames)).map(item=>'<article class="card"><span class="icon">'+item.emoji+'</span><h3>'+escapeHtml(item.name)+'</h3><p>خدمة منزلية من ساتڤيو</p><div class="price">السعر يُحدد حسب تفاصيل الخدمة</div></article>'));
   servicesRoot.innerHTML=cards.length?cards.join(''):'<div class="empty">سيتم إضافة الخدمات المتاحة هنا قريبًا. تواصل معنا للاستفسار.</div>';
  }catch(error){servicesRoot.innerHTML='<div class="empty">تعذر تحميل قائمة الخدمات حاليًا. تواصل معنا لمعرفة الخدمات والأسعار.</div>';}
 }
