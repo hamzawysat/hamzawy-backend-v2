@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const DOWNLOAD_URL='https://www.hamzawy-sat.dynv6.net/download';
+const DOWNLOAD_URL='https://hamzawy-backend-v2.vercel.app/download';
 const SCHEME='hamzawy';
 let fallbackTimer=null;
 let leftPage=false;
