@@ -1,6 +1,6 @@
 'use strict';
 
-const STORE_ORIGIN = 'https://www.hamzawy-sat.dynv6.net';
+const STORE_ORIGIN = 'https://hamzawy-backend-v2.vercel.app';
 const STORE_MEDIA_PATH = /^\/api\/store\/media\/[a-f0-9]{24}$/i;
 
 function isSafeSiteImagePath(pathname) {
